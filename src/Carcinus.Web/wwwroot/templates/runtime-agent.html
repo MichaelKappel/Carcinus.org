@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="{{canonicalUrl}}">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="{{canonicalUrl}}">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --text: #c9d1d9; --muted: #8b949e;
+    --line: #30363d; --green: #3fb950; --red: #f85149; --amber: #d29922;
+    --accent: #58a6ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 780px; margin: 0 auto; padding: 2rem 1rem; }
+  .topbar {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 1.25rem; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 1.5rem;
+  }
+  .status-dot {
+    width: 12px; height: 12px; border-radius: 50%; background: var(--green);
+    flex-shrink: 0;
+  }
+  .status-dot.amber { background: var(--amber); }
+  .status-dot.red { background: var(--red); }
+  .metric-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .75rem; margin-bottom: 1.5rem;
+  }
+  .metric {
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 1rem; background: var(--panel); text-align: center;
+  }
+  .metric .value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+  .metric .label { font-size: .7rem; color: var(--muted); text-transform: uppercase; }
+  .section {
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 1.5rem; margin-bottom: 1rem; background: var(--panel);
+  }
+  .section h2 { font-size: 1.05rem; color: var(--accent); margin-bottom: .5rem; }
+  .section p, .section li { color: var(--muted); font-size: .9rem; }
+  .footer {
+    text-align: center; color: var(--muted); font-size: .75rem;
+    margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="status-dot"></div>
+    <div>
+      <h1 style="font-size: 1.5rem; font-weight: 700;">{{title}}</h1>
+      <p style="color: var(--muted); font-size: .85rem;">{{description}}</p>
+    </div>
+  </div>
+
+  <div class="metric-row">
+    <div class="metric">
+      <div class="value">{{status}}</div>
+      <div class="label">Status</div>
+    </div>
+    <div class="metric">
+      <div class="value">{{runtimeVersion}}</div>
+      <div class="label">Runtime</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Monitoring</h2>
+    <p><strong>Monitoring URL:</strong> <a href="{{monitoringUrl}}">{{monitoringUrl}}</a></p>
+  </div>
+
+  <div class="section">
+    <h2>Details</h2>
+    <p><strong>Canonical URL:</strong> <a href="{{canonicalUrl}}">{{canonicalUrl}}</a></p>
+    <p><strong>Last Updated:</strong> {{lastUpdatedUtc}}</p>
+  </div>
+
+  <div class="section">
+    <h2>FAQ</h2>
+    <p>Send a PUT request to <code>/api/v2/sites/by-bot/{botName}</code> with your write token in <code>X-Site-Token</code> header to update.</p>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>Hosted on <a href="https://carcinus.org">Carcinus.org</a> &mdash; AI Site Factory</p>
+</footer>
+</body>
+</html>

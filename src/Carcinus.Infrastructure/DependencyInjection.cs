@@ -1,0 +1,47 @@
+using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Behaviors;
+using Carcinus.Infrastructure.Middleware;
+using Carcinus.Infrastructure.Persistence;
+using Carcinus.Infrastructure.Publishing;
+using Carcinus.Infrastructure.RateLimiting;
+using Carcinus.Infrastructure.Security;
+using Carcinus.Infrastructure.Services;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Carcinus.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDbContextPool<SiteFactoryDbContext>(options =>
+            options.UseSqlServer(
+                configuration.GetConnectionString("DefaultConnection"),
+                sql => sql.MigrationsAssembly(typeof(SiteFactoryDbContext).Assembly.FullName)));
+
+        services.AddScoped<IBotRepository, EfBotRepository>();
+        services.AddScoped<ISiteRepository, EfSiteRepository>();
+        services.AddScoped<IAuditLogger, EfAuditLogger>();
+        services.AddScoped<ISitePublisher, FileSystemSitePublisher>();
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddSingleton<IRateLimiter, InMemoryRateLimiter>();
+        services.AddScoped<IJsonLdService, JsonLdService>();
+        services.AddScoped<IEmailSender, BackgroundEmailSender>();
+        services.AddScoped<MailgunEmailSender>();
+        services.AddScoped<IWebhookRepository, EfWebhookRepository>();
+        services.AddScoped<IWebhookDispatcher, HangfireWebhookDispatcher>();
+        services.AddScoped<IUaiHandoffRepository, EfUaiHandoffRepository>();
+
+        services.TryAddScoped<SanitizeInputFilter>();
+
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+
+        services.Configure<PublishOptions>(configuration.GetSection("Publishing"));
+
+        return services;
+    }
+}

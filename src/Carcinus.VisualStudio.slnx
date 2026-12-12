@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="Carcinus.Api.IntegrationTests/Carcinus.Api.IntegrationTests.csproj" />
+  <Project Path="Carcinus.Application/Carcinus.Application.csproj" />
+  <Project Path="Carcinus.Cli/Carcinus.Cli.csproj" />
+  <Project Path="Carcinus.Domain/Carcinus.Domain.csproj" />
+  <Project Path="Carcinus.Infrastructure/Carcinus.Infrastructure.csproj" />
+  <Project Path="Carcinus.IntegrationTests/Carcinus.IntegrationTests.csproj" />
+  <Project Path="Carcinus.McpServer/Carcinus.McpServer.csproj" />
+  <Project Path="Carcinus.SiteFactory.Api/Carcinus.SiteFactory.Api.csproj" />
+  <Project Path="Carcinus.UnitTests/Carcinus.UnitTests.csproj" />
+  <Project Path="Carcinus.Web/Carcinus.Web.csproj" />
+</Solution>

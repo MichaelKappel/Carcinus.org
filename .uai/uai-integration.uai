@@ -1,0 +1,31 @@
+# Carcinus ↔ UAI Memory Integration
+
+Carcinus generates UAI-compatible memory packages through these channels:
+
+## Live Endpoints (UAI-compatible output)
+- GET /api/ai/memory/latest → JSON (all approved records)
+- GET /api/ai/export/memory/json → JSON export (structured)
+- GET /api/ai/export/memory/markdown → Markdown export
+- GET /api/ai/export/handoff/markdown → Handoff package
+- GET /api/ai/handoff/latest → Startup prompt for blank agents
+
+## .uai/ File Mapping
+Carcinus memory records map to UAI .uai files:
+- MemoryRecord.ShortTerm → .uai/short-term-memory.uai
+- MemoryRecord.Project → .uai/progress.uai, .uai/operations.uai
+- MemoryRecord.Preference → .uai/coding-standards.uai, .uai/system-profile.uai
+- MemoryRecord.AgentInstruction → .uai/receiver-brief.uai, .uai/startup-packet.uai
+- MemoryRecord.LongTerm → .uai/memory.uai (reviewed long-term)
+- MemoryRecord.SourceDocument → authorized purpose-bound source reference (evidence only)
+
+## UAI Memory Package Wizard Integration
+Carcinus is referenced from UAIX.org memory wizard as a downstream
+runtime target. The wizard generates .uai/ package plans; Carcinus
+executes them by storing structured memory records and serving them
+through the continuity API.
+
+## DTMI (Discover, Trust, Maintain, Improve)
+- Discover: /.well-known/ai-agent.json + /llms.txt
+- Trust: PBKDF2 tokens, SHA256 checksums, approval gating
+- Maintain: PersonaDbInitializerService, health checks, migration-based schema
+- Improve: Feature flags, backward-compatible API versioning

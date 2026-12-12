@@ -1,0 +1,124 @@
+@{
+    ViewData["Title"] = "Teleodynamic AI Dashboard Metrics";
+    ViewData["Description"] = "Static public dashboard showing Teleodynamic AI research section growth metrics — pages, terms, papers, packets, and claim-status distribution.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/dashboard-metrics" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Teleodynamic AI Dashboard Metrics" />
+    <meta property="og:description" content="Static public dashboard showing Teleodynamic AI research section growth metrics." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/dashboard-metrics" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Teleodynamic AI Dashboard Metrics" />
+    <meta name="twitter:description" content="Static public dashboard of Teleodynamic AI research section growth." />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"Dataset","name":"Teleodynamic AI Research Section Metrics","url":"https://carcinus.org/teleodynamic-ai-carcinus/dashboard-metrics"}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">Dashboard Metrics</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Analytics</p>
+    <h1>Teleodynamic AI Dashboard Metrics</h1>
+    <p>Static public dashboard showing the current state and growth of the Teleodynamic AI research section. All figures are hardcoded snapshots — not live telemetry.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static snapshot — not live telemetry</span>
+</section>
+
+<section class="mb-4">
+    <h2 class="h5 mb-3">Research Section at a Glance</h2>
+    <div class="row g-3">
+        <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--accent-2);">17</div><div class="metric-label">Total Pages</div><div class="metric-sub">across 6 versions</div></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--green);">24</div><div class="metric-label">Concept Map Nodes</div><div class="metric-sub">10 relationship types</div></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--purple);">20</div><div class="metric-label">Glossary Terms</div><div class="metric-sub">with claim badges</div></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--amber);">13</div><div class="metric-label">Static JSON Files</div><div class="metric-sub">metadata endpoints</div></div></div>
+    </div>
+</section>
+
+<section class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="panel p-4 rounded-3 h-100">
+            <h3 class="h5">Growth by Version</h3>
+            <div class="bar-chart">
+                <div class="bar" style="background:var(--line);height:10%;" title="v1.0: 0 pages"><span class="bar-label">v1.0</span></div>
+                <div class="bar" style="background:var(--accent);height:35%;" title="v1.2: 5 pages"><span class="bar-label">v1.2</span></div>
+                <div class="bar" style="background:var(--accent);height:40%;" title="v1.3: 6 pages"><span class="bar-label">v1.3</span></div>
+                <div class="bar" style="background:var(--green);height:70%;" title="v1.4: 11 pages"><span class="bar-label">v1.4</span></div>
+                <div class="bar" style="background:var(--green);height:85%;" title="v1.5: 14 pages"><span class="bar-label">v1.5</span></div>
+                <div class="bar" style="background:var(--accent-2);height:100%;" title="v1.6: 17 pages"><span class="bar-label">v1.6</span></div>
+            </div>
+            <p class="small text-muted mt-4">Research section pages over 6 version releases. Baseline (v1.0) had 0 research pages. Growth per pass: +5, +1, +5, +3, +3.</p>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel p-4 rounded-3 h-100">
+            <h3 class="h5">Claim-Status Distribution</h3>
+            <p class="small text-muted">24 claims across 7 status categories.</p>
+            <div class="mt-2">
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--accent-2);"></div><span class="small">Framing claims</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:29%;height:100%;background:var(--accent-2);border-radius:4px;"></div></div><span class="small">7</span></div>
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--green);"></div><span class="small">Architectural</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:12%;height:100%;background:var(--green);border-radius:4px;"></div></div><span class="small">3</span></div>
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--purple);"></div><span class="small">Implemented</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:4%;height:100%;background:var(--purple);border-radius:4px;"></div></div><span class="small">1</span></div>
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--amber);"></div><span class="small">Future handoff</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:12%;height:100%;background:var(--amber);border-radius:4px;"></div></div><span class="small">3</span></div>
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--muted);"></div><span class="small">Research hypothesis</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:4%;height:100%;background:var(--muted);border-radius:4px;"></div></div><span class="small">1</span></div>
+                <div class="d-flex align-items-center gap-2 mb-2"><div style="width:12px;height:12px;border-radius:2px;background:rgba(139,148,158,.5);"></div><span class="small">Not claimed</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:25%;height:100%;background:rgba(139,148,158,.5);border-radius:4px;"></div></div><span class="small">6</span></div>
+                <div class="d-flex align-items-center gap-2"><div style="width:12px;height:12px;border-radius:2px;background:var(--red);"></div><span class="small">Rejected overclaim</span><div class="flex-grow-1" style="height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-left:8px;"><div style="width:12%;height:100%;background:var(--red);border-radius:4px;"></div></div><span class="small">3</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="panel p-4 rounded-3 h-100">
+            <h3 class="h5">Content Inventory</h3>
+            <div class="table-responsive small">
+                <table class="api-table" aria-label="Content inventory" role="table"><tr><th scope="col">Category</th><th scope="col">Count</th></tr>
+                <tr><td>Research pages</td><td>17</td></tr>
+                <tr><td>FAQ questions</td><td>12</td></tr>
+                <tr><td>Glossary terms</td><td>20</td></tr>
+                <tr><td>Concept map nodes</td><td>24</td></tr>
+                <tr><td>Research index papers</td><td>12</td></tr>
+                <tr><td>Evaluation sample agents</td><td>3</td></tr>
+                <tr><td>Evaluation dimensions compared</td><td>14</td></tr>
+                <tr><td>Static JSON metadata files</td><td>13</td></tr>
+                <tr><td>Schema fields defined</td><td>15</td></tr></table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="panel p-4 rounded-3 h-100">
+            <h3 class="h5">Safety Boundary Status</h3>
+            <p class="small text-muted">All 14 hard boundaries verified across all versions.</p>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No live AI runtime</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No autonomous learning</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No model training</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No active inference</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No chemical simulation</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No glyph interpreter</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No autonomous edits</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No metabolic loop</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No self-maintenance</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No webhook replay</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No credential storage</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">No hype language</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Claims visibly bounded</span>
+                <span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Static metadata only</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI and Carcinus.org overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/roadmap" class="text-decoration-none"><div class="site-card h-100"><h3>Roadmap</h3><p>Implementation timeline and phases.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/claim-status" class="text-decoration-none"><div class="site-card h-100"><h3>Claim-Status Matrix</h3><p>24-row governance tool.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/comparison-matrix" class="text-decoration-none"><div class="site-card h-100"><h3>Comparison Matrix</h3><p>Agent evaluation side-by-side.</p></div></a></div>
+    </div>
+</section>

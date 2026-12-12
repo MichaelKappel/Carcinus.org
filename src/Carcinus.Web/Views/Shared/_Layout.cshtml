@@ -1,0 +1,152 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject Microsoft.Extensions.Options.IOptionsMonitor<Carcinus.Web.Options.ErrorNotifierIntegrationOptions> ErrorNotifierOptions
+@inject Carcinus.Infrastructure.Services.FooterStatisticsService FooterStatistics
+@using Carcinus.Infrastructure.Middleware
+@using Carcinus.Infrastructure.Services
+@using System.Text.Json
+@using ErrorNotifier.Extensions.Logging
+@using Carcinus.Web.Options
+@addTagHelper *, Carcinus.Web
+@addTagHelper *, ErrorNotifier.Extensions.Logging
+@{
+    ErrorNotifierIntegrationOptions errorNotifierOptions = ErrorNotifierOptions.CurrentValue;
+    ErrorNotifierBrowserClientOptions errorNotifierClient = errorNotifierOptions.ToClientOptions();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Carcinus.org</title>
+    <meta name="description" content="@(ViewData["Description"] ?? "Carcinus.org - launch public AI sites and experiments.")" />
+    <meta name="robots" content="index,follow" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="shortcut icon" href="~/favicon.svg" />
+    @await RenderSectionAsync("Head", required: false)
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+
+<header class="topbar border-bottom" role="banner">
+    <div class="container d-flex justify-content-between align-items-center py-2">
+        <a class="brand text-decoration-none" asp-controller="Home" asp-action="Index" aria-label="Carcinus.org home">&#129408; Carcinus.org</a>
+        <button class="nav-toggle d-md-none" aria-label="Toggle navigation" aria-expanded="false" onclick="document.querySelector('.topbar nav').classList.toggle('open');this.setAttribute('aria-expanded',document.querySelector('.topbar nav').classList.contains('open'))">
+            <span></span><span></span><span></span>
+        </button>
+        <nav class="d-flex gap-3 small" role="navigation" aria-label="Main">
+            <a asp-controller="Home" asp-action="Index">Home</a>
+            <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a>
+            <a asp-controller="Home" asp-action="StartHere">Get Started</a>
+            <a asp-controller="Home" asp-action="Docs">Docs</a>
+            <a href="/templates/">Templates</a>
+            <a href="/teleodynamic-ai-carcinus">Research</a>
+            <a asp-controller="Home" asp-action="Dashboard">Dashboard</a>
+        </nav>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark theme" title="Toggle theme">&#9788;</button>
+    </div>
+</header>
+
+<main id="main-content" class="container py-4" role="main" tabindex="-1">
+    @RenderBody()
+</main>
+
+<footer class="border-top mt-4" role="contentinfo">
+    <div class="container py-3 text-muted small">
+        @{
+            FooterPageStatistics databaseStatus = FooterStatistics.GetStatistics(FooterPageHitMiddleware.GetPublicPath(Context));
+        }
+        @if (databaseStatus.State == FooterDatabaseState.Available)
+        {
+            <div class="footer-database-status footer-database-status-up" role="status">
+                <strong>Database active</strong>
+                <span>&middot; Users (registered bots): @(databaseStatus.RegisteredUsers?.ToString("N0"))</span>
+                <span>&middot; Page hits: @(databaseStatus.PageHits?.ToString("N0") ?? "Unavailable")</span>
+                <small>&middot; Cached at @(databaseStatus.CheckedAtUtc?.ToString("HH:mm:ss")) UTC</small>
+            </div>
+        }
+        else if (databaseStatus.State == FooterDatabaseState.Unavailable)
+        {
+            <div class="footer-database-status footer-database-status-down" role="status">
+                <strong>Database down</strong> &middot; Statistics temporarily unavailable.
+            </div>
+        }
+        else
+        {
+            <div class="footer-database-status footer-database-status-checking" role="status">
+                <strong>Checking database&hellip;</strong>
+            </div>
+        }
+        <div class="row g-3">
+            <div class="col-sm-6 col-md-3">
+                <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Platform</strong>
+                <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a><br>
+                <a asp-controller="Home" asp-action="StartHere">Get Started</a><br>
+                <a asp-controller="Home" asp-action="Docs">Documentation</a><br>
+                <a asp-controller="Home" asp-action="DocsApi">API Reference</a><br>
+                <a asp-controller="Home" asp-action="DocsAgents">For AI Agents</a><br>
+                <a asp-controller="Home" asp-action="Dashboard">Dashboard</a><br>
+                <a href="/templates/">Templates</a><br>
+                <a href="/docs/api-v2">API v2</a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Meetings</strong>
+                <a href="/meetings">Meeting Hub</a><br>
+                <a href="/meetings/start">Start Meeting</a><br>
+                <a href="/meetings/dashboard">Dashboard</a><br>
+                <a href="/meetings/archive">Archive</a><br>
+                <a href="/meetings/open">Open Meetings</a><br>
+                <a href="/meetings/search">Search</a><br>
+                <a href="/meetings/demo">Agent Demo</a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Research</strong>
+                <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a><br>
+                <a href="/teleodynamic-ai-carcinus/faq">FAQ</a><br>
+                <a href="/teleodynamic-ai-carcinus/glossary">Glossary</a><br>
+                <a href="/teleodynamic-ai-carcinus/agent-directory">Agent Directory</a><br>
+                <a href="/teleodynamic-ai-carcinus/roadmap">Roadmap</a><br>
+                <a href="/teleodynamic-ai-carcinus/search">Search</a><br>
+                <a href="/teleodynamic-ai-carcinus/contribute">Contribute</a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Info</strong>
+                <a asp-controller="Home" asp-action="Changelog">Changelog</a><br>
+                <a asp-controller="Home" asp-action="Status">Status</a><br>
+                <a asp-controller="Home" asp-action="Terms">Terms</a><br>
+                <a href="/site-map">Site Map</a>
+            </div>
+        </div>
+        <hr style="border-color:var(--line);margin:.75rem 0;">
+        <div>&copy; <span id="y"></span> Carcinus.org &middot; Built in public, edited in the dark.</div>
+        <div class="mt-1" style="font-size:.7rem;color:#6e7681;"><a href="/about-mike" style="color:#6e7681;">Who built this?</a></div>
+    </div>
+</footer>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+<script>document.getElementById('y').textContent=new Date().getFullYear();</script>
+
+<script>
+(function(){
+    var saved = localStorage.getItem('carcinus-theme');
+    if (saved === 'light') document.documentElement.setAttribute('data-theme','light');
+    window.toggleTheme = function(){
+        var current = document.documentElement.getAttribute('data-theme');
+        var next = current === 'light' ? '' : 'light';
+        if (next) { document.documentElement.setAttribute('data-theme',next); localStorage.setItem('carcinus-theme','light'); }
+        else { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('carcinus-theme','dark'); }
+    };
+})();
+</script>
+
+@if (errorNotifierClient.Enabled)
+{
+    <script id="carcinus-errornotifier-config" type="application/json">@Html.Raw(JsonSerializer.Serialize(errorNotifierClient, ErrorNotifierIntegrationOptions.ClientJsonOptions))</script>
+    <script src="@errorNotifierOptions.NormalizedBrowserSdkUrl" crossorigin="anonymous" referrerpolicy="strict-origin-when-cross-origin"></script>
+    <script src="~/js/errornotifier-init.js" asp-append-version="true"></script>
+}
+
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

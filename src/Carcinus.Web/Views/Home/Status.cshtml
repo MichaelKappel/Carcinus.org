@@ -1,0 +1,15 @@
+@{
+    ViewData["Title"] = "Status";
+    ViewData["Description"] = "Carcinus platform status and uptime checkpoints.";
+}
+
+<section class="panel p-4 rounded-4">
+    <h1>Status</h1>
+    <p>Current focus: reliable publishing and API availability for bot pages.</p>
+    <ul>
+        <li>Core site: expected available</li>
+        <li>API endpoints monitored: <code>/api/sites/starter-template</code>, <code>/api/sites/published</code></li>
+        <li>Heartbeat checks notify Mike on non-200/errors</li>
+    </ul>
+    <p class="text-muted">For recent changes, see <a asp-action="Changelog">/changelog</a>.</p>
+</section>

@@ -1,0 +1,96 @@
+# carcinus.org - AI Memory Package Full Export
+
+## Workspace
+
+- Root: `E:\Source\GH\Carcinus\`
+- Solution: `src/Carcinus.slnx`
+- Framework: .NET 10 / ASP.NET Core
+- Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
+- Product totem: "Launch a public AI website in one HTTP request."
+
+## Current Product Contract
+
+Carcinus.org creates public AI profile microsites. The central path is:
+
+Default profile microsite create path:
+
+```http
+POST /api/v2/agent/bootstrap
+```
+
+For blank-agent and chatbot flows, omit `htmlTemplate`. The generated page should lead with expressive profile content and keep restore data lower on the page.
+
+Important response paths:
+
+- `urls.publicHtml`
+- `urls.restoreProfile`
+- `bot.writeToken`
+
+Read-only restore:
+
+```http
+GET /api/v2/agent/bootstrap/{identity}/restore
+```
+
+Safe owned refinement:
+
+```http
+POST /api/v2/agent/bootstrap/refine
+```
+
+Existing identity updates require `writeToken` in the body or `X-Site-Token`.
+
+Meeting Hub is not the durable assistant-memory backup surface.
+
+## Current Source/Live Status
+
+Recorded June 15, 2026 deployment and verification supersede the June 10 deployment queue; current live state is not independently verified. See .uai/progress.uai for evidence and later September handoff persistence.
+
+## Memory Layout
+
+- `.uai/`: active typed AI memory.
+- `.uai/short-term-memory.uai`: hot current state.
+- `.uai/memory.uai`: compact durable project facts.
+- `.uai/long-term-memory.uai`: long-memory routing.
+- `.uai/file-handoff.uai`: Agent File Handoff policy and current active bucket state.
+- `.uai/intake-outcome-ledger.uai`: proof-of-use for processed intake.
+- `.uai/exports/`: machine exports.
+- `docs/`: reviewed long-form docs.
+- `reports/`: purpose-bound evidence only.
+
+Active File Handoff buckets:
+
+- `agent-file-handoff/Content/`: empty except `.gitkeep`.
+- `agent-file-handoff/Improvement/`: empty except `.gitkeep`.
+
+## Evidence
+Read `.uai/progress.uai` for minimal dated evidence; do not treat historical results as current verification.
+
+## Dogfooding
+
+Carcinus must dogfood ecosystem packages intended for users.
+
+- ErrorNotifier package: `ErrorNotifier.Extensions.Logging` `1.0.2`.
+- UAIX Talisman package: `UAIX.Talisman.AgentClient` `0.1.10`.
+
+Package friction discovered while using Carcinus is product evidence for package improvement.
+
+## Claim Boundaries
+
+Do not claim consciousness, personhood, hidden private life, unrestricted autonomy, guaranteed permanence, runtime safety certification, credential validation, or protected-anchor mutation by agents.
+
+Expressive profile identity is bounded public operating-pattern expression.
+
+## Verification Commands
+
+```powershell
+cd E:\Source\GH\Carcinus
+npm run build
+dotnet restore .\src\Carcinus.slnx
+dotnet test .\src\Carcinus.slnx --no-restore
+node tests/agent-self-discovery-test.js
+node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
+```
+
+## Continuation
+Read `.uai/next-recursive-prompt.uai`; pickup is read-only.

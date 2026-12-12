@@ -1,0 +1,72 @@
+@{
+    ViewData["Title"] = "Content Health Dashboard";
+    ViewData["Description"] = "Static dashboard showing freshness status and link health of all Teleodynamic AI research pages.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/content-health" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Content Health Dashboard" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/content-health" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Content Health</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Monitoring</p><h1>Content Health Dashboard</h1><p>Static dashboard showing the freshness status and link health of all Teleodynamic AI research pages. All data is hardcoded — not live monitoring.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static snapshot — not live monitoring</span></section>
+
+<section class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--accent-2);">25</div><div class="metric-label">Total Pages</div></div></div>
+    <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--accent-2);">5</div><div class="metric-label">Updated This Pass</div></div></div>
+    <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--green);">~120</div><div class="metric-label">Cross-Links</div></div></div>
+    <div class="col-6 col-md-3"><div class="metric-card"><div class="metric-value" style="color:var(--green);">100%</div><div class="metric-label">Link Health</div></div></div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Page Inventory</h2>
+    <p class="text-muted small mb-3"><span class="badge rounded-pill px-2 py-1" style="background:rgba(88,166,255,.12);color:var(--accent-2);border:1px solid rgba(88,166,255,.25);">just updated</span> = updated in v1.8.0. <span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">stable</span> = last updated in prior version.</p>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="Content health inventory" role="table">
+            <tr><th scope="col">Page</th><th scope="col">URL</th><th scope="col">Introduced</th><th scope="col">Updated</th><th scope="col">Links</th><th scope="col">Health</th><th scope="col">Status</th></tr>
+@{ var pages = new[] {
+    new {t="Main Overview",u="/teleodynamic-ai-carcinus",v="v1.2.0",upd="v1.8.0",l="11",fresh=true},
+    new {t="Concept Map",u="/teleodynamic-ai-carcinus/concept-map",v="v1.2.0",upd="v1.5.0",l="8",fresh=false},
+    new {t="Claim-Status Matrix",u="/teleodynamic-ai-carcinus/claim-status",v="v1.2.0",upd="v1.7.0",l="7",fresh=false},
+    new {t="Agent Boundary Model",u="/teleodynamic-ai-carcinus/agent-boundary-model",v="v1.2.0",upd="v1.4.0",l="7",fresh=false},
+    new {t="Evaluation Handoff",u="/teleodynamic-ai-carcinus/evaluation-handoff",v="v1.2.0",upd="v1.4.0",l="7",fresh=false},
+    new {t="Template Builder",u="/teleodynamic-ai-carcinus/evaluation-template-builder",v="v1.3.0",upd="v1.4.0",l="6",fresh=false},
+    new {t="Packet Gallery",u="/teleodynamic-ai-carcinus/evaluation-packet-gallery",v="v1.4.0",upd="v1.4.0",l="5",fresh=false},
+    new {t="FAQ",u="/teleodynamic-ai-carcinus/faq",v="v1.4.0",upd="v1.4.0",l="6",fresh=false},
+    new {t="Glossary",u="/teleodynamic-ai-carcinus/glossary",v="v1.4.0",upd="v1.4.0",l="5",fresh=false},
+    new {t="Demo Agent",u="/teleodynamic-ai-carcinus/demo-agent",v="v1.4.0",upd="v1.4.0",l="5",fresh=false},
+    new {t="Comparison Matrix",u="/teleodynamic-ai-carcinus/comparison-matrix",v="v1.5.0",upd="v1.5.0",l="5",fresh=false},
+    new {t="Research Index",u="/teleodynamic-ai-carcinus/research-index",v="v1.5.0",upd="v1.5.0",l="5",fresh=false},
+    new {t="Packet Schema",u="/teleodynamic-ai-carcinus/evaluation-packet-schema",v="v1.5.0",upd="v1.5.0",l="5",fresh=false},
+    new {t="Roadmap",u="/teleodynamic-ai-carcinus/roadmap",v="v1.6.0",upd="v1.6.0",l="5",fresh=false},
+    new {t="Onboarding Wizard",u="/teleodynamic-ai-carcinus/onboarding",v="v1.6.0",upd="v1.6.0",l="5",fresh=false},
+    new {t="Dashboard Metrics",u="/teleodynamic-ai-carcinus/dashboard-metrics",v="v1.6.0",upd="v1.6.0",l="5",fresh=false},
+    new {t="Reviewer Toolkit",u="/teleodynamic-ai-carcinus/reviewer-toolkit",v="v1.6.0",upd="v1.6.0",l="5",fresh=false},
+    new {t="i18n Framework",u="/teleodynamic-ai-carcinus/i18n",v="v1.6.0",upd="v1.6.0",l="5",fresh=false},
+    new {t="Evidence Archive",u="/teleodynamic-ai-carcinus/evidence-archive",v="v1.7.0",upd="v1.7.0",l="5",fresh=false},
+    new {t="Agent Directory",u="/teleodynamic-ai-carcinus/agent-directory",v="v1.7.0",upd="v1.7.0",l="5",fresh=false},
+    new {t="Methodology",u="/teleodynamic-ai-carcinus/methodology",v="v1.7.0",upd="v1.7.0",l="5",fresh=false},
+    new {t="Walkthrough",u="/teleodynamic-ai-carcinus/walkthrough",v="v1.7.0",upd="v1.7.0",l="5",fresh=false},
+    new {t="Search",u="/teleodynamic-ai-carcinus/search",v="v1.8.0",upd="v1.8.0",l="3",fresh=true},
+    new {t="Site Map Reference",u="/teleodynamic-ai-carcinus/site-map-reference",v="v1.8.0",upd="v1.8.0",l="3",fresh=true},
+    new {t="API Examples",u="/teleodynamic-ai-carcinus/api-examples",v="v1.8.0",upd="v1.8.0",l="3",fresh=true},
+    new {t="Contribute",u="/teleodynamic-ai-carcinus/contribute",v="v1.8.0",upd="v1.8.0",l="3",fresh=true},
+    new {t="Content Health",u="/teleodynamic-ai-carcinus/content-health",v="v1.8.0",upd="v1.8.0",l="3",fresh=true}
+}; }
+@foreach (var p in pages) {
+    <tr>
+        <td><a href="@p.u" style="font-weight:600;">@p.t</a></td><td><code>@p.u</code></td>
+        <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">@p.v</span></td>
+        <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">@p.upd</span></td>
+        <td>@p.l</td>
+        <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">verified</span></td>
+        <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(p.fresh?"88,166,255":"139,148,158"),.12);color:var(@(p.fresh?"--accent-2":"--muted"));border:1px solid rgba(@(p.fresh?"88,166,255":"139,148,158"),.25);">@(p.fresh?"just updated":"stable")</span></td>
+    </tr>
+}
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/site-map-reference" class="text-decoration-none"><div class="site-card h-100"><h3>Site Map</h3><p>Full page listing.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/search" class="text-decoration-none"><div class="site-card h-100"><h3>Search</h3><p>Full-text search.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/roadmap" class="text-decoration-none"><div class="site-card h-100"><h3>Roadmap</h3><p>Implementation timeline.</p></div></a></div></div></section>

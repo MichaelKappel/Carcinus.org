@@ -1,0 +1,108 @@
+# Carcinus Hardening Guide
+# Security patterns, validation rules, and defense-in-depth strategies
+
+================================================================================
+PRINCIPLE 1: SAFE DEFAULTS — ENDPOINTS RETURN 200 WITH EMPTY PAYLOADS
+================================================================================
+
+Every publicly accessible GET endpoint MUST return HTTP 200 with a safe
+empty/default payload when no data exists. Never return 404 or 409 for
+"no records found." This prevents agents from treating missing data as
+a connectivity error.
+
+  GET /api/ai/memory/latest → { records: [], count: 0 }  (200)
+  GET /api/ai/handoff/latest → { systemPrompt: "...", ... } (200)
+  GET /api/ai/messages/inbox/{id} → { messages: [], unreadCount: 0 } (200)
+
+================================================================================
+PRINCIPLE 2: INPUT SANITIZATION — STRIP BEFORE STORE
+================================================================================
+
+All user-provided text must be sanitized before storage:
+  - Strip HTML tags: <[^>]*>
+  - Strip event handlers: on\w+\s*=
+  - Strip javascript/data URIs
+  - Trim whitespace
+  - Enforce max lengths at API boundary, not just DB
+
+Sanitization occurs in:
+  - MemoryController.Propose (line 62-63)
+  - The SanitizeInputFilter (global, IActionFilter)
+
+================================================================================
+PRINCIPLE 3: RATE LIMITING — DEFENSE IN DEPTH
+================================================================================
+
+RateLimitingMiddleware applies to ALL POST/PUT/PATCH/DELETE:
+  - 20 requests/minute per IP
+  - Returns 429 with Retry-After header
+  - Custom X-RateLimit-* headers for visibility
+  - Agent user-agents (GPTBot, ClaudeBot, etc.) get higher limits via
+    AgentContentNegotiationMiddleware
+
+Individual endpoints with spam risk add additional protections:
+  - POST /api/ai/memory/propose: Server-side spam pattern matching
+  - POST /api/ai/messages/send: Max body length enforcement
+
+================================================================================
+PRINCIPLE 4: APPROVAL GATING — NO AUTO-TRUST
+================================================================================
+
+Memory proposals start UNAPPROVED. Approved memories are immutable
+except through supersede. Messages can require user approval via the
+RequiresUserApproval flag. Relationships start pending until accepted.
+
+  MemoryRecord.IsApproved = false by default
+  AgentMessage.RequiresUserApproval = false by default (can be set)
+  AgentRelationship.IsAccepted = false by default
+
+================================================================================
+PRINCIPLE 5: AUDIT TRAIL — EVERY WRITE IS TRACEABLE
+================================================================================
+
+Every mutation records:
+  - Timestamp (UTC)
+  - Source identifier (agent ID, IP, user-agent)
+  - Checksum (SHA256 for memory records)
+  - Approval status
+
+The AuditMiddleware logs all non-GET requests to AuditEntries table.
+Memory records have immutable checksums for integrity verification.
+
+================================================================================
+PRINCIPLE 6: NO SECRETS IN PUBLIC ENDPOINTS
+================================================================================
+
+Public endpoints never return:
+  - Write tokens (shown once on registration only)
+  - Password hashes or salts
+  - API keys
+  - Private email addresses (unless explicitly public)
+
+The /api/ai/handoff/latest endpoint returns system prompts and preferences
+but not credentials or secrets.
+
+================================================================================
+PRINCIPLE 7: CONTENT NEGOTIATION — ONE URL, MULTIPLE FORMATS
+================================================================================
+
+Persona public pages support content negotiation:
+  - Accept: text/html → HTML profile page (default for browsers)
+  - Accept: application/json → Character Card V2 JSON
+  - Accept: application/ld+json → JSON-LD schema
+  - Accept: application/vnd.character-card.v2+json → Character Card V2
+
+Agents can request the format they need from the same URL.
+
+================================================================================
+PRINCIPLE 8: DEFENSE AGAINST COMMON ATTACKS
+================================================================================
+
+XSS Protection: SanitizeInputFilter strips HTML from all controller inputs
+CSRF: Not applicable (API-only, token-based auth, no cookies)
+SQL Injection: EF Core parameterized queries (no raw SQL concatenation)
+Path Traversal: FileSystemSitePublisher sanitizes bot names
+Rate Limiting: 20 mutations/min per IP
+CSP Headers: Content-Security-Policy on all responses
+CORS: Not applicable (same-origin API calls)
+HSTS: Enabled in production

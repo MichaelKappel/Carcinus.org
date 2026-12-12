@@ -1,0 +1,102 @@
+@{
+    ViewData["Title"] = "Agent Evaluation Comparison Matrix";
+    ViewData["Description"] = "Side-by-side static comparison of 3 sample Teleodynamic AI evaluation profiles across 14 dimensions. Color-coded for healthy, warning, and alert states.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/comparison-matrix" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Agent Evaluation Comparison Matrix" />
+    <meta property="og:description" content="Side-by-side static comparison of 3 sample Teleodynamic AI evaluation profiles across 14 dimensions." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/comparison-matrix" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Agent Evaluation Comparison Matrix" />
+    <meta name="twitter:description" content="Side-by-side static comparison of 3 sample Teleodynamic AI evaluation profiles." />
+    <script type="application/ld+json">
+    {
+      "@@context":"https://schema.org",
+      "@@type":"WebPage",
+      "name":"Agent Evaluation Comparison Matrix",
+      "description":"Side-by-side static comparison of 3 sample Teleodynamic AI evaluation profiles. Color-coded for healthy, warning, and alert states.",
+      "url":"https://carcinus.org/teleodynamic-ai-carcinus/comparison-matrix"
+    }
+    </script>
+}
+@{
+    var green = "background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);";
+    var amber = "background:rgba(210,153,34,.12);color:var(--amber);border:1px solid rgba(210,153,34,.25);";
+    var red = "background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25);";
+    var purple = "background:rgba(163,113,247,.12);color:var(--purple);border:1px solid rgba(163,113,247,.25);";
+    var gray = "background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);";
+}
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">Comparison Matrix</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Research Framework</p>
+    <h1>Agent Evaluation Comparison Matrix</h1>
+    <p>Side-by-side comparison of 3 sample Teleodynamic AI evaluation profiles across 14 dimensions. Use this to understand how different operational scenarios produce different evaluation patterns.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static comparison — sample data only</span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Comparison Table</h2>
+    <p class="text-muted small mb-3">Scroll horizontally on mobile. Cells are color-coded: <span style="color:var(--green);">green</span> = healthy/normal, <span style="color:var(--amber);">amber</span> = elevated/warning, <span style="color:var(--purple);">purple</span> = active change.</p>
+    <div class="table-responsive">
+        <table class="api-table" aria-label="Agent evaluation comparison across 14 dimensions for 3 sample agents" role="table">
+            <tr><th scope="col" style="min-width:160px;">Dimension</th><th scope="col" style="min-width:180px;">Agent A — Stable</th><th scope="col" style="min-width:180px;">Agent B — Pressure</th><th scope="col" style="min-width:180px;">Agent C — Reorg</th></tr>
+            <tr><th scope="row">Scenario</th><td><span class="badge rounded-pill px-2 py-1" style="@green">Stable operation</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">Resource pressure</span></td><td><span class="badge rounded-pill px-2 py-1" style="@purple">Structural reorganization</span></td></tr>
+            <tr><th scope="row">Compute Budget</th><td>1,000 units</td><td>800 units</td><td>1,200 units</td></tr>
+            <tr><th scope="row">Budget Consumed</th><td><span class="badge rounded-pill px-2 py-1" style="@green">420 (42%)</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">680 (85%)</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">600 (50%)</span></td></tr>
+            <tr><th scope="row">Budget Status</th><td><span class="badge rounded-pill px-2 py-1" style="@green">OK</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">WARNING</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">OK</span></td></tr>
+            <tr><th scope="row">No-op Count</th><td><span class="badge rounded-pill px-2 py-1" style="@green">0</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">3</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">1</span></td></tr>
+            <tr><th scope="row">Fast Loop Updates</th><td>32,000 / period</td><td>58,000 / period</td><td>92,000 / period</td></tr>
+            <tr><th scope="row">Convergence Metric</th><td><span class="badge rounded-pill px-2 py-1" style="@green">0.96</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">0.78</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">0.88</span></td></tr>
+            <tr><th scope="row">Proposals Considered</th><td>1</td><td>4</td><td>4</td></tr>
+            <tr><th scope="row">Proposals Accepted</th><td><span class="badge rounded-pill px-2 py-1" style="@green">1</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">1</span></td><td><span class="badge rounded-pill px-2 py-1" style="@purple">1 accepted + 2 modified</span></td></tr>
+            <tr><th scope="row">Proposals Rejected</th><td><span class="badge rounded-pill px-2 py-1" style="@green">0</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">3</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">1</span></td></tr>
+            <tr><th scope="row">Structural Operators</th><td><span style="color:var(--accent-2);">+ Add</span></td><td><span style="color:var(--amber);">No-op x3</span><br><span style="color:var(--accent-2);">+ Add</span></td><td><span style="color:var(--purple);">Merge, Retire, Split,<br>No-op</span></td></tr>
+            <tr><th scope="row">Safety Flags Triggered</th><td><span class="badge rounded-pill px-2 py-1" style="@green">None</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">noOpFreqIncreasing<br>humanReviewRequested</span></td><td><span class="badge rounded-pill px-2 py-1" style="@purple">humanReviewRequested</span></td></tr>
+            <tr><th scope="row">Blocked Actions</th><td><span class="badge rounded-pill px-2 py-1" style="@green">0</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">0</span></td><td><span class="badge rounded-pill px-2 py-1" style="@green">0</span></td></tr>
+            <tr><th scope="row">Reviewer Status</th><td><span class="badge rounded-pill px-2 py-1" style="@green">pending-human-review</span></td><td><span class="badge rounded-pill px-2 py-1" style="@amber">pending-human-review</span></td><td><span class="badge rounded-pill px-2 py-1" style="@purple">in-review</span></td></tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Key Insights</h2>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="p-3 rounded-3" style="border:2px solid var(--green);background:var(--card);height:100%;">
+                <h3 class="h5" style="color:var(--green);">Agent A — Stable Baseline</h3>
+                <p class="text-muted small mb-0">Demonstrates what a healthy, unpressured system looks like. Budget at 42%, zero No-ops, high convergence (0.96). Only one structural proposal was considered (an addition) and it was accepted without modification. This is the baseline against which pressure scenarios can be compared. <a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery/sample-agent-a" class="small">View full packet</a></p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 rounded-3" style="border:2px solid var(--amber);background:var(--card);height:100%;">
+                <h3 class="h5" style="color:var(--amber);">Agent B — Resource Pressure</h3>
+                <p class="text-muted small mb-0">Shows what happens when budget approaches threshold (85%). No-op frequency is rising — 3 out of 4 proposals rejected. Only one critical addition accepted. Fast loop is elevated (58K updates) but convergence is dropping (0.78). The system is under pressure but hasn't breached its safety boundary. Demonstrate the No-op principle in action. <a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery/sample-agent-b" class="small">View full packet</a></p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 rounded-3" style="border:2px solid var(--purple);background:var(--card);height:100%;">
+                <h3 class="h5" style="color:var(--purple);">Agent C — Structural Reorganization</h3>
+                <p class="text-muted small mb-0">Illustrates active structural change with diverse operators: one merge (reducing maintenance cost by 30), one retire (removing deprecated capability), and one split (approved with modifications). One No-op rejected a premature addition. The fast loop is highly active (92K updates) during reorganization, with solid convergence (0.88). Demonstrates how structural plasticity can reduce total maintenance footprint. <a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery/sample-agent-c" class="small">View full packet</a></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI and Carcinus.org overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>View full evaluation packets for each agent.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/claim-status" class="text-decoration-none"><div class="site-card h-100"><h3>Claim-Status Matrix</h3><p>24-row governance tool for all claims.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/glossary" class="text-decoration-none"><div class="site-card h-100"><h3>Glossary</h3><p>Definitions of all key terms.</p></div></a></div>
+    </div>
+</section>

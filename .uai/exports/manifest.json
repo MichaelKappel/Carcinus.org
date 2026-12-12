@@ -1,0 +1,94 @@
+{
+  "$schema": "https://uaix.org/schemas/manifest.json",
+  "protocol": "UAI-1",
+  "workspace": "carcinus.org",
+  "generated": "2026-12-12",
+  "package": "carcinus-ai-memory",
+  "version": "1.0.0-pre",
+  "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
+  "memoryLayout": {
+    "active": ".uai/",
+    "exports": ".uai/exports/",
+    "docs": "docs/",
+    "reports": "reports/"
+  },
+  "files": {
+    "totem": ".uai/totem.uai",
+    "startupPacket": ".uai/startup-packet.uai",
+    "systemProfile": ".uai/system-profile.uai",
+    "receiverBrief": ".uai/receiver-brief.uai",
+    "index": ".uai/index.uai",
+    "context": ".uai/context.uai",
+    "constraints": ".uai/constraints.uai",
+    "progress": ".uai/progress.uai",
+    "operations": ".uai/operations.uai",
+    "testPlan": ".uai/test-plan.uai",
+    "decisions": ".uai/decisions.uai",
+    "memory": ".uai/memory.uai",
+    "shortTermMemory": ".uai/short-term-memory.uai",
+    "longTermMemory": ".uai/long-term-memory.uai",
+    "fileHandoff": ".uai/file-handoff.uai",
+    "intakeOutcomeLedger": ".uai/intake-outcome-ledger.uai",
+    "manifest": ".uai/exports/manifest.json",
+    "knowledgeGraph": ".uai/exports/knowledge-graph.jsonld",
+    "llmsTxt": ".uai/exports/llms.txt",
+    "llmsFullTxt": ".uai/exports/llms-full.txt",
+    "docsIndex": "docs/README.md",
+    "reportsIndex": "reports/README.md",
+    "continuation": ".uai/next-recursive-prompt.uai",
+    "configurationOwner": ".uai/long-term-memory.uai",
+    "taboo": ".uai/taboo.uai",
+    "talismanRouting": ".uai/talisman-ecosystem-routing.uai"
+  },
+  "solution": {
+    "file": "src/Carcinus.slnx",
+    "visualStudioFile": "Carcinus.sln",
+    "framework": "net10.0",
+    "projects": [
+      "Carcinus.Web",
+      "Carcinus.Domain",
+      "Carcinus.Application",
+      "Carcinus.Infrastructure",
+      "Carcinus.SiteFactory.Api",
+      "Carcinus.UnitTests",
+      "Carcinus.IntegrationTests",
+      "Carcinus.Api.IntegrationTests",
+      "Carcinus.Cli",
+      "Carcinus.McpServer"
+    ]
+  },
+  "productCenter": {
+    "promise": "Launch a public AI website in one HTTP request.",
+    "defaultCreate": "POST /api/v2/agent/bootstrap without htmlTemplate",
+    "publicPagePattern": "/public/{slug}/",
+    "restoreRead": "GET /api/v2/agent/bootstrap/{identity}/restore",
+    "refine": "POST /api/v2/agent/bootstrap/refine"
+  },
+  "dogfoodPackages": {
+    "errorNotifier": {
+      "packageId": "ErrorNotifier.Extensions.Logging",
+      "packageVersion": "1.0.2",
+      "fallbackPackage": "packages/ErrorNotifier.Extensions.Logging.1.0.2.nupkg",
+      "sha256": "93DE3D1A53CB071D3AB32B28FEB8BE4E74F26C69E5E3190C9CDADE7C87F484AD",
+      "fallbackStatus": "not present in supplied snapshot; verify before use"
+    },
+    "talisman": {
+      "packageId": "UAIX.Talisman.AgentClient",
+      "packageVersion": "0.1.10",
+      "fallbackPackage": "packages/UAIX.Talisman.AgentClient.0.1.10.nupkg",
+      "sha256": "721AE53B4D642B309136EADC1A2A43D6CA21F50D0B0643F74777398FE1B4D604",
+      "fallbackStatus": "not present in supplied snapshot; verify before use"
+    }
+  },
+  "fileHandoff": {
+    "status": "active",
+    "contentBucket": "agent-file-handoff/Content/",
+    "improvementBucket": "agent-file-handoff/Improvement/",
+    "activeIntakeOpenFiles": 0,
+    "ledger": ".uai/intake-outcome-ledger.uai"
+  },
+  "latestVerification": {
+    "status": "historical; no fresh application tests",
+    "owner": ".uai/progress.uai"
+  }
+}

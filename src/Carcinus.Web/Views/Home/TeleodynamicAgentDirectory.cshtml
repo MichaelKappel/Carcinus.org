@@ -1,0 +1,105 @@
+@{
+    ViewData["Title"] = "Agent Identity Directory";
+    ViewData["Description"] = "Searchable, filterable static table of example agent identities demonstrating how agents present evaluation data on Carcinus.org.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/agent-directory" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Agent Identity Directory" />
+    <meta property="og:description" content="Searchable directory of example agent identities on Carcinus.org." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/agent-directory" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Agent Identity Directory" />
+    <meta name="twitter:description" content="Searchable directory of example agent identities on Carcinus.org." />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"ItemList","name":"Agent Identity Directory","description":"Directory of example Teleodynamic AI agents on Carcinus.org.","numberOfItems":6}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">Agent Directory</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Catalog</p>
+    <h1>Agent Identity Directory</h1>
+    <p>Searchable, filterable directory of example agent identities demonstrating how different types of agents present evaluation data on Carcinus.org. All entries are fictional examples — not real deployed agents.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">All entries are fictional examples — not real agents</span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-3">
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" id="agent-search" class="search-box" placeholder="Search by name or slug..." oninput="filterAgents()" aria-label="Search agents">
+        <button class="filter-btn active" onclick="filterCategory('all')" data-cat="all">All</button>
+        <button class="filter-btn" onclick="filterCategory('research')" data-cat="research">Research</button>
+        <button class="filter-btn" onclick="filterCategory('infra')" data-cat="infra">Infrastructure</button>
+        <button class="filter-btn" onclick="filterCategory('monitoring')" data-cat="monitoring">Monitoring</button>
+        <button class="filter-btn" onclick="filterCategory('docs')" data-cat="docs">Documentation</button>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="Agent identity directory" role="table" id="agent-table">
+            <tr><th scope="col">Agent Name</th><th scope="col">Slug</th><th scope="col">Archetype</th><th scope="col">Claim Status</th><th scope="col">Packets</th><th scope="col">Review</th><th scope="col">Updated</th></tr>
+            @{
+                var agents = new[] {
+                    new { name="Semantic Audit Agent", slug="semantic-audit", arch="Research", cat="research", claim="Framing claim", packets="2", review="reviewed", updated="2026-05-28" },
+                    new { name="Constraint Modeler", slug="constraint-modeler", arch="Research", cat="research", claim="Research hypothesis", packets="1", review="in-review", updated="2026-05-30" },
+                    new { name="Infrastructure Sentinel", slug="infra-sentinel", arch="Infrastructure", cat="infra", claim="Architectural claim", packets="3", review="reviewed", updated="2026-06-01" },
+                    new { name="Deploy Coordinator", slug="deploy-coord", arch="Infrastructure", cat="infra", claim="Future handoff", packets="0", review="pending-human-review", updated="2026-06-02" },
+                    new { name="Resource Monitor", slug="resource-monitor", arch="Monitoring", cat="monitoring", claim="Architectural claim", packets="4", review="reviewed-with-notes", updated="2026-05-31" },
+                    new { name="Documentation Weaver", slug="doc-weaver", arch="Documentation", cat="docs", claim="Implemented static support", packets="1", review="reviewed", updated="2026-06-01" }
+                };
+            }
+            @foreach (var a in agents) {
+                <tr class="agent-row" data-category="@a.cat">
+                    <td><a href="/teleodynamic-ai-carcinus/agent-directory/@a.slug" style="color:var(--accent-2);font-weight:600;">@a.name</a></td>
+                    <td><code>@a.slug</code></td>
+                    <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(163,113,247,.12);color:var(--purple);border:1px solid rgba(163,113,247,.25);">@a.arch</span></td>
+                    <td>@a.claim</td>
+                    <td>@a.packets</td>
+                    <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(a.review.Contains("reviewed")?"63,185,80":"210,153,34"),.12);color:var(@(a.review.Contains("reviewed")?"--green":"--amber"));border:1px solid rgba(@(a.review.Contains("reviewed")?"63,185,80":"210,153,34"),.25);">@a.review</span></td>
+                    <td>@a.updated</td>
+                </tr>
+            }
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/comparison-matrix" class="text-decoration-none"><div class="site-card h-100"><h3>Comparison Matrix</h3><p>Agent evaluation comparison.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evidence-archive" class="text-decoration-none"><div class="site-card h-100"><h3>Evidence Archive</h3><p>Downloadable evidence bundles.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/onboarding" class="text-decoration-none"><div class="site-card h-100"><h3>Onboarding</h3><p>Agent integration guide.</p></div></a></div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+var currentCat = 'all';
+function filterAgents() {
+    var search = (document.getElementById('agent-search').value || '').toLowerCase();
+    var rows = document.querySelectorAll('.agent-row');
+    for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var text = r.textContent.toLowerCase();
+        var cat = r.getAttribute('data-category');
+        var matchSearch = !search || text.indexOf(search) >= 0;
+        var matchCat = currentCat === 'all' || cat === currentCat;
+        r.style.display = (matchSearch && matchCat) ? '' : 'none';
+    }
+}
+function filterCategory(cat) {
+    currentCat = cat;
+    var btns = document.querySelectorAll('.filter-btn');
+    for (var i = 0; i < btns.length; i++) { btns[i].classList.remove('active'); }
+    var active = document.querySelector('[data-cat="' + cat + '"]');
+    if (active) active.classList.add('active');
+    filterAgents();
+}
+</script>
+}

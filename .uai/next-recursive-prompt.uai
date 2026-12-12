@@ -1,0 +1,11 @@
+UAI-1 NEXT RECURSIVE PROMPT
+Status: bounded continuation; owner approval required
+
+Feature/improvement focus
+Verify the new footer database status locally using an authorized non-production SQL Server. Confirm cached counts, query-string normalization, distinct public paths, outage/recovery, and no database calls per page render. Existing external wiki reconciliation remains blocked; do not deploy or migrate without approval.
+
+Code/source changes
+None unless a demonstrated in-scope defect is found and correction is authorized. Preserve protected anchors and current memory routing.
+
+Automated tests/checks
+Run the focused FooterStatisticsTests, build the Web project, and verify green/red footer output with database failure and recovery. Run the local memory validator. Report actual results and blockers; no production writes.

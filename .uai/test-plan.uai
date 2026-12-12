@@ -1,0 +1,17 @@
+UAI-1 TEST PLAN
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+
+SELECT CHECKS BY TASK
+- Build and test solution: dotnet test src/Carcinus.slnx --no-restore; restore first when required. Web TypeScript: npm run build from src/Carcinus.Web.
+- Local memory integrity: node tests/uai-teleodynamic-ai-carcinus-memory-validation.js; verify exact pointers, evidence-only routing, current source/authority, protected anchors and no unnecessary unchanged-repeat writes.
+- Static research: tests/teleodynamic-ai-carcinus-json-validation.js; tests/teleodynamic-ai-carcinus-claim-boundary-validation.js; tests/teleodynamic-ai-carcinus-template-builder-validation.js. Live research: tests/teleodynamic-ai-carcinus-static-section-validation.js.
+- Live read-only discovery: node tests/agent-self-discovery-test.js. Run live tests only with authorized access; production writes/deployment require separate approval.
+- Profile contract checks: generated default vs custom HTML, browser form, canonical restore field plus legacy alias, ownership-token enforcement, safe refinement, visual sanitization, public claim boundaries, dynamic discovery and OpenAPI.
+- Package checks: official UAI envelope validator, adaptive transport/auth fallback and claim scope, package identity and vulnerability audit; confirm actual fallback files before claiming availability.
+- Handoff checks: intake enumeration, persistence routes, typed errors, current continuation and independent pickup when available.
+- Deployment: follow .uai/operations.uai; verify configuration and topology before any authorized release.
+
+DATED RESULTS
+Minimal prior engineering evidence lives in .uai/progress.uai. Do not treat historical test outputs as current verification. Re-run applicable tests before acceptance.

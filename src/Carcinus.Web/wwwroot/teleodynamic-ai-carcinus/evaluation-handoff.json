@@ -1,0 +1,60 @@
+{
+  "title": "Teleodynamic AI Evaluation Handoff",
+  "slug": "teleodynamic-ai-carcinus-evaluation-handoff",
+  "version": "1.2.0",
+  "generatedUtc": "2026-06-02T00:00:00Z",
+  "purpose": "Public-safe evaluation packet field specification for future Teleodynamic AI systems. No live evaluation runtime.",
+  "isRuntimeSystem": false,
+  "implementsLiveAi": false,
+  "implementsAutonomousLearning": false,
+  "claimsArtificialLife": false,
+  "claimsConsciousness": false,
+  "claimsSentience": false,
+  "claimsBiologicalAgency": false,
+  "siteRole": "Handoff specification",
+  "conceptualTerms": [
+    "Evaluation packet",
+    "Resource budget summary",
+    "Fast loop summary",
+    "Slow loop proposal summary",
+    "Structural operator trace",
+    "No-op trace",
+    "Claim boundary checklist",
+    "Public symbol evidence",
+    "Reviewer reconstruction notes",
+    "Human comprehension notes",
+    "Safety boundary flags"
+  ],
+  "packetFields": [
+    "packetId",
+    "createdUtc",
+    "agentSlug",
+    "claimStatus",
+    "resourceBudgetSummary",
+    "fastLoopSummary",
+    "slowLoopSummary",
+    "structuralActions",
+    "noOpCount",
+    "blockedActionCount",
+    "publicSymbolAnchors",
+    "reviewerStatus",
+    "safetyBoundaryFlags",
+    "evidenceLinks",
+    "caveats"
+  ],
+  "exportFormats": ["JSON", "Markdown", "HTML"],
+  "samplePacketIncluded": true,
+  "safetyBoundaries": [
+    "No live evaluation runtime",
+    "No telemetry ingestion",
+    "No uploads",
+    "No agent execution",
+    "No model training",
+    "No runtime telemetry storage",
+    "Sample data only"
+  ],
+  "publicPages": [
+    "/teleodynamic-ai-carcinus/evaluation-handoff"
+  ],
+  "futureHandoffOnly": true
+}

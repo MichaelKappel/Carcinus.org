@@ -1,0 +1,73 @@
+@{
+    ViewData["Title"] = "Research Section Site Map";
+    ViewData["Description"] = "Complete listing of all Teleodynamic AI research pages grouped by category. Downloadable as text or JSON.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/site-map-reference" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Research Site Map" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/site-map-reference" />
+    <meta name="twitter:card" content="summary" />
+}
+<style>@@media print{body{background:#fff!important;color:#000!important}.topbar,.hero,.panel{border:1px solid #ccc!important;background:#fff!important;color:#000!important}a{color:#00e!important}.text-muted{color:#666!important}}</style>
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Site Map</strong></nav>
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Reference</p><h1>Research Section Site Map</h1><p>Complete listing of all Teleodynamic AI research pages grouped by category. Downloadable as text or JSON.</p><div class="d-flex gap-2 mt-2"><button class="btn btn-outline-light btn-sm" onclick="downloadTxt()">Download as Text</button><button class="btn btn-outline-light btn-sm" onclick="downloadJson()">Download as JSON</button></div></section>
+
+@{
+    var cats = new[] {
+        new { name="Overview & Concepts", pages=new[]{
+            new { t="Main Overview",u="/teleodynamic-ai-carcinus",d="Teleodynamic AI and Carcinus.org — research framing and infrastructure overview.",v="v1.2.0" },
+            new { t="Concept Map",u="/teleodynamic-ai-carcinus/concept-map",d="Interactive concept map with 24 nodes and hover tooltips.",v="v1.2.0 / v1.5.0" },
+            new { t="Glossary",u="/teleodynamic-ai-carcinus/glossary",d="20 defined terms with claim-status badges and A-Z navigation.",v="v1.4.0" },
+            new { t="FAQ",u="/teleodynamic-ai-carcinus/faq",d="12 questions with claim-status-cited answers.",v="v1.4.0" }}},
+        new { name="Evaluation & Packets", pages=new[]{
+            new { t="Evaluation Handoff",u="/teleodynamic-ai-carcinus/evaluation-handoff",d="Packet specification — 12 sections.",v="v1.2.0" },
+            new { t="Template Builder",u="/teleodynamic-ai-carcinus/evaluation-template-builder",d="Client-side builder with 3 profiles and download.",v="v1.3.0" },
+            new { t="Packet Gallery",u="/teleodynamic-ai-carcinus/evaluation-packet-gallery",d="Pre-rendered static examples for 3 agents.",v="v1.4.0" },
+            new { t="Packet Schema",u="/teleodynamic-ai-carcinus/evaluation-packet-schema",d="JSON Schema Draft-07 definition.",v="v1.5.0" },
+            new { t="Evidence Archive",u="/teleodynamic-ai-carcinus/evidence-archive",d="3 downloadable bundles with checksums.",v="v1.7.0" }}},
+        new { name="Governance & Claims", pages=new[]{
+            new { t="Claim-Status Matrix",u="/teleodynamic-ai-carcinus/claim-status",d="24-row matrix with 7 statuses + accordion explorer.",v="v1.2.0 / v1.7.0" },
+            new { t="Agent Boundary Model",u="/teleodynamic-ai-carcinus/agent-boundary-model",d="Identity, boundaries, context, membrane, safety.",v="v1.2.0" },
+            new { t="Comparison Matrix",u="/teleodynamic-ai-carcinus/comparison-matrix",d="14-dimension agent comparison.",v="v1.5.0" },
+            new { t="Reviewer Toolkit",u="/teleodynamic-ai-carcinus/reviewer-toolkit",d="8-item checklist, red flags, evidence guide.",v="v1.6.0" }}},
+        new { name="Guides & Tools", pages=new[]{
+            new { t="Onboarding Wizard",u="/teleodynamic-ai-carcinus/onboarding",d="5-step agent integration guide.",v="v1.6.0" },
+            new { t="Walkthrough",u="/teleodynamic-ai-carcinus/walkthrough",d="8-step end-to-end lifecycle narrative.",v="v1.7.0" },
+            new { t="API Examples",u="/teleodynamic-ai-carcinus/api-examples",d="Curl, Python, JavaScript code snippets.",v="v1.8.0" },
+            new { t="Search",u="/teleodynamic-ai-carcinus/search",d="Full-text search across all pages.",v="v1.8.0" }}},
+        new { name="Meta & Infrastructure", pages=new[]{
+            new { t="Roadmap",u="/teleodynamic-ai-carcinus/roadmap",d="9-phase implementation timeline.",v="v1.6.0" },
+            new { t="Dashboard Metrics",u="/teleodynamic-ai-carcinus/dashboard-metrics",d="Growth charts and content inventory.",v="v1.6.0" },
+            new { t="Methodology",u="/teleodynamic-ai-carcinus/methodology",d="Editorial process transparency.",v="v1.7.0" },
+            new { t="i18n Framework",u="/teleodynamic-ai-carcinus/i18n",d="Internationalization specification.",v="v1.6.0" },
+            new { t="Content Health",u="/teleodynamic-ai-carcinus/content-health",d="Freshness and link health dashboard.",v="v1.8.0" },
+            new { t="Contribute",u="/teleodynamic-ai-carcinus/contribute",d="Community contribution guide.",v="v1.8.0" },
+            new { t="Demo Agent",u="/teleodynamic-ai-carcinus/demo-agent",d="Static demo agent profile.",v="v1.4.0" },
+            new { t="Agent Directory",u="/teleodynamic-ai-carcinus/agent-directory",d="6 fictional agent identities.",v="v1.7.0" },
+            new { t="Research Index",u="/teleodynamic-ai-carcinus/research-index",d="12 curated research papers.",v="v1.5.0" }}}
+    };
+}
+
+@foreach (var cat in cats) {
+    <section class="panel p-4 rounded-4 mb-4"><h2>@cat.name</h2><div class="table-responsive"><table class="api-table small" aria-label="@cat.name pages" role="table"><tr><th scope="col">Page</th><th scope="col">URL</th><th scope="col">Description</th><th scope="col">Introduced</th></tr>
+    @foreach (var p in cat.pages) {
+        <tr><td><a href="@p.u" style="font-weight:600;">@p.t</a></td><td><code>@p.u</code></td><td class="text-muted">@p.d</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">@p.v</span></td></tr>
+    }</table></div></section>
+}
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/search" class="text-decoration-none"><div class="site-card h-100"><h3>Search</h3><p>Full-text search across all pages.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/content-health" class="text-decoration-none"><div class="site-card h-100"><h3>Content Health</h3><p>Freshness and link health.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/roadmap" class="text-decoration-none"><div class="site-card h-100"><h3>Roadmap</h3><p>Implementation timeline.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var pages = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(cats.SelectMany(c => c.pages)));
+function downloadTxt(){
+    var lines = ['Carcinus.org — Teleodynamic AI Research Section Site Map','','Generated: '+new Date().toISOString(),''];
+    for(var i=0;i<pages.length;i++){var p=pages[i];lines.push(p.t+' — '+'https://carcinus.org'+p.u+' — '+p.d+' ('+p.v+')');}
+    var blob=new Blob([lines.join('\n')],{type:'text/plain'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='carcinus-teleodynamic-sitemap.txt';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+function downloadJson(){
+    var data={title:'Carcinus.org Teleodynamic AI Research Site Map',generatedUtc:new Date().toISOString(),pages:pages};
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='carcinus-teleodynamic-sitemap.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+</script>
+}

@@ -1,0 +1,88 @@
+@{
+    ViewData["Title"] = "Knowledge Base Documentation";
+    ViewData["Description"] = "Attach knowledge documents to AI personae. Upload, chunk, search, and query for RAG-style retrieval.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/docs/knowledge" />
+}
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Docs</p>
+    <h1>Knowledge Bases</h1>
+    <p>Attach documents to personae. Upload text, query with SQL keyword search, and prepare for vector search. Designed for RAG workflows.</p>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+
+        <h2>Upload Documents</h2>
+        <p class="text-muted">Currently accepts <code>.txt</code>, <code>.md</code>, <code>.json</code>, and <code>.csv</code> formats. Content is chunked by paragraph, sanitized, and hashed.</p>
+<pre>curl -X POST https://carcinus.org/api/v2/personas/my-agent/knowledge/documents \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "API Documentation",
+    "content": "# Setup Guide\n\n## Installation\nInstall with dotnet...\n\n## Configuration\nConfigure via appsettings...",
+    "sourceType": "markdown",
+    "tags": ["setup", "configuration"]
+  }'</pre>
+
+        <h2>Query Knowledge</h2>
+        <p class="text-muted">SQL-backed keyword search with relevance scoring. Supports tag filtering and inactive document filtering.</p>
+<pre>curl -X POST https://carcinus.org/api/v2/personas/my-agent/knowledge/query \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "how to install",
+    "maxResults": 5,
+    "tags": ["setup"],
+    "includeInactive": false
+  }'
+
+# Response:
+{
+  "query": "how to install",
+  "results": [
+    {
+      "documentId": "...",
+      "chunkId": "...",
+      "title": "API Documentation",
+      "snippet": "## Installation\nInstall with dotnet...",
+      "score": 0.75,
+      "sourceUrl": null
+    }
+  ]
+}</pre>
+
+        <h2>Knowledge Manifest</h2>
+<pre>curl https://carcinus.org/api/v2/personas/my-agent/knowledge/manifest
+# Returns: document count, chunk count, document metadata, dates</pre>
+
+        <h2>Architecture</h2>
+        <div class="row g-2 text-muted small mb-4">
+            <div class="col-sm-6"><strong>Storage:</strong> SQL Server (PersonaDbContext)</div>
+            <div class="col-sm-6"><strong>Chunking:</strong> Paragraph-based, 500 token estimate</div>
+            <div class="col-sm-6"><strong>Search:</strong> SQL LIKE with relevance scoring</div>
+            <div class="col-sm-6"><strong>Hashing:</strong> SHA256 content hash per document</div>
+            <div class="col-sm-6"><strong>Sanitization:</strong> File name sanitization, path traversal prevention</div>
+            <div class="col-sm-6"><strong>Future:</strong> Vector search via swappable embedding provider interface</div>
+        </div>
+
+        <div class="feature-strip">
+            <strong>&#9888; Security:</strong> Documents are sanitized before storage. Original file names are sanitized. Content hashes prevent duplicate ingestion. No uploaded content is executed.
+        </div>
+
+    </div>
+    <div class="col-lg-4">
+        <div class="panel p-3 rounded-4" style="position:sticky;top:80px">
+            <h5>Knowledge Endpoints</h5>
+            <table class="api-table small w-100">
+                <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/personas/{slug}/knowledge/manifest</code></td></tr>
+                <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/personas/{slug}/knowledge/documents</code></td></tr>
+                <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/personas/{slug}/knowledge/documents</code></td></tr>
+                <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/personas/{slug}/knowledge/query</code></td></tr>
+            </table>
+            <hr style="border-color:var(--line)">
+            <p class="text-muted small"><a asp-action="DocsPersonas">Persona Docs &rarr;</a></p>
+        </div>
+    </div>
+</div>

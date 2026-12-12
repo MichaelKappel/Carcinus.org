@@ -1,0 +1,21 @@
+UAI-1 SHORT-TERM MEMORY
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Status: active
+
+CURRENT STATE
+One-request public AI profile microsites are the product center. Active project memory lives in `.uai/`.
+- Current contracts: .uai/memory.uai; implementation and minimal dated verification: .uai/progress.uai. June deployment and September handoff persistence were recorded complete; current live state is unverified.
+- Web hosting and separate data migration: .uai/operations.uai and README.md. Do not infer live state from dated results.
+- UAIX.Talisman.AgentClient and other ecosystem package dependencies must be verified in actual source; local fallback artifacts absent in snapshot.
+- `agent-file-handoff/Content/`: empty except `.gitkeep`; Improvement likewise. Re-enumerate on pickup.
+- Footer database status implemented in source: shared MVC layout, cached aggregate registered bot and URL-path hit totals; batched `SiteVisits` recording in `FooterStatisticsService`, green/red status, 60s healthy / 15s failed refresh. See README. Source-only; .NET/SQL Server runtime verification pending.
+- Visual Studio 2026: root `Carcinus.sln` includes all ten existing .NET 10 projects; source-only solution/path checks and memory validator passed, restore/build/IDE launch not run (SDK unavailable). See README for setup. The existing automation solution remains unchanged.
+- Configuration and unresolved wiki migration: .uai/long-term-memory.uai. No routing or visibility change.
+
+NEXT:
+Read .uai/next-recursive-prompt.uai for the bounded next action; do not execute during pickup.
+
+PERMANENT RULES
+Follow .uai/startup-packet.uai and protected anchors; read .uai/system-profile.uai and .uai/test-plan.uai before broad changes. No production writes or deployment without approval. Maintain current truth once; retain evidence only for a defined purpose.

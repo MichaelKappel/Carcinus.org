@@ -1,0 +1,21 @@
+UAI-1 PROGRESS RECORD
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Status: current implementation and bounded engineering evidence
+
+CURRENT IMPLEMENTATION
+- Product and API contracts: .uai/memory.uai. Generated profile microsites support expressive identity, seven built-in themes, safe visual metadata, public-safe restore, browser form creation and owned selected-field refinement. Discovery/OpenAPI and GET bootstrap diagnostics identify executable transports; GET creation is not authorized.
+- Governed assistant-memory backup requires human-reviewed sanitized context; write tokens stay server-side. Existing identity bootstrap and refinement require ownership token before mutation. The legacy operatingProfile alias remains readable; canonical field is operatingProfileJson.
+- Carcinus adaptive interoperability exposes capability-profile, route-metadata and decide endpoints; JSON POST with readback for proven public operations. Auth-required work falls back until auth is proven; MCP/A2A/tool invocation are not claimed by that capability profile.
+- Package-backed UAI envelope validation requires extensions as an object/dictionary, not an array. Source consumes ecosystem packages; verify current versions in project files. Local fallback packages were not present in the supplied snapshot. NuGet publication for UAIX.AdaptiveInteroperability 0.1.0 was blocked by permissions on 2026-06-15; do not assume this remains current.
+- September 19, 2026 handoff persistence implemented: UaiHandoffRecords entity/repository/table, POST /api/v2/uai/handoff stores envelopes, GET by agent and global list, latest/inbox read ledger. Commit fe64528 recorded; verify source and current Git status before changes.
+- December 11 source/hosting notes: .uai/operations.uai and README.md govern Web hosting and separate data migration. Current live state is not independently verified.
+
+MINIMAL ENGINEERING EVIDENCE (dated, non-authoritative; not a deployment assignment)
+- 2026-06-09: prior security report recorded write-token checks on existing identities, Newtonsoft.Json 13.0.4 pin and no vulnerable packages at that time; 11/11 focused tests, 1124 unit + 64 integration. Recheck security against current dependencies.
+- 2026-06-10: no-template chatbot/desktop tests passed; browser-form fallback focused tests 25/25. June 15 deployment verification superseded earlier staging. 2026-06-15: recorded full .NET 1140 unit + 64 integration, package/adaptive/discovery focused 21/21, live discovery 34/34; adaptive endpoints, restore and health returned successful responses after deployment. The retained test-result JSON is evidence only, not a fresh test result.
+- 2026-09-19: recorded live handoff POST stored, GET by-agent/list successful, invalid input returned typed 400; unit test process exit 0. These are recorded outcomes, not fresh execution.
+
+OPEN BOUNDARIES
+- Current runtime/hosting and external wiki corpus remain unverified. Effective configuration and migration blocker: .uai/long-term-memory.uai. Next action: .uai/next-recursive-prompt.uai. Do not deploy or migrate by implication.

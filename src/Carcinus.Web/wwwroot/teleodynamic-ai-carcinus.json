@@ -1,0 +1,62 @@
+{
+  "title": "Teleodynamic AI and Carcinus.org",
+  "slug": "teleodynamic-ai-carcinus",
+  "version": "1.2.0",
+  "generatedUtc": "2026-06-02T00:00:00Z",
+  "purpose": "Public research framing section explaining how Teleodynamic AI concepts relate to Carcinus.org. No live teleodynamic runtime.",
+  "isRuntimeSystem": false,
+  "implementsLiveAi": false,
+  "implementsAutonomousLearning": false,
+  "claimsArtificialLife": false,
+  "claimsConsciousness": false,
+  "claimsSentience": false,
+  "claimsBiologicalAgency": false,
+  "siteRole": "Public identity boundary, audit shell, digital membrane, morphodynamic infrastructure for future agent systems",
+  "conceptualTerms": [
+    "Teleodynamic AI",
+    "Constraint closure",
+    "Morphodynamic infrastructure",
+    "Digital membrane",
+    "Two-timescale adaptation",
+    "No-op operator",
+    "Structural plasticity",
+    "Public symbol boundary",
+    "Claim-status matrix",
+    "Evaluation handoff"
+  ],
+  "claimStatusSummary": {
+    "framingClaims": 7,
+    "architecturalClaims": 3,
+    "implementedStaticSupport": 1,
+    "futureHandoff": 3,
+    "researchHypothesis": 1,
+    "notClaimed": 6,
+    "rejectedOverclaim": 3
+  },
+  "safetyBoundaries": [
+    "No live AI runtime",
+    "No autonomous learning",
+    "No active inference",
+    "No chemical organization model",
+    "No glyph interpreter",
+    "No autonomous structural edits",
+    "No metabolic resource loop",
+    "No background self-maintenance",
+    "No webhook replay",
+    "No credential storage",
+    "No private key storage",
+    "No executable payloads",
+    "No claims of artificial life",
+    "No claims of consciousness",
+    "No claims of sentience",
+    "No claims of biological agency"
+  ],
+  "publicPages": [
+    "/teleodynamic-ai-carcinus",
+    "/teleodynamic-ai-carcinus/concept-map",
+    "/teleodynamic-ai-carcinus/claim-status",
+    "/teleodynamic-ai-carcinus/agent-boundary-model",
+    "/teleodynamic-ai-carcinus/evaluation-handoff"
+  ],
+  "futureHandoffOnly": true
+}

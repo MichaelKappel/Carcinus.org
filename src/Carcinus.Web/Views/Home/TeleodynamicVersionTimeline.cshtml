@@ -1,0 +1,99 @@
+@{
+    ViewData["Title"] = "Pre-release Milestone Timeline";
+    ViewData["Description"] = "Interactive timeline comparing Teleodynamic AI section changes across V1 pre-release milestones.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/version-timeline" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Pre-release Milestone Timeline" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/version-timeline" />
+    <meta name="twitter:card" content="summary" />
+}
+<style>
+.ver-pill{cursor:pointer;padding:6px 14px;border-radius:20px;font-size:.8rem;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--muted);transition:all .15s;}
+.ver-pill:hover{border-color:var(--accent);}
+.ver-pill.selected{background:var(--accent);color:#fff;border-color:var(--accent);}
+.ver-pill.range{background:rgba(31,125,183,.2);}
+.compare-col{flex:1;min-width:280px;}
+</style>
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Milestone Timeline</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">History</p>
+    <h1>Pre-release Milestone Timeline</h1>
+    <p>Select two milestones to compare what changed between them. All data is hardcoded from the CHANGELOG and .uai progress records.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-3" id="version-selector"></div>
+    <p class="small text-muted mb-3">Click one milestone for summary or two to compare.</p>
+    <div class="d-flex gap-3 flex-wrap" id="compare-area"><p class="text-muted small">Select a milestone to begin.</p></div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/roadmap" class="text-decoration-none"><div class="site-card h-100"><h3>Roadmap</h3><p>Implementation timeline.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/content-health" class="text-decoration-none"><div class="site-card h-100"><h3>Content Health</h3><p>Freshness dashboard.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/changelog" class="text-decoration-none"><div class="site-card h-100"><h3>Changelog</h3><p>Full change history.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var milestones = {
+'V1 pre-1':{date:'2026-06-02',title:'Public Research Section',pages:['Main Overview','Concept Map','Claim-Status Matrix','Agent Boundary Model','Evaluation Handoff'],added:5,changed:0,links:20,json:4,desc:'Initial 5-page research section. Static concept map, claim-status matrix, agent boundary model, and evaluation handoff spec.'},
+'V1 pre-2':{date:'2026-06-02',title:'Template Builder',pages:['Template Builder'],added:1,changed:0,links:8,json:1,desc:'Client-side evaluation packet template builder with 3 sample profiles, live preview, and JSON, Markdown, and HTML download via Blob.'},
+'V1 pre-3':{date:'2026-06-02',title:'Content Expansion',pages:['FAQ','Glossary','Packet Gallery','Demo Agent'],added:5,changed:5,links:32,json:4,desc:'FAQ, glossary, packet gallery, demo agent profile, and cross-linking polish.'},
+'V1 pre-4':{date:'2026-06-02',title:'Deepening',pages:['Comparison Matrix','Research Index','Packet Schema'],added:3,changed:1,links:16,json:4,desc:'Comparison matrix, research index with filters, JSON Schema Draft-07, and second interaction pass for the concept map.'},
+'V1 pre-5':{date:'2026-06-02',title:'Usability',pages:['Roadmap','Onboarding Wizard','Dashboard Metrics','Reviewer Toolkit','i18n Framework'],added:5,changed:0,links:24,json:5,desc:'Roadmap, onboarding flow, dashboard charts, reviewer toolkit, and i18n framework.'},
+'V1 pre-6':{date:'2026-06-02',title:'Evidence and Methodology',pages:['Evidence Archive','Agent Directory','Methodology','Walkthrough'],added:5,changed:1,links:24,json:4,desc:'Evidence bundles with checksums, agent directory, methodology page, walkthrough, and claim explorer.'},
+'V1 pre-7':{date:'2026-06-02',title:'Tools',pages:['Search','Site Map Reference','API Examples','Contribute','Content Health'],added:5,changed:3,links:20,json:5,desc:'Full-text search, downloadable site map, API examples, contribution guide, and content health dashboard.'},
+'V1 pre-8':{date:'2026-06-02',title:'Polish',pages:['Timeline','PDF Report','Testimonials','Performance'],added:4,changed:0,links:16,json:4,desc:'Milestone comparison timeline, PDF report generator, agent testimonials, performance audit, and theme toggle.'}
+};
+
+var milestoneKeys = Object.keys(milestones);
+var selected = [];
+var container = document.getElementById('version-selector');
+for(var i=0;i<milestoneKeys.length;i++){
+    var key=milestoneKeys[i];
+    container.innerHTML += '<span class="ver-pill" data-ver="'+key+'" onclick="selectVer(\''+key+'\')">'+key+'</span>';
+}
+
+function selectVer(key) {
+    var idx = selected.indexOf(key);
+    if (idx >= 0) { selected.splice(idx,1); } else { selected.push(key); if (selected.length > 2) selected.shift(); }
+    updateUI();
+}
+
+function updateUI() {
+    var pills = document.querySelectorAll('.ver-pill');
+    for(var i=0;i<pills.length;i++){pills[i].classList.remove('selected','range');}
+    for(var s=0;s<selected.length;s++){
+        var p = document.querySelector('[data-ver="'+selected[s]+'"]');
+        if(p) p.classList.add('selected');
+    }
+    if(selected.length===2){
+        var a=milestoneKeys.indexOf(selected[0]), b=milestoneKeys.indexOf(selected[1]);
+        for(var r=Math.min(a,b)+1;r<Math.max(a,b);r++){
+            var rp = document.querySelector('[data-ver="'+milestoneKeys[r]+'"]');
+            if(rp) rp.classList.add('range');
+        }
+    }
+    renderCompare();
+}
+
+function renderCompare() {
+    var area = document.getElementById('compare-area');
+    if (selected.length === 0) { area.innerHTML = '<p class="text-muted small">Select a milestone to begin.</p>'; return; }
+    if (selected.length === 1) {
+        var d = milestones[selected[0]];
+        var html = '<div class="panel p-4 rounded-3 flex-grow-1"><h3>'+selected[0]+' - '+d.title+'</h3><p class="small text-muted">'+d.date+'</p><p class="small">'+d.desc+'</p>';
+        html += '<p class="small"><strong>Pages added:</strong> '+d.added+' | <strong>Changed:</strong> '+d.changed+' | <strong>Cross-links:</strong> ~'+d.links+' | <strong>JSON files:</strong> '+d.json+'</p>';
+        html += '<p class="small"><strong>New pages:</strong> '+d.pages.join(', ')+'</p></div>';
+        area.innerHTML = html;
+    } else {
+        var a = milestones[selected[0]], b = milestones[selected[1]];
+        var older = milestoneKeys.indexOf(selected[0]) < milestoneKeys.indexOf(selected[1]) ? {v:selected[0],d:a} : {v:selected[1],d:b};
+        var newer = older.v === selected[0] ? {v:selected[1],d:b} : {v:selected[0],d:a};
+        var html = '<div class="panel p-3 rounded-3 compare-col"><h4 style="color:var(--muted);">'+older.v+'</h4><p class="small">'+older.d.pages.length+' page groups</p></div>';
+        html += '<div class="panel p-3 rounded-3 compare-col" style="border-color:var(--accent);"><h4 style="color:var(--accent-2);">'+newer.v+'</h4><p class="small"><strong>+'+newer.d.added+' page groups:</strong> '+newer.d.pages.join(', ')+'</p><p class="small">'+newer.d.title+' - '+newer.d.desc+'</p></div>';
+        area.innerHTML = html;
+    }
+}
+</script>
+}

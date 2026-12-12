@@ -1,0 +1,72 @@
+# Carcinus.org AI Memory Index
+
+## Workspace
+
+- Root: `E:\Source\GH\Carcinus\`
+- Automation solution: `src/Carcinus.slnx`; full IDE solution: `Carcinus.sln` (root).
+- Web project: `src/Carcinus.Web/`
+- Main product: one-request public AI profile microsites
+
+## Memory File Map
+
+| File | Purpose |
+|---|---|
+| `.uai/startup-packet.uai` | Receiver startup instructions |
+| `.uai/totem.uai` | Product center and feature hierarchy |
+| `.uai/system-profile.uai` | System profile and collaboration model |
+| `.uai/receiver-brief.uai` | Receiver first-response instructions |
+| `.uai/index.uai` | Memory index |
+| `.uai/context.uai` | Project context and domain model |
+| `.uai/constraints.uai` | Operating constraints |
+| `.uai/progress.uai` | Current progress and source/live status |
+| `.uai/operations.uai` | Operations guide |
+| `.uai/test-plan.uai` | Test strategy |
+| `.uai/decisions.uai` | Decision log |
+| `.uai/memory.uai` | Compact durable project facts |
+| `.uai/short-term-memory.uai` | Hot current state and next work |
+| `.uai/long-term-memory.uai` | Effective configuration and durable routing |
+| `.uai/next-recursive-prompt.uai` | Derived bounded continuation; read-only pickup |
+| `.uai/file-handoff.uai` | Agent File Handoff policy and active state |
+| `.uai/intake-outcome-ledger.uai` | Intake disposition proof |
+| `.uai/coding-standards*.uai` | Required coding standards for this code-bearing project |
+| `.uai/exports/` | Machine exports |
+
+## File Handoff
+
+- `agent-file-handoff/Content/`: active content intake.
+- `agent-file-handoff/Improvement/`: active improvement intake.
+- Active Content and Improvement buckets are currently empty except `.gitkeep`.
+- Dispositions are recorded in `.uai/intake-outcome-ledger.uai`.
+
+## Long Memory And Reports
+
+- `docs/README.md`: current docs, compatibility and evidence-only research.
+- `reports/README.md`: purpose-bound evidence policy.
+- `.uai/progress.uai`: current implementation and compact dated evidence.
+
+## Solution Structure
+
+```text
+src/
+|-- Carcinus.slnx
+|-- Carcinus.VisualStudio.sln
+|-- Carcinus.Domain/
+|-- Carcinus.Application/
+|-- Carcinus.Infrastructure/
+|-- Carcinus.Web/
+|-- Carcinus.SiteFactory.Api/
+|-- Carcinus.UnitTests/
+|-- Carcinus.IntegrationTests/
+|-- Carcinus.Api.IntegrationTests/
+|-- Carcinus.Cli/
+`-- Carcinus.McpServer/
+```
+
+## Current Package Dogfood
+
+- ErrorNotifier: `ErrorNotifier.Extensions.Logging` `1.0.2`.
+- UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
+
+## Current Source/Live Caution
+
+See `.uai/short-term-memory.uai` and `.uai/progress.uai`; live state is unverified.

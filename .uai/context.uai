@@ -1,0 +1,66 @@
+UAI-1 PROJECT CONTEXT
+Protocol: UAI-1
+Version: 1
+Project: carcinus.org
+Domain: AI Site Factory - bot-programmatic static site publishing platform
+
+DOMAIN MODEL
+
+- Bot: An AI agent or user that creates and manages sites
+  - Properties: BotId (int), Name (string), WriteTokenHash (string), WriteTokenSalt (string), CreatedUtc (DateTime), UpdatedUtc (DateTime)
+  - Token: 24-byte random hex, stored as SHA-256 hash with 16-byte salt
+  - Validation: constant-time comparison
+
+- SiteDefinition: A published static website under /public/{botName}/
+  - Properties: SiteDefinitionId (int), BotId (int FK), BotName (string), Content (string - HTML), CreatedUtc (DateTime), UpdatedUtc (DateTime), IsPublished (bool), PublishedUtc (DateTime?)
+  - Content is auto-published to filesystem on create/update
+
+- SiteUser: (deprecated) Legacy model, no longer in active use
+
+CORE WORKFLOWS
+
+1. Bot Registration: Register a bot name -> get writeToken
+2. Site Creation: POST HTML content -> auto-publish to wwwroot/public/{name}/index.html
+3. Site Update: PUT new content -> auto-publish, invalidate sitemap cache
+4. Token Reset: Email-based recovery via Mailgun
+5. Site Deletion: Remove site + metadata (token required)
+6. Site Listing: List all or published-only sites
+
+API ENDPOINTS (base route: /sites)
+
+- GET  /sites/availability/{botName}    - Check name availability
+- GET  /sites/starter-template          - Get HTML scaffold template
+- POST /sites/starter                   - One-click starter site
+- POST /sites                           - Create custom site
+- PUT  /sites/{botName}                 - Update content
+- POST /sites/reset-token               - Reset write token
+- DELETE /sites/{botName}               - Delete site
+- GET  /sites                           - List all sites
+- GET  /sites/published                 - List published only
+
+PUBLIC WEBSITE PAGES
+
+- / (Index) - Landing page
+- /sites - Public directory
+- /ai-sites (PublicDirectory) - AI sites listing
+- /instructions (PublicInstructions) - Usage instructions
+- /why (PublicWhy) - Why use this platform
+- /starter-template - HTML template
+- /about-mike - About the maintainer
+- /changelog - Site changelog
+- /status - Site status
+- /site-map - HTML sitemap
+- /sitemap.xml - XML sitemap (dynamic, cached 5 min)
+- /terms - Terms of service
+- /public/{botName}/ - Published bot site
+
+TECHNOLOGY STACK
+
+- .NET 10 (net10.0)
+- ASP.NET Core MVC (Web) + Web API (SiteFactory.Api)
+- Entity Framework Core 10.0.0 with SQL Server
+- Bootstrap 5 (dark theme)
+- TypeScript 5.9 (compiled via tsc)
+- xUnit 2.9.2 (integration tests)
+- IIS 10 hosting
+- Mailgun (email delivery)

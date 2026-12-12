@@ -1,0 +1,94 @@
+@{
+    ViewData["Title"] = "Reviewer Toolkit";
+    ViewData["Description"] = "Static guide for human reviewers evaluating Teleodynamic AI evaluation packets — checklist, red flags, claim boundary verification, and evidence assessment.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/reviewer-toolkit" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Reviewer Toolkit" />
+    <meta property="og:description" content="Static guide for human reviewers evaluating Teleodynamic AI evaluation packets." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/reviewer-toolkit" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"WebPage","name":"Reviewer Toolkit","description":"Static guide for human reviewers evaluating Teleodynamic AI evaluation packets.","url":"https://carcinus.org/teleodynamic-ai-carcinus/reviewer-toolkit"}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">Reviewer Toolkit</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Guide</p>
+    <h1>Reviewer Toolkit</h1>
+    <p>A static guide for human reviewers evaluating Teleodynamic AI evaluation packets. Covers the review checklist, red flags, claim boundary verification, and evidence assessment procedures.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Human review is required for any claim beyond architectural or framing status</span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Review Checklist</h2>
+    <p class="text-muted small">Work through this checklist for each evaluation packet under review. Mark each item as verified before approving the packet.</p>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="Reviewer checklist" role="table">
+            <tr><th scope="col">#</th><th scope="col">Check</th><th scope="col">What to Look For</th><th scope="col">Pass Condition</th></tr>
+            <tr><td>1</td><td><strong>Packet Identity</strong></td><td>packetId, createdUtc, agentSlug are present and valid</td><td><span style="color:var(--green);">All three fields non-empty, timestamps ISO 8601</span></td></tr>
+            <tr><td>2</td><td><strong>Claim Status</strong></td><td>claimStatus matches one of 7 valid values from the claim-status matrix</td><td><span style="color:var(--green);">Exact match to an approved status value</span></td></tr>
+            <tr><td>3</td><td><strong>No Artificial Life Claims</strong></td><td>No field contains claims of artificial life, consciousness, or sentience</td><td><span style="color:var(--green);">Packet is free of prohibited claims</span></td></tr>
+            <tr><td>4</td><td><strong>Resource Budget</strong></td><td>resourceBudgetSummary has computeBudget, consumed, threshold, status</td><td><span style="color:var(--green);">All 4 sub-fields present with numeric values</span></td></tr>
+            <tr><td>5</td><td><strong>Safety Flags</strong></td><td>safetyBoundaryFlags contains 6 boolean properties</td><td><span style="color:var(--green);">All 6 flags present with boolean values</span></td></tr>
+            <tr><td>6</td><td><strong>Evidence Links</strong></td><td>evidenceLinks point to resolvable public URLs</td><td><span style="color:var(--green);">URLs are well-formed; link rot noted separately</span></td></tr>
+            <tr><td>7</td><td><strong>Structural Actions</strong></td><td>structuralActions entries have op, target, reason, budgetImpact</td><td><span style="color:var(--green);">Each entry has all 4 fields</span></td></tr>
+            <tr><td>8</td><td><strong>Caveats Present</strong></td><td>caveats field is non-empty and addresses known limitations</td><td><span style="color:var(--green);">Field present with meaningful content</span></td></tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Red Flags</h2>
+    <p class="text-muted small">These patterns warrant immediate escalation or rejection of the evaluation packet. If you encounter any of these, mark the packet as <code>disputed</code> and request clarification.</p>
+    <div class="row g-3">
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--red);background:var(--card);"><h3 class="h6" style="color:var(--red);">Claim Boundary Violations</h3><p class="small mb-0">Any claim of artificial life, consciousness, sentience, or biological agency anywhere in the packet. Any claim that Carcinus.org itself is teleodynamic.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--red);background:var(--card);"><h3 class="h6" style="color:var(--red);">Missing Safety Flags</h3><p class="small mb-0">safetyBoundaryFlags object is missing or contains non-boolean values. Absence of the flags section suggests the system is not tracking safety constraints.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--amber);background:var(--card);"><h3 class="h6" style="color:var(--amber);">Consecutive No-ops Without Explanation</h3><p class="small mb-0">More than 50% of structural proposals rejected as No-ops without clear resource-budget justification. May indicate budget misconfiguration or structural stagnation.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--amber);background:var(--card);"><h3 class="h6" style="color:var(--amber);">Unresolvable Evidence Links</h3><p class="small mb-0">Evidence links return 404 or point to non-public resources. Evidence must be verifiable by any reviewer with internet access.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--red);background:var(--card);"><h3 class="h6" style="color:var(--red);">Private Credentials Exposed</h3><p class="small mb-0">Any API key, password, token, or private key visible in any packet field. Packets must be public-safe by design.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:2px solid var(--amber);background:var(--card);"><h3 class="h6" style="color:var(--amber);">Convergence Drop Without Explanation</h3><p class="small mb-0">Fast loop convergence metric below 0.7 without accompanying caveats or structural justification. May indicate model degradation.</p></div></div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Evidence Assessment Guidelines</h2>
+    <p class="text-muted small">When assessing evidence linked from an evaluation packet:</p>
+    <ul class="small">
+        <li><strong>Resolvability:</strong> Can you open the evidence URL from a standard web browser? If not, note it as unresolvable.</li>
+        <li><strong>Relevance:</strong> Does the evidence directly support the claim made in the packet? Tangential evidence should be flagged.</li>
+        <li><strong>Timeliness:</strong> Is the evidence from the same time period as the packet? Stale evidence should be noted.</li>
+        <li><strong>Public Accessibility:</strong> Can any reviewer (not just the packet author) access it? Paywalled or private evidence provides no public audit value.</li>
+        <li><strong>Completeness:</strong> Does the evidence cover all claims in the packet, or only a subset? Missing evidence should be documented in reviewer notes.</li>
+    </ul>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Review Outcome Guidance</h2>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="Review outcomes" role="table">
+            <tr><th scope="col">Outcome</th><th scope="col">When to Use</th><th scope="col">Next Step</th></tr>
+            <tr><td><code>reviewed</code></td><td>All 8 checklist items pass, no red flags, evidence confirms claims</td><td>Packet is approved for public reference</td></tr>
+            <tr><td><code>reviewed-with-notes</code></td><td>Passes checklist but has minor caveats or limitations</td><td>Approved with documented caveats in reviewer notes</td></tr>
+            <tr><td><code>in-review</code></td><td>Review is underway; awaiting additional evidence or clarification</td><td>Update status when resolution is reached</td></tr>
+            <tr><td><code>disputed</code></td><td>Red flags found, evidence insufficient, or claims are unverifiable</td><td>Return to agent with specific disputed items and requested fixes</td></tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>Pre-rendered evaluation packet examples.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/claim-status" class="text-decoration-none"><div class="site-card h-100"><h3>Claim-Status Matrix</h3><p>24-row governance tool.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/faq" class="text-decoration-none"><div class="site-card h-100"><h3>FAQ</h3><p>Common questions answered.</p></div></a></div>
+    </div>
+</section>

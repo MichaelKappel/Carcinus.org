@@ -1,0 +1,194 @@
+uai_version: "1.0"
+profile: "coding-standards.typescript.v1"
+document_id: "coding-standards-typescript"
+title: "TypeScript Coding Standards"
+version: "1.0.0"
+generated_utc: "2026-06-01T03:10:38Z"
+parent: "./coding-standards.uai"
+purpose: >
+  TypeScript-specific standards for client-side and shared TypeScript code.
+  These rules supplement the shared standards in coding-standards.uai.
+
+baseline_compiler_options:
+  module: "ES2015"
+  noImplicitAny: true
+  noEmitOnError: true
+  removeComments: true
+  sourceMap: true
+  skipLibCheck: true
+  target: "ES2015"
+  outDir: "wwwroot/js"
+  strict: true
+
+recommended_stricter_compiler_options:
+  enable_when_project_can_be_updated_cleanly:
+    noUncheckedIndexedAccess: true
+    noPropertyAccessFromIndexSignature: true
+    exactOptionalPropertyTypes: true
+    noImplicitOverride: true
+    useUnknownInCatchVariables: true
+    allowUnusedLabels: false
+    incremental: true
+    isolatedModules: true
+  migration_policy: >
+    Enable stricter compiler options only when the codebase can be updated cleanly in the same pass.
+    If a flag requires a larger migration, document it as a deferred recommendation.
+
+hard_rules:
+  - id: "ts.no-jquery"
+    rule: "Do not use jQuery. Use fetch, document APIs, and framework-native APIs instead."
+  - id: "ts.fetch-only"
+    rule: "Use fetch for HTTP requests unless the project has a strongly justified existing HTTP client."
+  - id: "ts.no-any"
+    rule: "Do not use any unless there is no reasonable alternative. Every any must be documented in the final report."
+  - id: "ts.unknown-over-any"
+    rule: "Use unknown for untrusted values and narrow before access."
+  - id: "ts.no-implicit-any"
+    rule: "noImplicitAny must remain enabled."
+  - id: "ts.strict"
+    rule: "strict mode must remain enabled."
+  - id: "ts.no-unsafe-assertions"
+    rule: "Avoid unsafe type assertions. Prefer narrowing, discriminated unions, validators, and satisfies."
+  - id: "ts.no-async-unless-needed"
+    rule: "Do not make existing synchronous behavior asynchronous unless the feature truly requires it or the surrounding code is already asynchronous."
+  - id: "ts.no-abbreviations"
+    rule: "Use clear variable and function names. Avoid abbreviations except Id."
+
+project_structure:
+  recommended_frontend_layout:
+    - "src/features/<feature-name>/api"
+    - "src/features/<feature-name>/components"
+    - "src/features/<feature-name>/hooks"
+    - "src/features/<feature-name>/types"
+    - "src/features/<feature-name>/utils"
+    - "src/components"
+    - "src/hooks"
+    - "src/lib"
+    - "src/routes"
+    - "src/stores"
+    - "src/types"
+    - "src/utils"
+  rules:
+    - id: "ts.feature-first"
+      rule: "Organize domain-specific code by feature instead of broad technical buckets."
+    - id: "ts.shared-only-when-reusable"
+      rule: "Only place code in shared folders when it is truly reusable across features."
+    - id: "ts.no-cross-feature-coupling"
+      rule: "Avoid direct cross-feature imports that create hidden coupling."
+    - id: "ts.dedicated-shared-types"
+      rule: "Move shared contracts and types into dedicated modules to prevent cycles."
+
+typing_rules:
+  - id: "ts.explicit-exported-return-types"
+    rule: "Exported functions should have explicit return types."
+  - id: "ts.discriminated-unions"
+    rule: "Use discriminated unions for state machines, result models, and multi-shape payloads."
+  - id: "ts.branded-types"
+    rule: "Use branded types for mission-critical primitive identifiers such as UserId, SiteId, BotName, Slug, Token, Url, and UtcIsoDateString."
+  - id: "ts.satisfies"
+    rule: "Use satisfies for configuration objects so the shape is validated without widening literal types."
+  - id: "ts.literal-unions"
+    rule: "Use literal unions instead of loose string values for known states and modes."
+  - id: "ts.typed-dom"
+    rule: "Use typed DOM access with null checks before property access."
+  - id: "ts.typed-events"
+    rule: "Use typed event handlers and avoid implicit event any."
+  - id: "ts.no-magic-strings"
+    rule: "Avoid repeated magic strings; use typed constants or literal unions."
+
+error_handling:
+  - id: "ts.catch-unknown"
+    rule: "Catch errors as unknown and narrow before reading properties."
+    example: |
+      try {
+          // operation
+      } catch (error: unknown) {
+          if (error instanceof Error) {
+              console.error(error.message);
+          } else if (typeof error === "string") {
+              console.error(error);
+          } else {
+              console.error("Unknown error occurred.");
+          }
+      }
+  - id: "ts.no-blind-error-message"
+    rule: "Do not blindly access error.message without narrowing."
+  - id: "ts.actionable-errors"
+    rule: "HTTP and validation errors should include actionable messages when possible."
+
+api_and_fetch:
+  - id: "ts.validate-fetch-response"
+    rule: "Validate or strongly type all fetch responses before using them as application data."
+  - id: "ts.check-response-ok"
+    rule: "Check response.ok and handle non-2xx responses explicitly."
+  - id: "ts.safe-json"
+    rule: "Parse JSON into unknown first, then validate or narrow."
+  - id: "ts.typed-request-response"
+    rule: "Use typed request and response models."
+  - id: "ts.no-hidden-global-state"
+    rule: "Avoid hidden global mutable state in API clients."
+  - id: "ts.contract-source-of-truth"
+    rule: "When OpenAPI or another contract exists, prefer generated or contract-aligned types over hand-maintained duplicates."
+  - id: "ts.problem-details"
+    rule: "Model non-2xx error payloads, not only successful 2xx responses."
+
+runtime_validation:
+  - id: "ts.boundary-validation"
+    rule: "Validate fetch responses, local storage values, query strings, form data, server-generated JSON, and third-party payloads."
+  - id: "ts.validator-choice"
+    rule: "Use a runtime schema validator when appropriate. Prefer lightweight, tree-shakable validators for browser bundles when performance matters."
+  - id: "ts.no-unvalidated-dictionaries"
+    rule: "Do not pass raw unvalidated object maps deep into the application."
+
+state_management:
+  - id: "ts.server-vs-client-state"
+    rule: "Separate server state from client state."
+  - id: "ts.server-state"
+    rule: "Server state includes API data, cached remote entities, shared backend data, and asynchronous resources."
+  - id: "ts.client-state"
+    rule: "Client state includes UI toggles, form drafts, tabs, filters, and unsaved local preferences."
+  - id: "ts.no-api-data-in-ui-store"
+    rule: "Do not store API response data in global UI state unless there is a clear reason."
+  - id: "ts.tanstack-query"
+    rule: "Use TanStack Query or similar server-state tooling when the project already supports it or needs scalable remote-data handling."
+
+linting:
+  recommended_rules:
+    - "no explicit any"
+    - "no floating promises"
+    - "explicit return types for exported functions"
+    - "no unused variables"
+    - "no unsafe member access"
+    - "no unsafe assignment"
+    - "consistent naming"
+    - "restricted imports for architecture boundaries"
+    - "no circular dependencies"
+  tools:
+    - "ESLint"
+    - "typescript-eslint"
+    - "dependency-cruiser where architecture boundaries need enforcement"
+    - "Prettier where formatting is standardized"
+
+testing:
+  required_focus:
+    - "pure utility unit tests"
+    - "API client integration tests with network mocking"
+    - "type tests for complex generic types"
+    - "browser or end-to-end tests for critical UI flows"
+    - "error states"
+    - "empty states"
+    - "invalid data"
+    - "failed responses"
+  guidance:
+    - "Mock network calls at the boundary."
+    - "Test behavior rather than implementation details."
+
+typescript_completion_criteria:
+  - "TypeScript compiles successfully."
+  - "Strict compiler settings remain active."
+  - "No new any is introduced unless documented."
+  - "jQuery is not introduced."
+  - "Fetch usage handles non-2xx responses."
+  - "Untrusted data is validated or narrowed."
+  - "Errors caught as unknown are safely narrowed."
+  - "Tests cover changed behavior and failure paths."

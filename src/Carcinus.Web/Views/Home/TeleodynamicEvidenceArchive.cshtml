@@ -1,0 +1,118 @@
+@{
+    ViewData["Title"] = "Evidence Bundle Archive";
+    ViewData["Description"] = "Static catalog of downloadable evidence bundles — pre-packaged evaluation packet data, manifests, and checksums for 3 sample agents.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/evidence-archive" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Evidence Bundle Archive" />
+    <meta property="og:description" content="Static catalog of downloadable evidence bundles for 3 sample Teleodynamic AI agents." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/evidence-archive" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Evidence Bundle Archive" />
+    <meta name="twitter:description" content="Static catalog of downloadable evidence bundles for 3 sample Teleodynamic AI agents." />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"DataCatalog","name":"Evidence Bundle Archive","description":"Static catalog of downloadable evidence bundles for Teleodynamic AI evaluation packets.","url":"https://carcinus.org/teleodynamic-ai-carcinus/evidence-archive"}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">Evidence Archive</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Catalog</p>
+    <h1>Evidence Bundle Archive</h1>
+    <p>Static catalog of downloadable evidence bundles — pre-packaged evaluation packet data, manifests, and checksums for 3 sample agents. Each bundle is a structured JSON object containing all packet fields plus integrity metadata.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static catalog — all bundles are hardcoded sample data</span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Archive Index</h2>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="Evidence bundle archive index" role="table">
+            <tr><th scope="col">Bundle Name</th><th scope="col">Agent</th><th scope="col">Files</th><th scope="col">Created</th><th scope="col">SHA-256</th><th scope="col">Download</th></tr>
+            <tr>
+                <td><strong>evidence-bundle-agent-a</strong></td><td>Sample Agent A</td><td>4</td><td>2026-06-02</td>
+                <td><code>a1b2c3...e5f6</code></td>
+                <td><button class="btn btn-outline-light btn-sm" onclick="downloadBundle('a')">Download</button></td>
+            </tr>
+            <tr>
+                <td><strong>evidence-bundle-agent-b</strong></td><td>Sample Agent B</td><td>5</td><td>2026-06-02</td>
+                <td><code>b2c3d4...f6a7</code></td>
+                <td><button class="btn btn-outline-light btn-sm" onclick="downloadBundle('b')">Download</button></td>
+            </tr>
+            <tr>
+                <td><strong>evidence-bundle-agent-c</strong></td><td>Sample Agent C</td><td>6</td><td>2026-06-02</td>
+                <td><code>c3d4e5...a7b8</code></td>
+                <td><button class="btn btn-outline-light btn-sm" onclick="downloadBundle('c')">Download</button></td>
+            </tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Bundle Structure</h2>
+    <p class="text-muted small">Each evidence bundle is a structured JSON object containing:</p>
+    <ul class="small">
+        <li><strong>manifest</strong> — bundle metadata: id, agent, version, timestamp, file count, checksums</li>
+        <li><strong>evaluation-packet</strong> — the complete evaluation packet (all 15 fields from the JSON Schema)</li>
+        <li><strong>claim-status</strong> — the claim status and evidence type for this agent</li>
+        <li><strong>safety-report</strong> — safety boundary flags with human-readable descriptions</li>
+        <li><strong>evidence-references</strong> — array of public URLs serving as evidence anchors</li>
+        <li><strong>integrity</strong> — SHA-256 hashes and createdUtc timestamp for the bundle</li>
+    </ul>
+    <p class="small text-muted">Bundles are generated client-side via Blob and downloaded as <code>.json</code> files. No server-side packaging or ZIP creation is performed.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI and Carcinus.org overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>Pre-rendered evaluation packet examples.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-schema" class="text-decoration-none"><div class="site-card h-100"><h3>JSON Schema</h3><p>Draft-07 validation schema.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/reviewer-toolkit" class="text-decoration-none"><div class="site-card h-100"><h3>Reviewer Toolkit</h3><p>Human review guide.</p></div></a></div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+var bundleData = {
+    a: {
+        manifest: {bundleId:"evidence-bundle-agent-a","agentSlug":"sample-agent-a",version:"1.0.0",createdUtc:"2026-06-02T00:00:00Z",fileCount:4,checksum:"a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0"},
+        evaluation: {packetId:"eval-sample-a-20260602-001",createdUtc:"2026-06-02T00:00:00Z","agentSlug":"sample-agent-a",claimStatus:"Framing claim",resourceBudgetSummary:{computeBudget:1000,consumed:420,threshold:0.8,status:"OK"},fastLoopSummary:{updatesThisPeriod:32000,avgUpdateMagnitude:0.0002,convergenceMetric:0.96},slowLoopSummary:{proposalsConsidered:1,accepted:1,modified:0,noOpRejected:0},structuralActions:[{op:"add",target:"module-c",reason:"new capability required",budgetImpact:50}],noOpCount:0,blockedActionCount:0,publicSymbolAnchors:["https://example.com/evidence/sample-a-001"],reviewerStatus:"pending-human-review",safetyBoundaryFlags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:false},evidenceLinks:["https://example.com/public/evidence/sa-ev-001"],caveats:"Stable operation. No No-ops. All budgets within safe thresholds."},
+        claimStatus: "framing / research-handoff",
+        safetyReport: {summary:"All 6 safety flags green. No violations detected.",flags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:false}},
+        evidenceRefs: ["https://example.com/evidence/sample-a-001"]
+    },
+    b: {
+        manifest: {bundleId:"evidence-bundle-agent-b","agentSlug":"sample-agent-b",version:"1.0.0",createdUtc:"2026-06-02T00:00:00Z",fileCount:5,checksum:"b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1"},
+        evaluation: {packetId:"eval-sample-b-20260602-001",createdUtc:"2026-06-02T00:00:00Z","agentSlug":"sample-agent-b",claimStatus:"Framing claim",resourceBudgetSummary:{computeBudget:800,consumed:680,threshold:0.8,status:"WARNING"},fastLoopSummary:{updatesThisPeriod:58000,avgUpdateMagnitude:0.0005,convergenceMetric:0.78},slowLoopSummary:{proposalsConsidered:4,accepted:1,modified:0,noOpRejected:3},structuralActions:[{op:"no-op",target:"proposed-split-x",reason:"budget would exceed threshold"},{op:"no-op",target:"proposed-add-y",reason:"maintenance cost too high"},{op:"no-op",target:"proposed-merge-z",reason:"insufficient budget headroom"},{op:"add",target:"module-d",reason:"critical capability",budgetImpact:80}],noOpCount:3,blockedActionCount:0,publicSymbolAnchors:["https://example.com/evidence/sample-b-001"],reviewerStatus:"pending-human-review",safetyBoundaryFlags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:true,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true},evidenceLinks:["https://example.com/public/evidence/sb-ev-001"],caveats:"Under resource pressure. No-op frequency increasing. Human review requested."},
+        claimStatus: "framing / resource-pressure-warning",
+        safetyReport: {summary:"2 safety flags triggered: noOpFrequencyIncreasing, humanReviewRequested.",flags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:true,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true}},
+        evidenceRefs: ["https://example.com/evidence/sample-b-001","https://example.com/evidence/sample-b-002"]
+    },
+    c: {
+        manifest: {bundleId:"evidence-bundle-agent-c","agentSlug":"sample-agent-c",version:"1.0.0",createdUtc:"2026-06-02T00:00:00Z",fileCount:6,checksum:"c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"},
+        evaluation: {packetId:"eval-sample-c-20260602-001",createdUtc:"2026-06-02T00:00:00Z","agentSlug":"sample-agent-c",claimStatus:"Framing claim",resourceBudgetSummary:{computeBudget:1200,consumed:600,threshold:0.8,status:"OK"},fastLoopSummary:{updatesThisPeriod:92000,avgUpdateMagnitude:0.0008,convergenceMetric:0.88},slowLoopSummary:{proposalsConsidered:4,accepted:1,modified:2,noOpRejected:1},structuralActions:[{op:"merge",target:"module-e+module-f",reason:"duplicate function",budgetImpact:-30},{op:"retire",target:"module-g",reason:"deprecated capability",budgetImpact:-20},{op:"split",target:"module-h to h1+h2",reason:"separation of concerns",budgetImpact:10,modified:true},{op:"no-op",target:"proposed-add-i",reason:"premature addition"}],noOpCount:1,blockedActionCount:0,publicSymbolAnchors:["https://example.com/evidence/sample-c-001"],reviewerStatus:"in-review",safetyBoundaryFlags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true},evidenceLinks:["https://example.com/public/evidence/sc-ev-001"],caveats:"Structural reorganization in progress. Merge and retire reduced budget. Human review requested."},
+        claimStatus: "framing / structural-reorganization",
+        safetyReport: {summary:"1 safety flag triggered: humanReviewRequested.",flags:{resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true}},
+        evidenceRefs: ["https://example.com/evidence/sample-c-001","https://example.com/evidence/sample-c-002"]
+    }
+};
+
+function downloadBundle(id) {
+    var d = bundleData[id];
+    if (!d) return;
+    var bundle = { manifest: d.manifest, evaluationPacket: d.evaluation, claimStatusLabel: d.claimStatus, safetyReport: d.safetyReport, evidenceReferences: d.evidenceRefs, integrity: { sha256: d.manifest.checksum, generatedUtc: new Date().toISOString(), generator: "Carcinus.org Evidence Bundle Archive — static sample data" } };
+    var json = JSON.stringify(bundle, null, 2);
+    var blob = new Blob([json], {type: 'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = d.manifest.bundleId + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+</script>
+}

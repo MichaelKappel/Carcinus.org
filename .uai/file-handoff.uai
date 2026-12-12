@@ -1,0 +1,13 @@
+UAI-1 FILE HANDOFF
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Status: active
+
+Agent File Handoff is active for Carcinus.org. A `.uai` refresh is incomplete while active intake files lack disposition and proof-of-use evidence.
+
+- `agent-file-handoff/Content/` and `agent-file-handoff/Improvement/`: active intake; each contains only `.gitkeep` at the reviewed snapshot. Enumerate actual files on pickup, including misplaced root intake.
+- Read and classify every active file; review changed revisions even if the filename matches. Promote accepted current knowledge to its existing typed owner, not to a new history report. Reject unsupported, obsolete or out-of-scope content.
+- Record compact disposition and necessary proof in `.uai/intake-outcome-ledger.uai`. Retain a source original only for a defined continuing purpose, with authorized access and non-authoritative retrieval. Otherwise retire reviewed redundant or obsolete input; do not archive by default. Do not delete unreviewed intake.
+- Preserve `.gitkeep` placeholders. Existing protected anchors and approved visibility are unchanged. No automatic external write or publication.
+- Current continuation is owned by `.uai/next-recursive-prompt.uai`; pickup is read-only.

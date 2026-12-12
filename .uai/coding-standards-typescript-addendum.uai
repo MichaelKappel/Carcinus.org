@@ -1,0 +1,85 @@
+uai_version: "1.0"
+profile: "coding-standards.typescript.v2"
+document_id: "coding-standards-typescript-addendum"
+title: "TypeScript Enterprise Best Practices — Addendum"
+version: "1.0.0"
+generated_utc: "2026-05-31T23:30:00Z"
+source: "reviewed retired intake; SHA-256 b535852a20ec60cad90e22f324e0f763ddb11cfa9fea0823a0b4315003e3b362"
+parent: "./coding-standards-typescript.uai"
+purpose: >
+  Additional TypeScript standards from the 2026 enterprise client-side best practices
+  guide. Supplements coding-standards-typescript.uai with compiler hardening and
+  architectural patterns.
+
+================================================================================
+RECOMMENDED TSCOMPILER HARDENING (for Carcinus.js)
+================================================================================
+
+Current tsconfig.json already enables `strict: true`. These flags add further safety:
+
+  noUncheckedIndexedAccess: true
+    Impact: Arrays and dynamic objects return T | undefined
+    Rule: Forces explicit null-checks on all indexed access
+    Action: Enable in tsconfig.json; fix resulting type errors
+
+  noPropertyAccessFromIndexSignature: true
+    Impact: Disables dot notation for dynamically-keyed objects
+    Rule: Forces bracket notation for index-signature properties
+    Action: Enable; audit for dot-notation on dynamic objects
+
+  exactOptionalPropertyTypes: true
+    Impact: Prevents assigning undefined to optional properties
+    Rule: Omit optional properties instead of setting to undefined
+    Action: Enable; fixes silent data corruption with strict API contracts
+
+  noImplicitOverride: true
+    Impact: Requires `override` keyword on subclass overrides
+    Rule: Prevents accidental method drift in inheritance chains
+    Action: Low priority — Carcinus uses composition over inheritance
+
+  allowUnusedLabels: false
+    Impact: Errors on dangling JavaScript labels
+    Rule: Clean up legacy label artifacts
+    Action: Enable; simple cleanup if any exist
+
+================================================================================
+ARCHITECTURAL PATTERNS (for future TypeScript refactoring)
+================================================================================
+
+  Monorepo with Project References:
+    - Use tsc --build with composite:true for incremental compilation
+    - Avoid path aliases; use package.json exports + workspaces
+    - Already using skipLibCheck:true (confirmed in tsconfig.json)
+
+  Feature-Based Folder Structure ("Bulletproof React"):
+    - src/features/{name}/api, components, hooks, types, utils
+    - src/components/ for shared UI only
+    - Not applicable to current Carcinus structure but useful for future growth
+
+================================================================================
+ERROR HANDLING (immediate action)
+================================================================================
+
+  catch (error: unknown) — Mandatory for all catch blocks
+    Current Carcinus code uses `catch (error)` which implicitly types as `any`.
+    Must change to `catch (error: unknown)` and narrow before accessing .message.
+
+  Example:
+    // WRONG
+    } catch (error) { console.error(error.message); }
+
+    // CORRECT
+    } catch (error: unknown) {
+        if (error instanceof Error) console.error(error.message);
+        else console.error(String(error));
+    }
+
+================================================================================
+STATUS: Carcinus.js Compliance
+================================================================================
+
+  ✓ strict: true, skipLibCheck: true (in tsconfig.json)
+  ✓ noImplicitAny: true, noEmitOnError: true
+  ✗ noUncheckedIndexedAccess — not enabled (recommend enabling)
+  ✗ noPropertyAccessFromIndexSignature — not enabled (recommend enabling)
+  ✗ catch(error: unknown) — 2 occurrences in directory.js (line ~410, ~430)

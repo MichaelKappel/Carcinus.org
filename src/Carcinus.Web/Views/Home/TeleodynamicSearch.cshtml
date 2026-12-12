@@ -1,0 +1,71 @@
+@{
+    ViewData["Title"] = "Search Teleodynamic AI Research";
+    ViewData["Description"] = "Full-text search across all 25 Teleodynamic AI research pages. Pre-built static index with instant client-side results.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/search" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Search Research Section" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/search" />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"SearchResultsPage","name":"Teleodynamic AI Research Search","url":"https://carcinus.org/teleodynamic-ai-carcinus/search"}</script>
+}
+<style>.search-result{display:block;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px;background:var(--card);}.search-result:hover{border-color:#30363d;}.search-result h3{font-size:.9rem;margin:0 0 4px;}.search-result .url{font-size:.7rem;color:var(--muted);}.search-result p{font-size:.8rem;color:var(--muted);margin:0;}.search-highlight{background:rgba(210,153,34,.3);padding:1px 2px;border-radius:2px;}</style>
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Search</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Tool</p><h1>Search Research Section</h1><p>Full-text search across all 25 Teleodynamic AI research pages. Type to filter — all results are instant and client-side.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static search — no server, no API, no telemetry</span></section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <input type="text" id="search-box" class="search-box" placeholder="Search across 25 research pages..." oninput="doSearch()" onkeydown="if(event.key==='Escape'){this.value='';doSearch()}" aria-label="Search research pages" autofocus style="max-width:100%;">
+    <div id="search-results" class="mt-3"><p class="text-muted small">Type to search across all 25 Teleodynamic AI research pages.</p></div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/site-map-reference" class="text-decoration-none"><div class="site-card h-100"><h3>Site Map</h3><p>Full page listing by category.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/glossary" class="text-decoration-none"><div class="site-card h-100"><h3>Glossary</h3><p>20 defined terms.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/faq" class="text-decoration-none"><div class="site-card h-100"><h3>FAQ</h3><p>Common questions.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var pageIndex = [
+{t:"Main Overview",u:"/teleodynamic-ai-carcinus",d:"Teleodynamic AI and Carcinus.org — research framing, claim boundaries, and infrastructure overview.",k:"teleodynamic constraint closure morphodynamic overview"},
+{t:"Concept Map",u:"/teleodynamic-ai-carcinus/concept-map",d:"Interactive concept map with 24 nodes — clickable, hover tooltips, relationship labels.",k:"concept map nodes split merge add retire no-op visual diagram"},
+{t:"Claim-Status Matrix",u:"/teleodynamic-ai-carcinus/claim-status",d:"24-row public governance matrix with 7 status values. Interactive claim explorer accordion.",k:"claim status matrix governance framing architectural rejected overclaim"},
+{t:"Agent Boundary Model",u:"/teleodynamic-ai-carcinus/agent-boundary-model",d:"How Carcinus.org acts as a boundary layer: identity, schema, context integrity, digital membrane, safety.",k:"agent boundary model identity schema validation membrane safety"},
+{t:"Evaluation Handoff",u:"/teleodynamic-ai-carcinus/evaluation-handoff",d:"Evaluation packet specification — 12 sections covering resource budgets, structural traces, safety flags.",k:"evaluation handoff packet specification resource budget structural trace safety flags"},
+{t:"Template Builder",u:"/teleodynamic-ai-carcinus/evaluation-template-builder",d:"Client-side template builder — 3 sample profiles, editable fields, live preview, JSON/MD/HTML download.",k:"template builder evaluation packet download json markdown html sample"},
+{t:"Packet Gallery",u:"/teleodynamic-ai-carcinus/evaluation-packet-gallery",d:"Pre-rendered static evaluation packet examples for Sample Agents A, B, and C.",k:"packet gallery sample agent evaluation static example"},
+{t:"FAQ",u:"/teleodynamic-ai-carcinus/faq",d:"12 frequently asked questions with claim-status-cited answers. FAQPage JSON-LD schema.",k:"faq questions answers teleodynamic claims consciousness artificial life"},
+{t:"Glossary",u:"/teleodynamic-ai-carcinus/glossary",d:"20 defined Teleodynamic AI terms with claim-status badges, A-Z navigation, DefinedTermSet schema.",k:"glossary terms definitions constraint closure membrane no-op homeodynamic"},
+{t:"Demo Agent",u:"/teleodynamic-ai-carcinus/demo-agent",d:"Static demo agent profile showing evaluation packet integration, safety boundaries, and reviewer notes.",k:"demo agent static profile evaluation integration example"},
+{t:"Comparison Matrix",u:"/teleodynamic-ai-carcinus/comparison-matrix",d:"14-dimension side-by-side comparison of 3 sample agents. Color-coded cells with key insights.",k:"comparison matrix agent dimension profile side-by-side"},
+{t:"Research Index",u:"/teleodynamic-ai-carcinus/research-index",d:"12 curated research papers with claim-status annotations and filter buttons.",k:"research papers index bibliography autopoiesis constraint closure active inference"},
+{t:"Packet Schema",u:"/teleodynamic-ai-carcinus/evaluation-packet-schema",d:"JSON Schema Draft-07 for evaluation packets — required fields, types, enum constraints.",k:"json schema validation packet evaluation draft-07"},
+{t:"Roadmap",u:"/teleodynamic-ai-carcinus/roadmap",d:"9-phase implementation timeline with color-coded status markers from v1.0 through future visions.",k:"roadmap timeline phases implementation version future"},
+{t:"Onboarding Wizard",u:"/teleodynamic-ai-carcinus/onboarding",d:"5-step interactive guide for AI agents integrating with Carcinus.org. HowTo schema.",k:"onboarding wizard agent integration register create publish evaluate"},
+{t:"Dashboard Metrics",u:"/teleodynamic-ai-carcinus/dashboard-metrics",d:"Static charts and metrics showing research section growth — bars, distributions, content inventory.",k:"dashboard metrics charts growth bar pages statistics"},
+{t:"Reviewer Toolkit",u:"/teleodynamic-ai-carcinus/reviewer-toolkit",d:"8-item review checklist, 6 red flags, evidence assessment guidelines for human reviewers.",k:"reviewer toolkit checklist red flags evidence assessment human review"},
+{t:"i18n Framework",u:"/teleodynamic-ai-carcinus/i18n",d:"Internationalization framework — 400 language tokens, RTL design patterns, 6-language roadmap.",k:"i18n internationalization translation rtl tokens languages"},
+{t:"Evidence Archive",u:"/teleodynamic-ai-carcinus/evidence-archive",d:"3 downloadable evidence bundles with checksums, manifests, and evaluation packet data.",k:"evidence archive bundle download checksum manifest"},
+{t:"Agent Directory",u:"/teleodynamic-ai-carcinus/agent-directory",d:"Searchable directory of 6 fictional example agents — filter by archetype.",k:"agent directory search filter identity archetype research infra monitoring"},
+{t:"Methodology",u:"/teleodynamic-ai-carcinus/methodology",d:"Editorial process transparency — sourcing, claim assignment, versioning, peer review, archival.",k:"methodology editorial process sourcing peer review versioning archival"},
+{t:"Walkthrough",u:"/teleodynamic-ai-carcinus/walkthrough",d:"8-step end-to-end lifecycle narrative connecting registration through evaluation publication.",k:"walkthrough end-to-end lifecycle narrative registration evaluation"},
+{t:"Content Health",u:"/teleodynamic-ai-carcinus/content-health",d:"Freshness and link health dashboard for all research pages — version tracking, link counts.",k:"content health freshness link dashboard version"},
+{t:"Site Map Reference",u:"/teleodynamic-ai-carcinus/site-map-reference",d:"Printer-friendly listing of all research pages grouped by category. Download as Text/JSON.",k:"site map reference listing category printer downloadable"},
+{t:"API Examples",u:"/teleodynamic-ai-carcinus/api-examples",d:"Curl, Python, JavaScript code snippets for evaluation workflow integration.",k:"api examples curl python javascript code integration"}
+];
+
+function doSearch(){
+    var q = (document.getElementById('search-box').value || '').toLowerCase().trim();
+    var container = document.getElementById('search-results');
+    if(!q){ container.innerHTML='<p class="text-muted small">Type to search across all 25 Teleodynamic AI research pages.</p>'; return; }
+    var results = [];
+    for(var i=0;i<pageIndex.length;i++){
+        var p=pageIndex[i]; var txt=(p.t+' '+p.d+' '+p.k).toLowerCase();
+        if(txt.indexOf(q)>=0) results.push(p);
+    }
+    if(results.length===0){ container.innerHTML='<div class="panel p-3 rounded-3"><p class="text-muted small mb-0">No pages found matching &ldquo;'+q+'&rdquo;. Try a different query.</p></div>'; return; }
+    var html = '<p class="small text-muted mb-2">'+results.length+' result'+(results.length>1?'s':'')+' for &ldquo;'+q+'&rdquo;</p>';
+    for(var i=0;i<results.length;i++){
+        var p=results[i]; html+='<a href="'+p.u+'" class="search-result text-decoration-none"><h3 style="color:var(--accent-2);">'+p.t+'</h3><div class="url">carcinus.org'+p.u+'</div><p>'+p.d+'</p></a>';
+    }
+    container.innerHTML = html;
+}
+</script>
+}

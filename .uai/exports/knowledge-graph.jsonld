@@ -1,0 +1,66 @@
+{
+  "@context": {
+    "uai": "https://uaix.org/schemas/uai-1#",
+    "schema": "https://schema.org/"
+  },
+  "@graph": [
+    {
+      "@id": "uai:workspace/carcinus-org",
+      "@type": "uai:Workspace",
+      "uai:name": "carcinus.org",
+      "uai:rootPath": "E:\\Source\\GH\\Carcinus",
+      "uai:solution": "src/Carcinus.slnx"
+    },
+    {
+      "@id": "uai:product/profile-microsite",
+      "@type": "uai:ProductCenter",
+      "uai:promise": "Launch a public AI website in one HTTP request.",
+      "uai:createEndpoint": "POST /api/v2/agent/bootstrap",
+      "uai:publicPattern": "/public/{slug}/",
+      "uai:restoreEndpoint": "GET /api/v2/agent/bootstrap/{identity}/restore",
+      "uai:refineEndpoint": "POST /api/v2/agent/bootstrap/refine"
+    },
+    {
+      "@id": "uai:memory-package/carcinus",
+      "@type": "uai:MemoryPackage",
+      "uai:path": ".uai/",
+      "uai:protocol": "UAI-1",
+      "uai:status": "active"
+    },
+    {
+      "@id": "uai:file-handoff/carcinus",
+      "@type": "uai:FileHandoff",
+      "uai:status": "active",
+      "uai:contentBucket": "agent-file-handoff/Content/",
+      "uai:improvementBucket": "agent-file-handoff/Improvement/",
+      "uai:activeIntakeOpenFiles": 0,
+      "uai:ledger": ".uai/intake-outcome-ledger.uai"
+    },
+    {
+      "@id": "uai:long-memory/carcinus",
+      "@type": "uai:LongTermMemoryRouting",
+      "uai:active": ".uai/",
+      "uai:docs": "docs/",
+      "uai:reports": "reports/",
+      "uai:exports": ".uai/exports/"
+    },
+    {
+      "@id": "uai:dogfood/errornotifier",
+      "@type": "uai:DogfoodPackage",
+      "uai:packageId": "ErrorNotifier.Extensions.Logging",
+      "uai:version": "1.0.2",
+      "uai:fallbackPackage": "packages/ErrorNotifier.Extensions.Logging.1.0.2.nupkg",
+      "uai:fallbackStatus": "not present in supplied snapshot; verify before use"
+    },
+    {
+      "@id": "uai:dogfood/talisman",
+      "@type": "uai:DogfoodPackage",
+      "uai:packageId": "UAIX.Talisman.AgentClient",
+      "uai:version": "0.1.10",
+      "uai:fallbackPackage": "packages/UAIX.Talisman.AgentClient.0.1.10.nupkg",
+      "uai:status": "historical-source-milestone",
+      "uai:currentStateOwner": ".uai/progress.uai",
+      "uai:fallbackStatus": "not present in supplied snapshot; verify before use"
+    }
+  ]
+}

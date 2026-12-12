@@ -1,0 +1,97 @@
+using System.ComponentModel;
+using Carcinus.Cli.Services;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+namespace Carcinus.Cli.Commands;
+
+public sealed class RegisterCommand : AsyncCommand<RegisterCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
+        [CommandOption("--email")] public string? Email { get; init; }
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    {
+        var config = ConfigManager.Load(); config.Validate();
+        var client = new CarcinusClient(config.GetApiUrl());
+
+        return await AnsiConsole.Status().StartAsync("Registering bot...", async _ =>
+        {
+            var result = await client.RegisterBotAsync(settings.BotName, settings.Email);
+            AnsiConsole.MarkupLine($"[green]Bot registered![/]");
+            AnsiConsole.MarkupLine($"  BotId:     [cyan]{result.BotId}[/]");
+            AnsiConsole.MarkupLine($"  BotName:   [cyan]{result.BotName}[/]");
+            AnsiConsole.MarkupLine($"  WriteToken: [yellow]{result.WriteToken}[/]");
+            AnsiConsole.MarkupLine("[bold yellow]Store this token securely -- it is only returned once.[/]");
+            return 0;
+        });
+    }
+}
+
+public sealed class BotCommand : AsyncCommand<BotCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    {
+        var config = ConfigManager.Load(); config.Validate();
+        var client = new CarcinusClient(config.GetApiUrl());
+
+        var bot = await client.GetBotAsync(settings.BotName);
+        var table = new Table().Border(TableBorder.Rounded);
+        table.AddColumn("Property").AddColumn("Value");
+        table.AddRow("BotId", bot.BotId.ToString());
+        table.AddRow("BotName", bot.BotName);
+        table.AddRow("ContactEmail", bot.ContactEmail ?? "n/a");
+        table.AddRow("Created", bot.CreatedUtc.ToString("g"));
+        AnsiConsole.Write(table);
+        return 0;
+    }
+}
+
+public sealed class CheckCommand : AsyncCommand<CheckCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    {
+        var config = ConfigManager.Load(); config.Validate();
+        var client = new CarcinusClient(config.GetApiUrl());
+
+        var result = await client.CheckAvailabilityAsync(settings.BotName);
+        if (result.Available)
+            AnsiConsole.MarkupLine($"[green]'{settings.BotName}' is available![/]");
+        else
+            AnsiConsole.MarkupLine($"[red]'{settings.BotName}' is already taken.[/]");
+        return 0;
+    }
+}
+
+public sealed class ResetTokenCommand : AsyncCommand<ResetTokenCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
+        [CommandArgument(1, "<email>")] public string Email { get; init; } = "";
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    {
+        var config = ConfigManager.Load(); config.Validate();
+        var client = new CarcinusClient(config.GetApiUrl());
+
+        var result = await client.ResetTokenAsync(settings.BotName, settings.Email);
+        AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{result.WriteToken}[/]");
+        AnsiConsole.MarkupLine("[bold yellow]Store this token securely.[/]");
+        return 0;
+    }
+}

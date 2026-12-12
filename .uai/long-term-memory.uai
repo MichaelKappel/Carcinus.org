@@ -1,0 +1,31 @@
+---
+uai: "1.0"
+type: long-term-memory
+title: "Carcinus.org Long-Term Memory Routing"
+created: "2026-06-08"
+updated: "2026-06-13"
+status: active
+source: "https://uaix.org/en-us/tools/ai-memory-package-wizard/#setup-file-handoff"
+---
+
+# Long-Term Memory Routing
+
+## Purpose and routing
+
+- `.uai/`: one authoritative local memory root; current knowledge once in typed owners. Current implementation and minimal dated engineering evidence: `.uai/progress.uai`. Current work: `.uai/next-recursive-prompt.uai`.
+- `docs/`: current reviewed documentation; `docs/README.md` distinguishes research provenance and public compatibility records from current operational material. `reports/`: purpose-bound evidence only; see `reports/README.md`.
+- `.uai/exports/`: derived pointers and product contract; not independent authority.
+- File Handoff active buckets and disposition: `.uai/file-handoff.uai` and `.uai/intake-outcome-ledger.uai`. No default archive. If required evidence is retained, identify purpose, source, access and owner; exclude it from default retrieval. Do not regenerate retired material from Git or external wiki.
+- Coding standards remain in dedicated existing records. No second root or automatic historical accumulation.
+
+## Reviewed long-memory destination
+
+- `.uai/wiki-wizard-alignment.uai` owns wiki routing and site namespace rules.
+- Reviewed durable memory routes to https://AIWikis.org/carcinus/. Source-site local current truth wins over unreviewed wiki evidence. Promote only reviewed facts within authorized scope; no external writes by implication.
+
+## Effective configuration and Update boundary
+
+- Local active memory remains `.uai/`; reviewed docs and purpose-bound evidence remain local. The reviewed external wiki relationship remains in force. `memory=docs-folder` is an explicit target, blocked pending authorized corpus retrieval, visibility review and migration verification; no routing switch.
+- File Handoff: verified active. Collaboration: single maintainer with AI assistance; original Multi-Agent, Advanced Persona and safety-overlay selections unknown, unchanged. Exact original type IDs and canonical setup URL unknown; do not reconstruct from defaults. Public product surfaces do not determine memory visibility; existing reviewed publication scope remains unchanged, new/unclassified material restricted.
+- `code=auto`: executable scope verified from the solution and tests. `loops=1`: explicitly requested; local continuation is recorded in `.uai/next-recursive-prompt.uai`; full current Loop contract verification blocked. No scheduling or automatic execution.
+- Public entry contract 1.1.7 was readable on the base builder. Exact configured URL and standalone Update, files, loops, contract and verification guidance were inaccessible; local repairs are bounded, not full current-spec acceptance. Do not treat the requested operation URL as a canonical setup anchor.

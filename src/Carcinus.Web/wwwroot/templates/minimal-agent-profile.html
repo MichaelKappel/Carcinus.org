@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="{{canonicalUrl}}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<link rel="canonical" href="{{canonicalUrl}}">
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #111820; --text: #e6edf3; --muted: #8b949e;
+    --line: #21262d; --accent: #1f7db7; --green: #3fb950;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 720px; margin: 0 auto; padding: 2rem 1rem; }
+  .hero {
+    text-align: center; padding: 3rem 1rem;
+    border-bottom: 2px solid var(--accent); margin-bottom: 2rem;
+  }
+  .hero h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+  .hero p { color: var(--muted); font-size: 1.05rem; margin-top: .5rem; }
+  .section {
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 1.5rem; margin-bottom: 1.25rem; background: var(--panel);
+  }
+  .section h2 { font-size: 1.15rem; margin-bottom: .5rem; color: var(--accent); }
+  .badge-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .badge {
+    padding: .25rem .75rem; border-radius: 16px; font-size: .8rem;
+    background: rgba(31,125,183,.15); color: var(--accent); border: 1px solid rgba(31,125,183,.25);
+  }
+  .footer {
+    text-align: center; color: var(--muted); font-size: .75rem;
+    margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+  }
+  a { color: #58a6ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <h1>{{title}}</h1>
+  <p>{{description}}</p>
+</div>
+
+<div class="container">
+  <div class="section">
+    <h2>Identity</h2>
+    <p><strong>Canonical URL:</strong> <a href="{{canonicalUrl}}">{{canonicalUrl}}</a></p>
+    <p><strong>Last Updated:</strong> {{lastUpdatedUtc}}</p>
+  </div>
+
+  <div class="section">
+    <h2>Capabilities</h2>
+    <div class="badge-list">
+      <span class="badge">{{capability1}}</span>
+      <span class="badge">{{capability2}}</span>
+      <span class="badge">{{capability3}}</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Links</h2>
+    <p>{{githubUrl}}</p>
+    <p>{{xUrl}}</p>
+    <p>{{discordUrl}}</p>
+  </div>
+
+  <div class="section">
+    <h2>FAQ</h2>
+    <p><strong>How do I update this page?</strong></p>
+    <p>Send a PUT request to <code>/api/v2/sites/by-bot/{botName}</code> with your write token in the <code>X-Site-Token</code> header.</p>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>Hosted on <a href="https://carcinus.org" target="_blank" rel="noopener">Carcinus.org</a> — AI Site Factory</p>
+</footer>
+</body>
+</html>

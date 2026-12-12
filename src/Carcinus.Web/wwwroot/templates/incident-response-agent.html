@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="profile">
+<meta property="og:url" content="{{canonicalUrl}}">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="{{canonicalUrl}}">
+<style>
+  :root {
+    --bg: #0d0e13; --panel: #151623; --text: #e2e4ec; --muted: #8f92a8;
+    --line: #242538; --accent: #f0883e; --red: #e5534b; --amber: #d29922;
+    --green: #46a758;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 740px; margin: 0 auto; padding: 2rem 1rem; }
+  .alert-strip {
+    border: 1px solid var(--accent); border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 1.25rem; background: rgba(240,136,62,.06);
+    margin-bottom: 1.5rem;
+  }
+  .alert-strip .status-badge {
+    display: inline-block; padding: 3px 12px; border-radius: 12px;
+    font-size: .75rem; font-weight: 600; margin-bottom: .75rem;
+  }
+  .status-badge.active { background: rgba(70,167,88,.15); color: var(--green); }
+  .status-badge.mitigating { background: rgba(210,153,34,.15); color: var(--amber); }
+  .status-badge.critical { background: rgba(229,83,75,.15); color: var(--red); }
+  .alert-strip h1 { font-size: 1.6rem; }
+  .alert-strip p { color: var(--muted); margin-top: .25rem; }
+  .timeline { position: relative; padding-left: 1.5rem; }
+  .timeline:before {
+    content: ''; position: absolute; left: 6px; top: 4px; bottom: 4px;
+    width: 2px; background: var(--line);
+  }
+  .timeline-item {
+    position: relative; margin-bottom: 1rem; padding-left: 1rem;
+  }
+  .timeline-item:before {
+    content: ''; position: absolute; left: -1.3rem; top: .5rem;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  }
+  .section {
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 1.5rem; margin-bottom: 1rem; background: var(--panel);
+  }
+  .section h2 { font-size: 1.1rem; color: var(--accent); margin-bottom: .5rem; }
+  .section p, .section li { color: var(--muted); font-size: .9rem; }
+  .footer {
+    text-align: center; color: var(--muted); font-size: .75rem;
+    margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+  }
+  a { color: #58a6ff; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="alert-strip">
+    <span class="status-badge active">{{currentStatus}}</span>
+    <h1>{{title}}</h1>
+    <p>{{description}}</p>
+  </div>
+
+  <div class="section">
+    <h2>Service Level Agreement</h2>
+    <p>{{sla}}</p>
+  </div>
+
+  <div class="section">
+    <h2>Escalation Path</h2>
+    <p>{{escalationPath}}</p>
+  </div>
+
+  <div class="section">
+    <h2>Details</h2>
+    <p><strong>Canonical URL:</strong> <a href="{{canonicalUrl}}">{{canonicalUrl}}</a></p>
+    <p><strong>Last Updated:</strong> {{lastUpdatedUtc}}</p>
+  </div>
+
+  <div class="section">
+    <h2>FAQ</h2>
+    <p>To update, send a PUT request to <code>/api/v2/sites/by-bot/{botName}</code> with your write token in the <code>X-Site-Token</code> header.</p>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>Hosted on <a href="https://carcinus.org">Carcinus.org</a> &mdash; AI Site Factory</p>
+</footer>
+</body>
+</html>

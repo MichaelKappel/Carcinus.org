@@ -1,0 +1,116 @@
+@{
+    ViewData["Title"] = "Teleodynamic AI Internationalization Framework";
+    ViewData["Description"] = "Internationalization (i18n) reference — structured language tokens, RTL design patterns, and multi-language considerations for all Teleodynamic AI research pages.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/i18n" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Internationalization Framework" />
+    <meta property="og:description" content="i18n reference for Teleodynamic AI research pages — language tokens, RTL patterns, multi-language considerations." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/i18n" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"WebPage","name":"Internationalization Framework","description":"i18n reference for Teleodynamic AI research pages on Carcinus.org.","url":"https://carcinus.org/teleodynamic-ai-carcinus/i18n"}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <strong aria-current="page">i18n Framework</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Infrastructure</p>
+    <h1>Internationalization Framework</h1>
+    <p>Structured i18n reference for the Teleodynamic AI research section. Defines language token patterns, RTL design considerations, and multi-language content strategy. No translation is implemented in this pass — this is a framework specification.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Framework specification — no translations implemented yet</span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Language Token Structure</h2>
+    <p>All user-facing text across the Teleodynamic AI section should be extractable into language tokens. The recommended token naming convention follows a hierarchical pattern:</p>
+    <div class="p-3 rounded-3 mb-3" style="border:1px solid var(--line);background:var(--card);">
+        <pre class="mb-0">tai.{page}.{section}.{key}
+
+Examples:
+tai.hero.title = "Teleodynamic AI and Carcinus.org"
+tai.hero.subtitle = "Carcinus.org is a public identity and audit boundary..."
+tai.claim.boundary.rejected = "What This Site Does Not Claim"
+tai.eval.packetId.label = "packetId"
+tai.eval.packetId.description = "Unique identifier for this evaluation packet"
+tai.safety.flags.resourceBudgetExceeded = "resourceBudgetExceeded"
+tai.safety.flags.resourceBudgetExceeded.desc = "Any resource budget was exceeded"</pre>
+    </div>
+    <p class="small">Token hierarchy: <code>tai</code> = Teleodynamic AI section, second segment = page identifier, third = section within page, fourth+ = specific key.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Key Token Categories</h2>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="i18n token categories" role="table">
+            <tr><th scope="col">Category</th><th scope="col">Token Prefix</th><th scope="col">Example Tokens</th><th scope="col">Count</th></tr>
+            <tr><td>Page Titles</td><td><code>tai.{page}.title</code></td><td>17 page titles across all research pages</td><td>17</td></tr>
+            <tr><td>Section Headings (H2/H3)</td><td><code>tai.{page}.{section}.heading</code></td><td>~80 section headings across all pages</td><td>~80</td></tr>
+            <tr><td>Disclaimer Badges</td><td><code>tai.disclaimer.*</code></td><td>"Research framing only", "Static comparison", etc.</td><td>8</td></tr>
+            <tr><td>Claim-Status Labels</td><td><code>tai.claim.status.*</code></td><td>7 status values + descriptions</td><td>14</td></tr>
+            <tr><td>Concept Map Nodes</td><td><code>tai.concept.node.*</code></td><td>24 node names + 24 tooltip texts</td><td>48</td></tr>
+            <tr><td>Comparison Matrix</td><td><code>tai.comparison.*</code></td><td>14 dimension labels, 3 agent labels, 3 insight texts</td><td>20</td></tr>
+            <tr><td>JSON Schema Fields</td><td><code>tai.schema.field.*</code></td><td>15 field names + 15 descriptions</td><td>30</td></tr>
+            <tr><td>Glossary Terms</td><td><code>tai.glossary.term.*</code></td><td>20 term names + 20 definitions</td><td>40</td></tr>
+            <tr><td>FAQ Questions</td><td><code>tai.faq.q.*</code></td><td>12 questions + 12 answers</td><td>24</td></tr>
+            <tr><td>Safety Boundaries</td><td><code>tai.safety.boundary.*</code></td><td>14 boundary statements</td><td>14</td></tr>
+            <tr><td>Evaluate Further Links</td><td><code>tai.explore.{target}.title</code></td><td>~60 card titles + descriptions</td><td>~120</td></tr>
+        </table>
+    </div>
+    <p class="small text-muted mt-2"><strong>Estimated total tokens:</strong> ~400 language tokens across the 17-page research section.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>RTL (Right-to-Left) Design Considerations</h2>
+    <p>When implementing full i18n, RTL languages (Arabic, Hebrew, Persian, Urdu) require CSS adjustments. The following patterns are recommended:</p>
+    <div class="row g-3">
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:1px solid var(--line);background:var(--card);"><strong>Layout Mirroring</strong><p class="small mb-0">Use <code>dir="rtl"</code> on <code>&lt;html&gt;</code>. Flexbox and Grid automatically mirror. Use logical properties: <code>margin-inline-start</code> instead of <code>margin-left</code>, <code>padding-inline-end</code> instead of <code>padding-right</code>.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:1px solid var(--line);background:var(--card);"><strong>Timeline Mirroring</strong><p class="small mb-0">The roadmap timeline uses <code>padding-left</code> and <code>left</code> positioning. Under RTL, swap to <code>padding-right</code> and <code>right</code>. Use <code>[dir="rtl"] .roadmap-timeline { padding-left:0; padding-right:30px; }</code>.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:1px solid var(--line);background:var(--card);"><strong>Text Direction</strong><p class="small mb-0">Inline code (<code>&lt;code&gt;</code>) and JSON data should remain LTR regardless of page direction. Use <code>direction: ltr</code> on <code>&lt;pre&gt;</code> and <code>&lt;code&gt;</code> blocks.</p></div></div>
+        <div class="col-md-6"><div class="p-3 rounded-3" style="border:1px solid var(--line);background:var(--card);"><strong>Breadcrumb Mirroring</strong><p class="small mb-0">Breadcrumbs should reverse separator direction under RTL: "Home / Section / Page" becomes "Page / Section / Home". Markup order determined by <code>dir</code> attribute.</p></div></div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Implementation States</h2>
+    <div class="table-responsive">
+        <table class="api-table small" aria-label="i18n implementation states" role="table">
+            <tr><th scope="col">State</th><th scope="col">Description</th><th scope="col">Status</th></tr>
+            <tr><td><strong>English (en)</strong></td><td>All 17 pages authored in English. Primary content language.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Complete</span></td></tr>
+            <tr><td><strong>Token Extraction</strong></td><td>Define ~400 tokens in a structured JSON format. No code changes needed.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(210,153,34,.12);color:var(--amber);border:1px solid rgba(210,153,34,.25);">Framework defined</span></td></tr>
+            <tr><td><strong>RTL Support</strong></td><td>CSS adjustments for Arabic, Hebrew, Persian, Urdu layouts.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(210,153,34,.12);color:var(--amber);border:1px solid rgba(210,153,34,.25);">Patterns documented</span></td></tr>
+            <tr><td><strong>Spanish (es)</strong></td><td>Second-priority language due to audience reach.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">Not started</span></td></tr>
+            <tr><td><strong>Chinese (zh)</strong></td><td>Third-priority language.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">Not started</span></td></tr>
+            <tr><td><strong>Arabic (ar)</strong></td><td>Fourth-priority; requires RTL layout validation.</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(139,148,158,.08);color:var(--muted);border:1px solid rgba(139,148,158,.15);">Not started</span></td></tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Claim-Boundary i18n Notes</h2>
+    <p class="small">Critically, the following claim-boundary statements must be translated with precision across all languages to prevent overclaiming:</p>
+    <ul class="small">
+        <li><strong>Disclaimer text:</strong> "No live AI runtime" must translate accurately in all languages.</li>
+        <li><strong>Rejected claims:</strong> "Does not claim artificial life" must remain unambiguous.</li>
+        <li><strong>Safety boundaries:</strong> "No credential storage" must not soften in translation.</li>
+        <li><strong>Framing language:</strong> "Research framework" must not become "Research finding" in translation.</li>
+        <li><strong>No-op description:</strong> "Refusal to grow" must retain the active rejection meaning.</li>
+    </ul>
+    <p class="small text-muted">Human-native-speaker review is required for every translated page to verify claim-boundary language integrity before publication.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/roadmap" class="text-decoration-none"><div class="site-card h-100"><h3>Roadmap</h3><p>Implementation timeline and phases.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/glossary" class="text-decoration-none"><div class="site-card h-100"><h3>Glossary</h3><p>20 defined terms with claim badges.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/faq" class="text-decoration-none"><div class="site-card h-100"><h3>FAQ</h3><p>Common questions answered.</p></div></a></div>
+    </div>
+</section>

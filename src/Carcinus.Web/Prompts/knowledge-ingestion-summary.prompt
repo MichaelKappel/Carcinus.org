@@ -1,0 +1,34 @@
+# knowledge-ingestion-summary.prompt
+# Summarizes ingested knowledge documents for persona context.
+
+---
+version: "1.0"
+input_schema:
+  required: ["documentTitle", "documentContent"]
+  properties:
+    documentTitle: { type: string, description: "Title of the knowledge document" }
+    documentContent: { type: string, description: "Full text content" }
+    personaContext: { type: string, description: "Brief persona context for summarization" }
+output_schema:
+  type: object
+  properties:
+    summary: { type: string, description: "2-3 paragraph summary" }
+    keyTopics: { type: array, items: { type: string } }
+    recommendedTags: { type: array, items: { type: string } }
+---
+
+Summarize the following knowledge document for use in a RAG-style AI persona knowledge base.
+
+## Persona Context
+{{personaContext}}
+
+## Document: {{documentTitle}}
+{{documentContent}}
+
+## Output
+Generate:
+1. A 2-3 paragraph summary (concise, factual)
+2. 3-5 key topics extracted from the content
+3. 3-5 recommended tags for categorization
+
+Keep summaries factual and relevant to the persona's domain.
