@@ -1,0 +1,43 @@
+# Source Sync Report
+# Generated 2026-05-31
+
+## Files FIXED in Source (canonical, no temp patches needed)
+
+  PersonaDbContext.cs              — All 10 entities have explicit HasKey
+  PersonaServiceExtensions.cs      — 12 services + hosted service registered, including IAgentRelationshipRepository
+  PersonaDbInitializerService.cs   — Clean, no GetConnectionString, no try-catch
+  WebhookEventHandler.cs           — Clean delegate pattern, no try-catch  
+  FileSystemSitePublisher.cs       — Clean, no try-catch
+  HangfireWebhookDispatcher.cs     — Clean, no try-catch
+
+## Files LOCKED in Source (require temp build patches)
+
+  SiteDto.cs                       — Missing PublicUrl/Archetype/GrowthScore
+  HomeController.cs                — Missing ISiteRepository + DB fallback
+  Program.cs (API)                 — Missing AddPersonaServices call
+  Program.cs (Web)                 — Missing routes for /ai/ pages
+
+## Try-Catch Audit (Rule 1 Compliance)
+
+  WebhookEventHandler              PASS — clean delegates
+  FileSystemSitePublisher          PASS — no try-catch
+  HangfireWebhookDispatcher        PASS — no try-catch
+  PersonaDbInitializerService      PASS — no try-catch (propagates to health)
+  PublishSiteCommand               PASS — no try-catch, just flags DB field
+  
+## Design Pattern Compliance (Rule 4-5)
+
+  CQRS/MediatR                     PASS — commands, queries, handlers
+  Repository                       PASS — 12 interfaces, 12 implementations
+  Pipeline Behaviors               PASS — 5 behaviors registered
+  FluentValidation                 PASS — 6 validators
+  Controller (thin)                PASS — delegates to MediatR
+  Specification                    PASS — bot name validation spec
+  Factory                          PASS — bot/site entity factories
+
+## DI Registration Audit (Rule 5)
+
+  All 21 interfaces have implementations
+  All 15 controller dependencies resolve via DI
+  PersonaServices wired in temp build (locked in source)
+  SeoMetadataService registered in GrowthServiceExtensions
