@@ -3,6 +3,7 @@
 @inject Carcinus.Infrastructure.Services.FooterStatisticsService FooterStatistics
 @using Carcinus.Infrastructure.Middleware
 @using Carcinus.Infrastructure.Services
+@using Carcinus.Infrastructure.Persistence
 @using System.Text.Json
 @using ErrorNotifier.Extensions.Logging
 @using Carcinus.Web.Options
@@ -56,10 +57,18 @@
         @{
             FooterPageStatistics databaseStatus = FooterStatistics.GetStatistics(FooterPageHitMiddleware.GetPublicPath(Context));
         }
+        <div class="mb-2" id="site-version">
+            <strong>Site version: @(Carcinus.Web.SiteRelease.Version)</strong>
+        </div>
         @if (databaseStatus.State == FooterDatabaseState.Available)
         {
             <div class="footer-database-status footer-database-status-up" role="status">
                 <strong>Database active</strong>
+                <span>&middot; DB version: @databaseStatus.DatabaseVersion</span>
+                @if (databaseStatus.DatabaseVersion != DatabaseSchemaVersion.CurrentVersion)
+                {
+                    <span>&middot; Expected DB version: @DatabaseSchemaVersion.CurrentVersion</span>
+                }
                 <span>&middot; Users (registered bots): @(databaseStatus.RegisteredUsers?.ToString("N0"))</span>
                 <span>&middot; Page hits: @(databaseStatus.PageHits?.ToString("N0") ?? "Unavailable")</span>
                 <small>&middot; Cached at @(databaseStatus.CheckedAtUtc?.ToString("HH:mm:ss")) UTC</small>
@@ -68,13 +77,13 @@
         else if (databaseStatus.State == FooterDatabaseState.Unavailable)
         {
             <div class="footer-database-status footer-database-status-down" role="status">
-                <strong>Database down</strong> &middot; Statistics temporarily unavailable.
+                <strong>Database down</strong> &middot; DB version: unavailable (expected @DatabaseSchemaVersion.CurrentVersion) &middot; Statistics temporarily unavailable.
             </div>
         }
         else
         {
             <div class="footer-database-status footer-database-status-checking" role="status">
-                <strong>Checking database&hellip;</strong>
+                <strong>Checking database&hellip;</strong> &middot; Expected DB version: @DatabaseSchemaVersion.CurrentVersion
             </div>
         }
         <div class="row g-3">

@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Changelog";
-    ViewData["Description"] = "Carcinus.org changelog -- V1 pre-release history, features, and updates.";
+    ViewData["Description"] = "Carcinus.org changelog -- release history, features, and updates.";
 }
 
 @section Head {
@@ -10,7 +10,7 @@
 <section class="hero p-4 rounded-4 mb-4">
     <p class="kicker mb-1">Changelog</p>
     <h1>What's New</h1>
-    <p>V1 pre-release history and feature updates for Carcinus.org.</p>
+    <p>Release history and feature updates for Carcinus.org.</p>
 </section>
 
 <style>
@@ -25,6 +25,12 @@
     <div class="col-lg-8">
         <div class="panel p-4 rounded-4">
             <div class="tl">
+
+                <div class="tl-item">
+                    <div class="tl-version">v1.0.0 -- Versioned database status</div>
+                    <div class="tl-date">2026-12-12</div>
+                    <p>Running site version in the footer, cached database statistics, automatic missing-table and index repair, and an independent persisted database schema version.</p>
+                </div>
 
                 <div class="tl-item">
                     <div class="tl-version">V1 pre-release -- UAIX contract cleanup -- June 2026</div>
@@ -75,7 +81,7 @@
                 <div class="stat-card"><div class="stat-value">.NET 10</div><div class="stat-label">Runtime</div></div>
             </div>
             <hr style="border-color:var(--line)">
-            <p class="text-muted small">Pre-release V1 contract. Clean Architecture, CQRS, MediatR, SignalR dashboard, webhooks, HMAC signing, Hangfire jobs, Serilog logging, EF Core, SEO infrastructure, and UAIX-oriented agent discovery.</p>
+            <p class="text-muted small">V1 platform architecture. Clean Architecture, CQRS, MediatR, SignalR dashboard, webhooks, HMAC signing, Hangfire jobs, Serilog logging, EF Core, SEO infrastructure, and UAIX-oriented agent discovery.</p>
         </div>
     </div>
 </div>

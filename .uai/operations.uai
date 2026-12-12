@@ -42,8 +42,9 @@ IIS ROUTES
 DATABASE
 
 - Provider: SQL Server
-- Schema managed via EnsureCreated() + raw SQL in SiteFactoryDbContext
-- Connection string in src/Carcinus.SiteFactory.Api/appsettings.json
+- Core schema uses EF migrations (Bots included); Web startup independently initializes Growth tables and logs failed steps. Missing SiteVisits is conditionally created at startup or on missing-object error 208 from background SiteVisits reads; no table drops or migration-history changes. Existing incompatible schemas require review.
+- Use the deployment environment connection string; schema creation requires authorized SQL DDL permissions.
+- Release policy: use major.minor.revision (no date stamps or prerelease suffixes). Start at 1.0.0; ordinary fixes increment revision (next 1.0.1), compatible features increment minor and reset revision, breaking changes increment major and reset minor/revision. Increment `CarcinusSiteVersion` in `src/Directory.Build.props` for each changed release; update changelog and current memory. Read the actual site assembly version in the footer and GET /health/version; the endpoint reads only the cached database snapshot. Independently advance `DatabaseSchemaVersion.CurrentVersion` only with ordered, verified schema changes. The first persisted schema version is 1.0.0 in dbo.CarcinusSchemaVersions; it tracks the SiteVisits repair, not all legacy schema. Never overwrite newer applied revisions or stamp a failed change. Healthy reads use the existing cached snapshot.
 
 EMAIL
 

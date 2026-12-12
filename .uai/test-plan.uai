@@ -11,6 +11,7 @@ SELECT CHECKS BY TASK
 - Profile contract checks: generated default vs custom HTML, browser form, canonical restore field plus legacy alias, ownership-token enforcement, safe refinement, visual sanitization, public claim boundaries, dynamic discovery and OpenAPI.
 - Package checks: official UAI envelope validator, adaptive transport/auth fallback and claim scope, package identity and vulnerability audit; confirm actual fallback files before claiming availability.
 - Handoff checks: intake enumeration, persistence routes, typed errors, current continuation and independent pickup when available.
+- Release/database version checks: compare Web assembly version to CarcinusSiteVersion; verify actual persisted schema version and rollback/no downgrade in FooterStatisticsTests and opt-in SiteVisitsSchemaTests. Confirm the footer reports unavailable rather than a fabricated applied version on outage.
 - Deployment: follow .uai/operations.uai; verify configuration and topology before any authorized release.
 
 DATED RESULTS

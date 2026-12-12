@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,7 @@ namespace Carcinus.Infrastructure.Services;
 public enum FooterDatabaseState { Checking, Available, Unavailable }
 
 public sealed record FooterPageStatistics(FooterDatabaseState State, long? RegisteredUsers,
-    long? PageHits, DateTimeOffset? CheckedAtUtc);
+    long? PageHits, DateTimeOffset? CheckedAtUtc, string? DatabaseVersion);
 
 /// <summary>Refreshes a shared database snapshot off the request path and batches page-hit writes.</summary>
 public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
@@ -38,11 +39,11 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
     {
         Snapshot snapshot = Volatile.Read(ref _snapshot);
         if (snapshot.Counts is null)
-            return new(snapshot.State, null, null, snapshot.CheckedAtUtc);
+            return new(snapshot.State, null, null, snapshot.CheckedAtUtc, null);
 
         return new(snapshot.State, snapshot.Counts.RegisteredUsers,
             path.Length <= 512 ? snapshot.Counts.PageHits.GetValueOrDefault(path) : null,
-            snapshot.CheckedAtUtc);
+            snapshot.CheckedAtUtc, snapshot.Counts.DatabaseVersion);
     }
 
     /// <summary>Buffers one successful HTML GET; never blocks a request on database access.</summary>
@@ -97,8 +98,8 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
         {
             Volatile.Write(ref _snapshot, new(FooterDatabaseState.Unavailable, null, DateTimeOffset.UtcNow));
             // Do not forward connection strings or raw SQL exception messages to public output or telemetry.
-            logger.LogWarning("Footer database refresh failed ({ErrorType}); retrying in {RetrySeconds} seconds.",
-                ex.GetType().Name, FailureInterval.TotalSeconds);
+            logger.LogWarning("Footer database refresh failed ({ErrorType}, SQL error {SqlErrorNumber}); retrying in {RetrySeconds} seconds.",
+                ex.GetType().Name, DatabaseFailureDetails.GetSqlErrorNumber(ex), FailureInterval.TotalSeconds);
             return false;
         }
         finally

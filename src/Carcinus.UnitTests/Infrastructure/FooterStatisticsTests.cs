@@ -24,6 +24,14 @@ public sealed class FooterStatisticsTests : IDisposable
     }
 
     [Fact]
+    public void RunningSiteVersionUsesThreeNumericComponents()
+    {
+        Assert.Matches(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", Carcinus.Web.SiteRelease.Version);
+        Assert.Matches(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$",
+            Carcinus.Infrastructure.Persistence.DatabaseSchemaVersion.CurrentVersion);
+    }
+
+    [Fact]
     public async Task CachedReadsAndHitRecordingDoNotQueryDatabasePerRequest()
     {
         Assert.Equal(FooterDatabaseState.Checking, _service.GetStatistics("/").State);
@@ -42,6 +50,7 @@ public sealed class FooterStatisticsTests : IDisposable
         Assert.Equal(1, _repository.WriteCalls);
         Assert.Equal(100L, _service.GetStatistics("/docs").PageHits);
         Assert.Equal(42L, _service.GetStatistics("/docs").RegisteredUsers);
+        Assert.Equal("1.0.0", _service.GetStatistics("/docs").DatabaseVersion);
         Assert.Equal(0L, _service.GetStatistics("/other").PageHits);
     }
 
@@ -55,11 +64,14 @@ public sealed class FooterStatisticsTests : IDisposable
         Assert.Equal(FooterDatabaseState.Unavailable, down.State);
         Assert.Null(down.RegisteredUsers);
         Assert.Null(down.PageHits);
+        Assert.Null(down.DatabaseVersion);
         _service.RecordHit("/");
         _repository.FailReads = false;
+        _repository.DatabaseVersion = "2.0.0";
         Assert.True(await _service.RefreshOnceAsync());
         Assert.Equal(FooterDatabaseState.Available, _service.GetStatistics("/").State);
         Assert.Equal(1L, _service.GetStatistics("/").PageHits);
+        Assert.Equal("2.0.0", _service.GetStatistics("/").DatabaseVersion);
         Assert.Equal(TimeSpan.FromMinutes(1), FooterStatisticsService.SuccessInterval);
         Assert.Equal(TimeSpan.FromSeconds(15), FooterStatisticsService.FailureInterval);
     }
@@ -173,6 +185,7 @@ public sealed class FooterStatisticsTests : IDisposable
         public int ReadCalls { get; private set; }
         public int WriteCalls { get; private set; }
         public bool FailReads { get; set; }
+        public string DatabaseVersion { get; set; } = "1.0.0";
         public bool FailAfterCommit { get; set; }
         public Dictionary<Guid, SiteVisit> Visits { get; } = new();
 
@@ -191,7 +204,7 @@ public sealed class FooterStatisticsTests : IDisposable
             if (FailReads) throw new InvalidOperationException("Simulated database outage");
             Dictionary<string, long> hits = Visits.Values.GroupBy(visit => visit.Path, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.LongCount(), StringComparer.Ordinal);
-            return Task.FromResult(new FooterStatisticsCounts(42, hits));
+            return Task.FromResult(new FooterStatisticsCounts(42, hits, DatabaseVersion));
         }
     }
 }

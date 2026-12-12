@@ -1,5 +1,8 @@
 <Project>
   <PropertyGroup>
     <UseSharedCompilation>false</UseSharedCompilation>
+    <!-- Carcinus website release: increment for every released change. -->
+    <CarcinusSiteVersion>1.0.0</CarcinusSiteVersion>
+    <Version Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'">$(CarcinusSiteVersion)</Version>
   </PropertyGroup>
 </Project>

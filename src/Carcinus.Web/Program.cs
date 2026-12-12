@@ -20,6 +20,8 @@ using Serilog;
 using UAIX.AdaptiveInteroperability;
 
 var builder = WebApplication.CreateBuilder(args);
+// Release labels must identify the binaries actually running, even with older deployed settings.
+builder.Configuration["ErrorNotifier:Release"] = $"v{SiteRelease.Version}";
 
 builder.Host.UseSerilog((ctx, cfg) =>
     cfg.ReadFrom.Configuration(ctx.Configuration)
@@ -89,14 +91,18 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-try
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-    db.Database.Migrate();
+// Each initializer has its own scope and failure boundary. A core migration failure must not skip SiteVisits.
+bool coreSchemaReady = TryInitializeDatabase("SiteFactory migrations", services =>
+    services.GetRequiredService<SiteFactoryDbContext>().Database.Migrate());
 
-    try
+TryInitializeDatabase("Growth tables", services =>
+    GrowthDbContextInitializer.EnsureTablesCreated(services.GetRequiredService<GrowthDbContext>()));
+
+if (coreSchemaReady)
+{
+    TryInitializeDatabase("Meeting and handoff tables", services =>
     {
+        var db = services.GetRequiredService<SiteFactoryDbContext>();
         db.Database.ExecuteSqlRaw(@"
             IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Meetings')
             CREATE TABLE Meetings (
@@ -124,9 +130,12 @@ try
                 InvitationTokenSalt nvarchar(256) NULL,
                 InvitationTokenUsed bit NOT NULL DEFAULT 0
             );
-            CREATE UNIQUE INDEX IF NOT EXISTS IX_Meetings_MeetingCode ON Meetings(MeetingCode);
-            CREATE INDEX IF NOT EXISTS IX_Meetings_Status ON Meetings(Status);
-            CREATE INDEX IF NOT EXISTS IX_Meetings_ReplayId ON Meetings(ReplayId);
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Meetings') AND name = N'IX_Meetings_MeetingCode')
+                CREATE UNIQUE INDEX IX_Meetings_MeetingCode ON Meetings(MeetingCode);
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Meetings') AND name = N'IX_Meetings_Status')
+                CREATE INDEX IX_Meetings_Status ON Meetings(Status);
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Meetings') AND name = N'IX_Meetings_ReplayId')
+                CREATE INDEX IX_Meetings_ReplayId ON Meetings(ReplayId);
 
             IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'MeetingParticipants')
             CREATE TABLE MeetingParticipants (
@@ -185,16 +194,28 @@ try
                 CREATE INDEX IX_UaiHandoffRecords_ReceivedUtc ON UaiHandoffRecords(ReceivedUtc);
             END
         ");
-    }
-    catch { }
-
-    var growthDb = scope.ServiceProvider.GetRequiredService<GrowthDbContext>();
-    GrowthDbContextInitializer.EnsureTablesCreated(growthDb);
-
-    var personaDb = scope.ServiceProvider.GetRequiredService<PersonaDbContext>();
-    PersonaDbInitializer.EnsureTablesCreated(personaDb);
+    });
 }
-catch { }
+
+TryInitializeDatabase("Persona tables", services =>
+    PersonaDbInitializer.EnsureTablesCreated(services.GetRequiredService<PersonaDbContext>()));
+
+bool TryInitializeDatabase(string operation, Action<IServiceProvider> initialize)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        initialize(scope.ServiceProvider);
+        return true;
+    }
+    catch (Exception ex)
+    {
+        // Log actionable diagnostics without forwarding raw SQL errors or credentials.
+        app.Logger.LogError("Database initialization failed for {Operation} ({ErrorType}, SQL error {SqlErrorNumber}).",
+            operation, ex.GetType().Name, DatabaseFailureDetails.GetSqlErrorNumber(ex));
+        return false;
+    }
+}
 
 app.UseResponseCompression();
 app.UseResponseCaching();
@@ -234,6 +255,20 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapUaixAdaptiveInteroperability();
 app.MapHealthChecks("/health");
+// Independent release diagnostic; use the cached snapshot, never query SQL per request.
+app.MapGet("/health/version", (HttpContext context, FooterStatisticsService statistics) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    FooterPageStatistics snapshot = statistics.GetStatistics("/");
+    return Results.Ok(new
+    {
+        siteVersion = SiteRelease.Version,
+        databaseVersion = snapshot.DatabaseVersion,
+        expectedDatabaseVersion = DatabaseSchemaVersion.CurrentVersion,
+        databaseStatus = snapshot.State.ToString(),
+        checkedAtUtc = snapshot.CheckedAtUtc
+    });
+});
 app.MapHub<DashboardHub>("/dashboard-hub");
 
 app.MapControllerRoute("sites", "sites", new { controller = "Home", action = "PublicDirectory" });

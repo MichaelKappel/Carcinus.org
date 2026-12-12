@@ -1,5 +1,12 @@
 # Carcinus.org Changelog
 
+## v1.0.0 -- 2026-12-12 -- Versioned Database Status
+
+- Begin major.minor.revision website numbering at 1.0.0; set the Web assembly release from `src/Directory.Build.props` and display the running release in the shared footer and `/health/version`.
+- Persist database schema version 1.0.0 after the initial tracked SiteVisits repair; repair missing indexes, preserve rows, and never downgrade the database.
+- Keep cached statistics, outage handling, automatic schema recovery, and the working Visual Studio/NuGet references.
+- Source release only; production deployment and SQL Server execution are not yet verified.
+
 ## v1.0.0-pre -- 2026-06-09 -- ErrorNotifier NuGet 1.0.2 Alignment
 
 ### Completed

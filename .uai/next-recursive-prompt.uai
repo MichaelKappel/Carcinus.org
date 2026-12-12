@@ -2,10 +2,10 @@ UAI-1 NEXT RECURSIVE PROMPT
 Status: bounded continuation; owner approval required
 
 Feature/improvement focus
-Verify the new footer database status locally using an authorized non-production SQL Server. Confirm cached counts, query-string normalization, distinct public paths, outage/recovery, and no database calls per page render. Existing external wiki reconciliation remains blocked; do not deploy or migrate without approval.
+Verify the new footer database status locally using an authorized non-production SQL Server. Confirm running site version 1.0.0, actual persisted schema version 1.0.0, missing SiteVisits/index creation, failed schema repair leaving no version stamp, repeated initialization preserving rows and timestamps, newer-version preservation, safe diagnostics, cached counts, query-string normalization, distinct public paths, outage/recovery, and no database calls per page render. Existing external wiki reconciliation remains blocked; do not deploy or migrate without approval.
 
 Code/source changes
 None unless a demonstrated in-scope defect is found and correction is authorized. Preserve protected anchors and current memory routing.
 
 Automated tests/checks
-Run the focused FooterStatisticsTests, build the Web project, and verify green/red footer output with database failure and recovery. Run the local memory validator. Report actual results and blockers; no production writes.
+Run the focused FooterStatisticsTests and SiteVisitsSchemaTests (CARCINUS_TEST_SQLSERVER must target a fresh disposable CarcinusFooterTest_* database), build the Web project, and verify green/red footer output with database failure and recovery. Run the local memory validator. Report actual results and blockers; no production writes.
