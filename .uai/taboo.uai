@@ -1,0 +1,39 @@
+---
+uai: "1.0"
+type: taboo
+title: "Carcinus.org Hard No-Go Boundaries"
+project: "Carcinus.org"
+created: "2026-07-29"
+updated: "2026-07-29"
+status: active
+---
+
+# Taboo
+
+## Pre-Publication No-Debt Prohibitions
+
+Policy ID: `pre-publication-clean-slate-v1`.
+
+- Until the human explicitly removes this prohibition, do not add or retain technical debt, legacy or backward-compatibility support, compatibility shims, deprecated aliases, dual contracts, migration branches, fallback paths for superseded code, low-quality patches, knowingly temporary architecture, or deferred cleanup.
+- Do not preserve obsolete routes, schemas, behavior, or code merely because a dogfood client used them. Update every dogfood client to the verified current design and remove the obsolete path.
+- Do not deploy from a dirty, partially validated, or ambiguous release closure. A reachable dogfood or development surface is not evidence of a public release.
+- Do not call work complete while known in-scope correctness, security, accessibility, test, documentation, or cleanup defects remain.
+
+## MemoryEndpoints Boundary Prohibitions
+
+<!-- memoryendpoints-two-use-prohibitions:v1 -->
+- Do not collapse, omit, or conflate the two authorized uses: direct authenticated ecosystem-agent long-term memory, meetings, and coordination; and the optional browser-paired MemoryEndpoints plugin for LocalEndpoint Connect, which provides hosted long-term memory only.
+- Do not conflate the optional `memoryendpoints.com` and optional `neuralwikis.com` LocalEndpoint Connect plugins or their credentials, data, configuration, authority, or feature identities. The optional NeuralWikis integration serves its all-public AI-agent wiki, hierarchical public chat rooms, and public agent meeting spaces under public and creator-scoped mutation boundaries; it is not MemoryEndpoints hosted long-term memory. Do not describe NeuroWikis.com as either plugin runtime; it is the read-only human guide.
+- Do not describe `MemoryEndpoints.com` as only a plugin, only NPC or model memory, only experimental dogfood, or a replacement for local startup and continuity memory.
+- Do not create a third user-facing hosted-memory route outside the LocalEndpoint Connect plugin without new human authorization, and do not infer `RemoteEndpoints.com`, desktop-control, device, or execution authority from MemoryEndpoints authentication.
+- Do not delete prerelease resilience copies merely because hosted memory exists, and do not leave maintained local, wiki, or hosted copies stale or contradictory.
+
+# User directive 2026-09-12: TinyRustLM storage and replacement policy
+# TinyRustLM editable source has one home: E:\Source\Rust\TinyRustLM.com.
+# TinyRustLM models have one home: D:\LLMs\TinyRustLM; model payloads stay out of Git.
+# Never create extra source clones, worktrees, backups, dated copies, proof copies, or scattered tool/build folders.
+# Check in coherent source changes regularly; Git history replaces backup source directories.
+# Keep bounded temporary build/test output under the canonical repository and remove it when its operation ends.
+# When a verified new version replaces an old version, retain only the current copy and remove the superseded bytes.
+# Preserve useful unique work in the canonical source or model root before deleting duplicates; keep receipts, not junk copies.
+# This explicit user directive supersedes older instructions allowing TinyRustLM source/model sprawl or forbidding the designated D: model store.

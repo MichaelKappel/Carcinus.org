@@ -1,0 +1,63 @@
+{
+  "title": "Teleodynamic AI Concept Map",
+  "slug": "teleodynamic-ai-carcinus-concept-map",
+  "version": "1.2.0",
+  "generatedUtc": "2026-06-02T00:00:00Z",
+  "purpose": "Static concept map connecting 24 Teleodynamic AI nodes to Carcinus.org infrastructure. SVG + accessible text equivalent.",
+  "isRuntimeSystem": false,
+  "implementsLiveAi": false,
+  "implementsAutonomousLearning": false,
+  "claimsArtificialLife": false,
+  "claimsConsciousness": false,
+  "claimsSentience": false,
+  "claimsBiologicalAgency": false,
+  "siteRole": "Concept documentation",
+  "conceptualTerms": [
+    "Teleodynamic AI",
+    "Constraint closure",
+    "Morphodynamic infrastructure",
+    "Carcinus.org public identity shell",
+    "Digital membrane",
+    "Agent profile page",
+    "Static public memory anchor",
+    "Schema validation",
+    "Changelog audit trail",
+    "Endogenous resource budget",
+    "Fast loop",
+    "Slow loop",
+    "Split operator",
+    "Merge operator",
+    "Add operator",
+    "Retire operator",
+    "No-op operator",
+    "Public symbol boundary",
+    "Evaluation Lab",
+    "Public Evaluation Packets",
+    "Claim-status matrix",
+    "Human review",
+    "Safety guardrails",
+    "Future external implementation handoff"
+  ],
+  "relationshipLabels": [
+    "requires",
+    "bounds",
+    "publishes",
+    "audits",
+    "does not implement",
+    "hands off to",
+    "stabilizes",
+    "rejects overclaiming",
+    "documents evidence for",
+    "can support future"
+  ],
+  "nodeCount": 24,
+  "safetyBoundaries": [
+    "Static SVG only - no runtime graph engine",
+    "No live data binding",
+    "No dynamic node rendering"
+  ],
+  "publicPages": [
+    "/teleodynamic-ai-carcinus/concept-map"
+  ],
+  "futureHandoffOnly": false
+}

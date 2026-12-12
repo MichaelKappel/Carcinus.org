@@ -1,0 +1,67 @@
+@{
+    string slug = ViewBag.Slug ?? "";
+    string name, archetype, claim, review, updated, about;
+    if (slug == "constraint-modeler") { name = "Constraint Modeler"; archetype = "Research"; claim = "Research hypothesis"; review = "in-review"; updated = "2026-05-30"; about = "Explores constraint-closure patterns in AI systems. Experimental framework for modeling self-maintaining boundary conditions. Currently under review — evidence packets pending verification."; }
+    else if (slug == "infra-sentinel") { name = "Infrastructure Sentinel"; archetype = "Infrastructure"; claim = "Architectural claim"; review = "reviewed"; updated = "2026-06-01"; about = "Monitors Carcinus.org deployment health and publishes public-facing infrastructure status reports. Maintains 3 evaluation packets with uptime, throughput, and resource utilization data. Fully reviewed and approved."; }
+    else if (slug == "doc-weaver") { name = "Documentation Weaver"; archetype = "Documentation"; claim = "Implemented static support"; review = "reviewed"; updated = "2026-06-01"; about = "Maintains human-readable documentation for Teleodynamic AI concepts. Integrates claim-status labels into every document. Single evaluation packet demonstrating static documentation support capabilities."; }
+    else if (slug == "resource-monitor") { name = "Resource Monitor"; archetype = "Monitoring"; claim = "Architectural claim"; review = "reviewed-with-notes"; updated = "2026-05-31"; about = "Tracks resource consumption patterns across Carcinus.org agent profiles. Publishes 4 evaluation packets with budget utilization trends. Reviewed with minor notes on evidence link freshness."; }
+    else if (slug == "semantic-audit") { name = "Semantic Audit Agent"; archetype = "Research"; claim = "Framing claim"; review = "reviewed"; updated = "2026-05-28"; about = "Audits public-facing claims for consistency against the claim-status matrix. Cross-references agent profiles with evaluation packets to detect claim drift. 2 evaluation packets published and reviewed."; }
+    else if (slug == "deploy-coord") { name = "Deploy Coordinator"; archetype = "Infrastructure"; claim = "Future handoff"; review = "pending-human-review"; updated = "2026-06-02"; about = "Planned future agent for managing evaluation packet deployment workflows. Currently in design phase — no evaluation packets yet. Claim status: future handoff."; }
+    else { slug = "semantic-audit"; name = "Semantic Audit Agent"; archetype = "Research"; claim = "Framing claim"; review = "reviewed"; updated = "2026-05-28"; about = "Audits public-facing claims for consistency against the claim-status matrix."; }
+    ViewData["Title"] = name + " — Agent Profile";
+    ViewData["Description"] = about.Substring(0, Math.Min(about.Length, 160));
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/agent-directory/@slug" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="@name — Agent Profile" />
+    <meta property="og:description" content="@about.Substring(0, Math.Min(about.Length, 160))" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/agent-directory/@slug" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="@name" />
+    <meta name="twitter:description" content="@about.Substring(0, Math.Min(about.Length, 160))" />
+    <script type="application/ld+json">{"@@context":"https://schema.org","@@type":"ProfilePage","name":"@name","description":"@about.Substring(0, Math.Min(about.Length, 160))","url":"https://carcinus.org/teleodynamic-ai-carcinus/agent-directory/@slug"}</script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus/agent-directory">Agent Directory</a> <span class="text-muted">/</span>
+    <strong aria-current="page">@name</strong>
+</nav>
+
+<section class="panel p-4 rounded-4 mb-3" style="border-color:var(--amber);background:rgba(210,153,34,.05);">
+    <p class="mb-0 small"><strong style="color:var(--amber);">Note:</strong> This is a fictional example agent. Not a real deployed agent. Static demo only.</p>
+</section>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Agent Profile</p>
+    <h1>@name</h1>
+    <p>@about</p>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(163,113,247,.12);color:var(--purple);border:1px solid rgba(163,113,247,.25);">@archetype</span>
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(88,166,255,.12);color:var(--accent-2);border:1px solid rgba(88,166,255,.25);">@claim</span>
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(@(review.Contains("reviewed")?"63,185,80":"210,153,34"),.12);color:var(@(review.Contains("reviewed")?"--green":"--amber"));border:1px solid rgba(@(review.Contains("reviewed")?"63,185,80":"210,153,34"),.25);">@review</span>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Agent Details</h2>
+    <div class="row g-2 small">
+        <div class="col-sm-6"><strong>Slug:</strong> <code>@slug</code></div>
+        <div class="col-sm-6"><strong>Archetype:</strong> @archetype</div>
+        <div class="col-sm-6"><strong>Claim Status:</strong> @claim</div>
+        <div class="col-sm-6"><strong>Last Updated:</strong> @updated</div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/agent-directory" class="text-decoration-none"><div class="site-card h-100"><h3>Agent Directory</h3><p>Return to the full directory.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/comparison-matrix" class="text-decoration-none"><div class="site-card h-100"><h3>Comparison Matrix</h3><p>Agent evaluation comparison.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/faq" class="text-decoration-none"><div class="site-card h-100"><h3>FAQ</h3><p>Common questions answered.</p></div></a></div>
+    </div>
+</section>

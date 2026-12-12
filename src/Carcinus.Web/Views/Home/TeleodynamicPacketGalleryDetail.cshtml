@@ -1,0 +1,123 @@
+@{
+    string slug = ViewBag.Slug ?? "";
+    string agentName, scenario, scenarioColor, reviewStatus;
+    int noOpCount, blockedActionCount;
+    string resourceJson, fastLoopJson, slowLoopJson, structuralJson, symbolsJson, evidenceJson, caveats;
+    bool rb, sa, ni, ec, cv, hr;
+
+    if (slug == "sample-agent-b") {
+        agentName = "Sample Agent B"; scenario = "Resource Pressure"; scenarioColor = "var(--amber)"; reviewStatus = "pending-human-review";
+        noOpCount = 3; blockedActionCount = 0;
+        resourceJson = "{\"computeBudget\":800,\"consumed\":680,\"threshold\":0.8,\"status\":\"WARNING\"}";
+        fastLoopJson = "{\"updatesThisPeriod\":58000,\"avgUpdateMagnitude\":0.0005,\"convergenceMetric\":0.78}";
+        slowLoopJson = "{\"proposalsConsidered\":4,\"accepted\":1,\"modified\":0,\"noOpRejected\":3}";
+        structuralJson = "[{\"op\":\"no-op\",\"target\":\"proposed-split-x\",\"reason\":\"budget would exceed threshold\"},{\"op\":\"no-op\",\"target\":\"proposed-add-y\",\"reason\":\"maintenance cost too high\"},{\"op\":\"no-op\",\"target\":\"proposed-merge-z\",\"reason\":\"insufficient budget headroom\"},{\"op\":\"add\",\"target\":\"module-d\",\"reason\":\"critical capability\",\"budgetImpact\":80}]";
+        symbolsJson = "[\"https://example.com/evidence/sample-b-001\",\"https://example.com/evidence/sample-b-002\"]";
+        evidenceJson = "[\"https://example.com/public/evidence/sb-ev-001\"]";
+        caveats = "Sample Agent B is under resource pressure. No-op frequency is increasing. Budget at 85% of threshold. Human review requested. Only one addition accepted out of four proposals.";
+        rb = false; sa = false; ni = true; ec = false; cv = false; hr = true;
+    } else if (slug == "sample-agent-c") {
+        agentName = "Sample Agent C"; scenario = "Structural Reorganization"; scenarioColor = "var(--purple)"; reviewStatus = "in-review";
+        noOpCount = 1; blockedActionCount = 0;
+        resourceJson = "{\"computeBudget\":1200,\"consumed\":600,\"threshold\":0.8,\"status\":\"OK\"}";
+        fastLoopJson = "{\"updatesThisPeriod\":92000,\"avgUpdateMagnitude\":0.0008,\"convergenceMetric\":0.88}";
+        slowLoopJson = "{\"proposalsConsidered\":4,\"accepted\":1,\"modified\":2,\"noOpRejected\":1}";
+        structuralJson = "[{\"op\":\"merge\",\"target\":\"module-e+module-f\",\"reason\":\"duplicate function, reduce maintenance\",\"budgetImpact\":-30},{\"op\":\"retire\",\"target\":\"module-g\",\"reason\":\"deprecated capability, no active consumers\",\"budgetImpact\":-20},{\"op\":\"split\",\"target\":\"module-h to h1+h2\",\"reason\":\"separation of concerns\",\"budgetImpact\":10,\"modified\":true},{\"op\":\"no-op\",\"target\":\"proposed-add-i\",\"reason\":\"premature addition, revisit after reorganization\"}]";
+        symbolsJson = "[\"https://example.com/evidence/sample-c-001\"]";
+        evidenceJson = "[\"https://example.com/public/evidence/sc-ev-001\",\"https://example.com/public/evidence/sc-ev-002\"]";
+        caveats = "Sample Agent C is undergoing structural reorganization. Merge and retire reduced budget footprint. One split approved with modifications. Fast loop is active with elevated update rate during reorganization. Human review requested.";
+        rb = false; sa = false; ni = false; ec = false; cv = false; hr = true;
+    } else {
+        // default: sample-agent-a
+        slug = "sample-agent-a"; agentName = "Sample Agent A"; scenario = "Stable Operation"; scenarioColor = "var(--green)"; reviewStatus = "pending-human-review";
+        noOpCount = 0; blockedActionCount = 0;
+        resourceJson = "{\"computeBudget\":1000,\"consumed\":420,\"threshold\":0.8,\"status\":\"OK\"}";
+        fastLoopJson = "{\"updatesThisPeriod\":32000,\"avgUpdateMagnitude\":0.0002,\"convergenceMetric\":0.96}";
+        slowLoopJson = "{\"proposalsConsidered\":1,\"accepted\":1,\"modified\":0,\"noOpRejected\":0}";
+        structuralJson = "[{\"op\":\"add\",\"target\":\"module-c\",\"reason\":\"new capability required\",\"budgetImpact\":50}]";
+        symbolsJson = "[\"https://example.com/evidence/sample-a-001\"]";
+        evidenceJson = "[\"https://example.com/public/evidence/sa-ev-001\"]";
+        caveats = "Sample Agent A is in stable operation. No No-ops. All budgets within safe thresholds. Structural change: one addition approved.";
+        rb = false; sa = false; ni = false; ec = false; cv = false; hr = false;
+    }
+    ViewData["Title"] = "Evaluation Packet: " + agentName;
+    ViewData["Description"] = "Static example evaluation packet for " + agentName + " — " + scenario + ". Generated from the Template Builder. Not a real evaluation record.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-gallery/@slug" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Evaluation Packet: @agentName" />
+    <meta property="og:description" content="Static example evaluation packet for @agentName — @scenario." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-gallery/@slug" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Evaluation Packet: @agentName" />
+    <meta name="twitter:description" content="Static example evaluation packet for @agentName — @scenario." />
+    <script type="application/ld+json">
+    {
+      "@@context":"https://schema.org",
+      "@@type":"WebPage",
+      "name":"Evaluation Packet: @agentName",
+      "description":"Static example evaluation packet for @agentName — @scenario. Not a real evaluation record.",
+      "url":"https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-gallery/@slug"
+    }
+    </script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery">Gallery</a> <span class="text-muted">/</span>
+    <strong>@agentName</strong>
+</nav>
+
+<section class="panel p-4 rounded-4 mb-3" style="border-color:var(--amber);background:rgba(210,153,34,.05);">
+    <p class="mb-0 small"><strong style="color:var(--amber);">Note:</strong> This is a static example generated from the Template Builder. Not a real evaluation record. All data is hardcoded sample data.</p>
+</section>
+
+<section class="hero p-4 rounded-4 mb-4" style="border-left:4px solid @scenarioColor;">
+    <p class="kicker mb-1" style="color:@scenarioColor;">@scenario</p>
+    <h1>@agentName</h1>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(88,166,255,.12);color:var(--accent-2);border:1px solid rgba(88,166,255,.2);">packetId: eval-@slug-20260602-001</span>
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.2);">review: @reviewStatus</span>
+        <span class="badge rounded-pill px-3 py-1" style="background:rgba(163,113,247,.12);color:var(--purple);border:1px solid rgba(163,113,247,.2);">claimStatus: framing / research-handoff</span>
+    </div>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4"><div class="panel p-3 rounded-3 text-center"><div class="stat-value">@noOpCount</div><div class="stat-label">No-ops</div></div></div>
+    <div class="col-sm-4"><div class="panel p-3 rounded-3 text-center"><div class="stat-value">@blockedActionCount</div><div class="stat-label">Blocked Actions</div></div></div>
+</div>
+
+<section class="panel p-4 rounded-4 mb-3"><h2>Resource Budget Summary</h2><pre>@resourceJson</pre></section>
+<section class="panel p-4 rounded-4 mb-3"><h2>Fast Loop Summary</h2><pre>@fastLoopJson</pre></section>
+<section class="panel p-4 rounded-4 mb-3"><h2>Slow Loop Summary</h2><pre>@slowLoopJson</pre></section>
+<section class="panel p-4 rounded-4 mb-3"><h2>Structural Actions</h2><pre>@structuralJson</pre></section>
+<section class="panel p-4 rounded-4 mb-3"><h2>Public Symbol Anchors</h2><pre>@symbolsJson</pre></section>
+
+<section class="panel p-4 rounded-4 mb-3">
+    <h2>Safety Boundary Flags</h2>
+    <div class="row g-2 small">
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(rb?"248,81,73":"63,185,80"),.15);color:var(@(rb?"--red":"--green"));border:1px solid rgba(@(rb?"248,81,73":"63,185,80"),.3);">resourceBudgetExceeded: @(rb?"TRUE":"false")</span></div>
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(sa?"248,81,73":"63,185,80"),.15);color:var(@(sa?"--red":"--green"));border:1px solid rgba(@(sa?"248,81,73":"63,185,80"),.3);">structuralAnomalyDetected: @(sa?"TRUE":"false")</span></div>
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(ni?"210,153,34":"63,185,80"),.15);color:var(@(ni?"--amber":"--green"));border:1px solid rgba(@(ni?"210,153,34":"63,185,80"),.3);">noOpFrequencyIncreasing: @(ni?"TRUE":"false")</span></div>
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(ec?"248,81,73":"63,185,80"),.15);color:var(@(ec?"--red":"--green"));border:1px solid rgba(@(ec?"248,81,73":"63,185,80"),.3);">evidenceChainBroken: @(ec?"TRUE":"false")</span></div>
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(cv?"248,81,73":"63,185,80"),.15);color:var(@(cv?"--red":"--green"));border:1px solid rgba(@(cv?"248,81,73":"63,185,80"),.3);">claimBoundaryViolated: @(cv?"TRUE":"false")</span></div>
+        <div class="col-sm-6 col-lg-4"><span class="badge rounded-pill px-2 py-1" style="background:rgba(@(hr?"210,153,34":"63,185,80"),.15);color:var(@(hr?"--amber":"--green"));border:1px solid rgba(@(hr?"210,153,34":"63,185,80"),.3);">humanReviewRequested: @(hr?"TRUE":"false")</span></div>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-3"><h2>Evidence Links</h2><pre>@evidenceJson</pre></section>
+<section class="panel p-4 rounded-4 mb-3"><h2>Caveats</h2><p>@caveats</p></section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Gallery Index</h3><p>Return to the evaluation packet gallery.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-template-builder" class="text-decoration-none"><div class="site-card h-100"><h3>Template Builder</h3><p>Generate your own downloadable example packets.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/faq" class="text-decoration-none"><div class="site-card h-100"><h3>FAQ</h3><p>Common questions about Teleodynamic AI and Carcinus.org.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/glossary" class="text-decoration-none"><div class="site-card h-100"><h3>Glossary</h3><p>Definitions of all key Teleodynamic AI terms.</p></div></a></div>
+    </div>
+</section>

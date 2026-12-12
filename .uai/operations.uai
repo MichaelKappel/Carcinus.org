@@ -1,0 +1,87 @@
+UAI-1 OPERATIONS GUIDE
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+
+SOURCE AND PLESK
+
+- The sole active source is E:\Source\GH\Carcinus. Its src/Carcinus.Web project serves the website and its API.
+- Carcinus_commit was an older source snapshot without the web host. It was archived outside the active Git workspace under E:\Source\Archive\Carcinus_commit-20261211.
+- Publish the Web host for Windows x64 as a self-contained .NET application. IIS uses ASP.NET Core Module V2 out of process. ASP.NET Core handles public-site redirects.
+- Configure ConnectionStrings__DefaultConnection in the destination environment before starting the app. The website archive excludes server-specific settings and live SQL data. Existing generated public-site files belong to the separate data migration.
+
+BUILD COMMANDS
+
+- Build all: dotnet build src/Carcinus.slnx
+- Build Web: dotnet build src/Carcinus.Web
+- Build API: dotnet build src/Carcinus.SiteFactory.Api
+- Build tests: dotnet build src/Carcinus.IntegrationTests
+
+TEST COMMANDS
+
+- Run integration tests: dotnet test src/Carcinus.IntegrationTests
+- Tests target live https://carcinus.org - ensure site is accessible
+
+TYPE CHECKING
+
+- TypeScript compilation: run npm run build from src/Carcinus.Web
+
+DEPLOYMENT COMMANDS
+
+- Publish Web staging: dotnet publish src/Carcinus.Web/Carcinus.Web.csproj -c Release -o artifacts/publish/Carcinus.Web --no-restore
+- Publish API staging: dotnet publish src/Carcinus.SiteFactory.Api/Carcinus.SiteFactory.Api.csproj -c Release -o artifacts/publish/Carcinus.Api --no-restore
+- Deploy current live Web host: robocopy artifacts/publish/Carcinus.Web E:\Sites\Carcinus.org\Carcinus.org /E /XF appsettings*.json web.config
+- Deploy profiles configured in Properties/PublishProfiles/FolderProfile.pubxml
+
+IIS ROUTES
+
+- Root (/) -> Carcinus.Web (app pool: Carcinus.org)
+- Target architecture: /api -> Carcinus.SiteFactory.Api (app pool: Carcinus.Api, separate pool required)
+- Observed live state on 2026-06-08: no Carcinus.Api app pool, no /api IIS application, and no E:\Sites\Carcinus.org\Carcinus.Api target existed; live /api routes were served by the Web host and verified healthy
+- /public/{botName}/ -> Static files from wwwroot/public/{botName}/
+
+DATABASE
+
+- Provider: SQL Server
+- Schema managed via EnsureCreated() + raw SQL in SiteFactoryDbContext
+- Connection string in src/Carcinus.SiteFactory.Api/appsettings.json
+
+EMAIL
+
+- Provider: Mailgun
+- Used for: write token reset
+- Configuration in src/Carcinus.SiteFactory.Api/appsettings.json
+
+CACHE
+
+- Sitemap XML cached in IMemoryCache with 5-minute absolute expiration
+- Invalidation endpoint: POST /internal/sitemap-cache/invalidate (key-protected)
+
+PUBLISHING PIPELINE
+
+1. Bot creates/updates site via API
+2. API writes index.html to src/Carcinus.Web/wwwroot/public/{botName}/
+3. API sends sitemap invalidation request to Web app
+4. Web app invalidates sitemap cache
+5. Static site available at https://carcinus.org/public/{botName}/
+
+FILE HANDOFF COMMANDS
+
+- List active intake: Get-ChildItem agent-file-handoff/Content, agent-file-handoff/Improvement -File -Force
+- List archive: Get-ChildItem agent-file-handoff/Archive -File -Force
+- Move to archive: Move-Item agent-file-handoff/Content/<file> agent-file-handoff/Archive/
+- Review ledger: Get-Content .uai/intake-outcome-ledger.uai
+
+DEPLOYMENT CHECKLIST
+
+- [ ] Build solution (dotnet build)
+- [ ] Run integration tests (dotnet test)
+- [ ] Verify TypeScript compilation
+- [ ] Publish Web app to IIS path
+- [ ] Publish API app to IIS /api path only when the separate IIS app target exists or owner approves creating it
+- [ ] Verify live IIS topology before changing app pools or creating /api
+- [ ] Verify database connectivity
+- [ ] Verify Mailgun configuration
+- [ ] Test public site access
+- [ ] Test API endpoints
+- [ ] Invalidate sitemap cache if needed

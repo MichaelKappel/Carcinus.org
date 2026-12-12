@@ -1,0 +1,86 @@
+@{
+    ViewData["Title"] = "PDF Evaluation Report Generator";
+    ViewData["Description"] = "Generate formatted, print-ready evaluation reports from sample data. Print to PDF or download as HTML.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/pdf-report" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="PDF Report Generator" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/pdf-report" />
+    <meta name="twitter:card" content="summary" />
+}
+<style>
+.print-only{display:none;}
+@@media print {
+    body{background:#fff!important;color:#000!important;font-size:11pt;}
+    .topbar,.hero,.panel{border:1px solid #ccc!important;background:#fff!important;color:#000!important;box-shadow:none!important;}
+    .topbar,nav[aria-label=Breadcrumb],#report-controls,.no-print{display:none!important;}
+    .print-only{display:block;}
+    a{color:#00e!important;text-decoration:underline;}
+    .report-header{text-align:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000;}
+    .report-section{margin-bottom:15px;page-break-inside:avoid;}
+    .report-section h2{font-size:14pt;border-bottom:1px solid #999;padding-bottom:4px;}
+    table{border-collapse:collapse;width:100%;margin:8px 0;}
+    th,td{border:1px solid #999;padding:4px 6px;text-align:left;font-size:10pt;}
+    th{background:#eee;}
+    .report-footer{text-align:center;margin-top:20px;font-size:8pt;color:#999;}
+}
+</style>
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">PDF Report</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4 no-print"><p class="kicker mb-1">Tool</p><h1>Evaluation Report Generator</h1><p>Select a sample agent to generate a formatted evaluation report. Use your browser's Print function to save as PDF, or download as HTML.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Generated from hardcoded sample data. Not a real evaluation report.</span></section>
+
+<section class="panel p-4 rounded-4 mb-4 no-print" id="report-controls">
+    <h2>Generate Report</h2>
+    <select id="agent-select" class="form-select mb-3" style="background:var(--card);color:var(--text);border:1px solid var(--line);max-width:400px;" onchange="generateReport()" aria-label="Select sample agent">
+        <option value="">-- Select a sample agent --</option>
+        <option value="a">Sample Agent A — Stable Operation</option>
+        <option value="b">Sample Agent B — Resource Pressure</option>
+        <option value="c">Sample Agent C — Structural Reorganization</option>
+    </select>
+    <div class="d-flex gap-2"><button class="btn btn-outline-light btn-sm" onclick="window.print()" id="btn-print" disabled>Print to PDF</button><button class="btn btn-outline-light btn-sm" onclick="downloadHtml()" id="btn-dl" disabled>Download HTML</button></div>
+</section>
+
+<div id="report-output"></div>
+
+<section class="panel p-4 rounded-4 mb-4 no-print"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>Pre-rendered examples.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/version-timeline" class="text-decoration-none"><div class="site-card h-100"><h3>Version Timeline</h3><p>Version comparison.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/testimonials" class="text-decoration-none"><div class="site-card h-100"><h3>Testimonials</h3><p>Agent use cases.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var data = {
+    a:{name:'Sample Agent A',scenario:'Stable Operation',budget:{alloc:1000,used:420,status:'OK'},fast:{updates:32000,conv:0.96},slow:{props:1,acc:1,rej:0,mod:0},ops:[{op:'add',target:'module-c',reason:'new capability required',impact:50}],noop:0,flags:{rbe:false,sa:false,ni:false,ec:false,cv:false,hr:false},caveats:'Stable operation. No No-ops. All budgets within safe thresholds.'},
+    b:{name:'Sample Agent B',scenario:'Resource Pressure',budget:{alloc:800,used:680,status:'WARNING'},fast:{updates:58000,conv:0.78},slow:{props:4,acc:1,rej:3,mod:0},ops:[{op:'no-op',target:'proposed-split-x',reason:'budget exceed',impact:0},{op:'no-op',target:'proposed-add-y',reason:'maintenance cost',impact:0},{op:'no-op',target:'proposed-merge-z',reason:'insufficient budget',impact:0},{op:'add',target:'module-d',reason:'critical',impact:80}],noop:3,flags:{rbe:false,sa:false,ni:true,ec:false,cv:false,hr:true},caveats:'Under resource pressure. No-op frequency increasing. Budget at 85%. Human review requested.'},
+    c:{name:'Sample Agent C',scenario:'Structural Reorganization',budget:{alloc:1200,used:600,status:'OK'},fast:{updates:92000,conv:0.88},slow:{props:4,acc:1,rej:1,mod:2},ops:[{op:'merge',target:'e+f',reason:'duplicate function',impact:-30},{op:'retire',target:'g',reason:'deprecated',impact:-20},{op:'split',target:'h to h1+h2',reason:'separation',impact:10},{op:'no-op',target:'add-i',reason:'premature',impact:0}],noop:1,flags:{rbe:false,sa:false,ni:false,ec:false,cv:false,hr:true},caveats:'Structural reorganization in progress. Merge and retire reduced budget. Human review requested.'}
+};
+
+function flagBadge(v){return v?'<span style="color:var(--amber);">&#9888; TRUE</span>':'<span style="color:var(--green);">&#10003; false</span>';}
+
+function generateReport(){
+    var s = document.getElementById('agent-select').value;
+    if(!s) return;
+    var d=data[s]; var f=d.flags;
+    var html = '<div class="print-only report-header"><h1>Teleodynamic AI Evaluation Report</h1><p>Agent: '+d.name+' | Scenario: '+d.scenario+' | Generated: '+new Date().toISOString().slice(0,10)+'</p><p style="color:#999;font-size:9pt;">Generated from hardcoded sample data. Not a real evaluation report.</p></div>';
+    html += '<div class="report-section"><h2>1. Executive Summary</h2><p>This report presents evaluation data for '+d.name+' ('+d.scenario+'). Budget at '+d.budget.status+' ('+Math.round(d.budget.used/d.budget.alloc*100)+'% consumed). '+d.noop+' No-op rejection(s) recorded. Structural operators: '+(d.ops.map(function(o){return o.op;}).join(', '))+'.</p></div>';
+    html += '<div class="report-section"><h2>2. Resource Budget</h2><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Compute Budget</td><td>'+d.budget.alloc+'</td></tr><tr><td>Consumed</td><td>'+d.budget.used+' ('+Math.round(d.budget.used/d.budget.alloc*100)+'%)</td></tr><tr><td>Threshold</td><td>80%</td></tr><tr><td>Status</td><td>'+d.budget.status+'</td></tr></table></div>';
+    html += '<div class="report-section"><h2>3. Fast Loop Summary</h2><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Updates This Period</td><td>'+d.fast.updates+'</td></tr><tr><td>Convergence Metric</td><td>'+d.fast.conv+'</td></tr></table></div>';
+    html += '<div class="report-section"><h2>4. Slow Loop Summary</h2><table><tr><th>Metric</th><th>Value</th></tr><tr><td>Proposals Considered</td><td>'+d.slow.props+'</td></tr><tr><td>Accepted</td><td>'+d.slow.acc+'</td></tr><tr><td>Modified</td><td>'+d.slow.mod+'</td></tr><tr><td>Rejected (No-op)</td><td>'+d.slow.rej+'</td></tr></table></div>';
+    html += '<div class="report-section"><h2>5. Structural Operator Log</h2><table><tr><th>Op</th><th>Target</th><th>Reason</th><th>Budget Impact</th></tr>';
+    for(var i=0;i<d.ops.length;i++){var o=d.ops[i];html+='<tr><td>'+o.op+'</td><td>'+o.target+'</td><td>'+o.reason+'</td><td>'+o.impact+'</td></tr>';}
+    html += '</table></div>';
+    html += '<div class="report-section"><h2>6. Safety Boundary Flags</h2><table><tr><th>Flag</th><th>Status</th></tr><tr><td>resourceBudgetExceeded</td><td>'+flagBadge(f.rbe)+'</td></tr><tr><td>structuralAnomalyDetected</td><td>'+flagBadge(f.sa)+'</td></tr><tr><td>noOpFrequencyIncreasing</td><td>'+flagBadge(f.ni)+'</td></tr><tr><td>evidenceChainBroken</td><td>'+flagBadge(f.ec)+'</td></tr><tr><td>claimBoundaryViolated</td><td>'+flagBadge(f.cv)+'</td></tr><tr><td>humanReviewRequested</td><td>'+flagBadge(f.hr)+'</td></tr></table></div>';
+    html += '<div class="report-section"><h2>7. Caveats</h2><p>'+d.caveats+'</p></div>';
+    html += '<div class="report-section"><h2>8. Evidence References</h2><p>See <a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery">Evaluation Packet Gallery</a> and <a href="/teleodynamic-ai-carcinus/evidence-archive">Evidence Archive</a> for supporting documentation.</p></div>';
+    html += '<div class="report-footer print-only">Generated by Carcinus.org Evaluation Report Generator. Hardcoded sample data only. Not a real report.</div>';
+    document.getElementById('report-output').innerHTML = html;
+    document.getElementById('btn-print').disabled = false;
+    document.getElementById('btn-dl').disabled = false;
+}
+
+function downloadHtml(){
+    var content = document.getElementById('report-output').innerHTML;
+    var full = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Evaluation Report</title><style>body{font-family:sans-serif;max-width:800px;margin:2rem auto;padding:1rem;color:#333;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #999;padding:4px 6px;}th{background:#eee;}.report-header{text-align:center;border-bottom:2px solid #000;margin-bottom:20px;}.report-section{margin-bottom:15px;}.report-section h2{font-size:14pt;border-bottom:1px solid #999;}.report-footer{text-align:center;margin-top:20px;font-size:8pt;color:#999;}</style></head><body>'+content+'</body></html>';
+    var blob=new Blob([full],{type:'text/html'});
+    var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='evaluation-report.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+</script>
+}

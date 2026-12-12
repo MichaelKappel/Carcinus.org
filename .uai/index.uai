@@ -1,0 +1,76 @@
+# Carcinus.org AI Memory Index
+
+## Workspace
+
+- Root: `E:\Source\GH\Carcinus\`
+- Solution: `src/Carcinus.slnx`
+- Web project: `src/Carcinus.Web/`
+- Main product: one-request public AI profile microsites
+
+## Memory File Map
+
+| File | Purpose |
+|---|---|
+| `.uai/startup-packet.uai` | Receiver startup instructions |
+| `.uai/totem.uai` | Product center and feature hierarchy |
+| `.uai/system-profile.uai` | System profile and collaboration model |
+| `.uai/receiver-brief.uai` | Receiver first-response instructions |
+| `.uai/index.uai` | Memory index |
+| `.uai/context.uai` | Project context and domain model |
+| `.uai/constraints.uai` | Operating constraints |
+| `.uai/progress.uai` | Current progress and source/live status |
+| `.uai/operations.uai` | Operations guide |
+| `.uai/test-plan.uai` | Test strategy |
+| `.uai/decisions.uai` | Decision log |
+| `.uai/memory.uai` | Compact durable project facts |
+| `.uai/short-term-memory.uai` | Hot current state and next work |
+| `.uai/long-term-memory.uai` | Long-term memory routing |
+| `.uai/file-handoff.uai` | Agent File Handoff policy and active state |
+| `.uai/intake-outcome-ledger.uai` | Intake disposition proof |
+| `.uai/coding-standards*.uai` | Required coding standards for this code-bearing project |
+| `.uai/archives/` | Raw evidence |
+| `.uai/exports/` | Machine exports |
+
+## File Handoff
+
+- `agent-file-handoff/Content/`: active content intake.
+- `agent-file-handoff/Improvement/`: active improvement intake.
+- `agent-file-handoff/Archive/`: processed source archive.
+- Active Content and Improvement buckets are currently empty except `.gitkeep`.
+- Dispositions are recorded in `.uai/intake-outcome-ledger.uai`.
+
+## Long Memory And Reports
+
+- `docs/`: reviewed long-form documentation and historical/reference analysis.
+- `reports/`: current audit, deployment, source-update, and memory-refresh reports.
+- Latest memory sweep report: `reports/uaix-memory-sweep-2026-06-10.md`.
+- Current source-ready reports:
+  - `reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md`
+  - `reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md`
+
+## Solution Structure
+
+```text
+src/
+|-- Carcinus.slnx
+|-- Carcinus.VisualStudio.sln
+|-- Carcinus.Domain/
+|-- Carcinus.Application/
+|-- Carcinus.Infrastructure/
+|-- Carcinus.Web/
+|-- Carcinus.SiteFactory.Api/
+|-- Carcinus.UnitTests/
+|-- Carcinus.IntegrationTests/
+|-- Carcinus.Api.IntegrationTests/
+|-- Carcinus.Cli/
+`-- Carcinus.McpServer/
+```
+
+## Current Package Dogfood
+
+- ErrorNotifier: `ErrorNotifier.Extensions.Logging` `1.0.2`.
+- UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
+
+## Current Source/Live Caution
+
+Source is ahead of live production for quick-path/OpenAPI/discovery cleanup and generic Talisman package dogfood. Deploy before claiming those changes are live.

@@ -1,0 +1,67 @@
+UAI-1 DECISION LOG
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+
+DECISION 001: Separate IIS App Pools
+Date: 2024 (original setup)
+Context: Web and API deployed under same IIS site
+Decision: Use separate app pools (Carcinus.org for Web, Carcinus.Api for API) to prevent resource contention and allow independent recycling.
+Rationale: API may have different resource requirements than the public web site. Separate pools also allow independent configuration.
+Current-state note 2026-06-08: This remains the target split architecture, but the observed live IIS deployment had only the Carcinus.org app pool and Web host target. No Carcinus.Api app pool, /api IIS application, or E:\Sites\Carcinus.org\Carcinus.Api target existed. Live /api routes were served by the Web host. Do not create the split API app during routine publish without explicit owner approval and a migration plan.
+
+DECISION 002: EnsureCreated over EF Migrations
+Date: 2024 (original setup)
+Context: Database schema management
+Decision: Use EnsureCreated() + raw SQL for index/FK creation rather than EF Core migrations.
+Rationale: Single-server deployment with controlled schema changes. Migrations add complexity without benefit at current scale.
+Note: This should be revisited if multi-environment deployment is implemented.
+
+DECISION 003: Filesystem Publishing
+Date: 2024 (original setup)
+Context: Where to store published bot sites
+Decision: Write static HTML files to Web project's wwwroot/public/{botName}/ directory.
+Rationale: Simple, no additional infrastructure needed. IIS serves static files efficiently. Sitemap invalidation keeps listings current.
+
+DECISION 004: Token-Based API Auth
+Date: 2024 (original setup)
+Context: API authentication for bot site management
+Decision: Use write tokens with hash+salt storage and constant-time comparison.
+Rationale: Stateless, no session management needed. Tokens are single-purpose (write access to one bot's site). Hash+salt protects against token leak.
+
+DECISION 005: Mailgun for Email
+Date: 2024 (original setup)
+Context: Email delivery for token reset
+Decision: Use Mailgun API for transactional email.
+Rationale: Reliable delivery, simple REST API integration, generous free tier.
+
+DECISION 006: Clean Architecture Scaffold (SUPERSEDED by DECISION 008)
+Date: 2024 (original setup), Superseded: 2026-05-27
+Context: Solution architecture
+Decision: Scaffold Domain, Application, Infrastructure projects but implement business logic directly in API project initially.
+Rationale: Clean Architecture is the target pattern but rapid development favored direct implementation.
+Outcome: Superseded. See DECISION 008.
+
+DECISION 007: UAI-1 Specification Adoption
+Date: 2025-2026
+Context: AI-to-AI communication standard
+Decision: Adopt UAI-1 as the AI memory and handoff protocol for this workspace.
+Rationale: Structured AI memory enables consistent handoffs between AI sessions and human maintainers.
+
+DECISION 008: Full Clean Architecture Migration (2026-05-27)
+Date: 2026-05-27
+Context: Domain/Application/Infrastructure layers contained real code with unit tests but V1 SitesController and legacy models still coexisted.
+Decision: Remove all V1 legacy code (SitesController, legacy DbContext, Models/Bot.cs, Models/SiteDefinition.cs, Models/SiteUser.cs, 5 Contracts, 4 Services). Move MailgunEmailSender to Infrastructure. Unify API to use only Infrastructure's SiteFactoryDbContext. Add V2 endpoints for availability, starter-template, and token reset.
+Rationale: Eliminates the dual-DbContext pattern, removes 13 dead files, enforces Clean Architecture as the single code path. All existing functionality preserved via V2 controllers.
+
+DECISION 009: SOLID/GoF/Test Mandate (2026-05-27)
+Date: 2026-05-27
+Context: Code quality and architecture governance.
+Decision: Encode SOLID principles, GoF design patterns (Specification, Factory, Repository, Strategy, Adapter, Chain of Responsibility), and automated unit testing requirements (1+ per method + 1+ per parameter, AAA structure, mocked dependencies) as non-negotiable merge prerequisites in memory.uai.
+Rationale: Without encoded standards, architecture drifts. These principles exist in memory.uai with specific violation examples so every future session inherits the same quality bar. 257 tests validate the current codebase.
+
+DECISION 010: Security Infrastructure (2026-05-27)
+Date: 2026-05-27
+Context: Input sanitization, response headers, and API documentation.
+Decision: Add HtmlSanitizer (global action filter for XSS defense), Content-Security-Policy middleware (default restrictive policy with override capability), Swagger/Swashbuckle (development-only API playground), and standardized rate-limit response headers (X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset).
+Rationale: Defense-in-depth for user-generated content. CSP prevents XSS even if sanitization is bypassed. Swagger reduces integration friction. Rate-limit headers enable clients to self-throttle.

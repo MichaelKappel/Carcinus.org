@@ -1,0 +1,81 @@
+UAI-1 RECEIVER BRIEF
+Protocol: UAI-1
+Version: 1
+Target: Next human, team, Codex session, Claude session, or GPT agent
+Workspace: carcinus.org
+
+READ ORDER
+
+1. Inspect agent-file-handoff/Content/ and agent-file-handoff/Improvement/ for pending intake
+2. .uai/file-handoff.uai
+3. .uai/startup-packet.uai
+4. .uai/index.uai
+5. .uai/context.uai
+6. .uai/constraints.uai
+7. .uai/short-term-memory.uai
+8. .uai/system-profile.uai
+9. .uai/operations.uai
+10. .uai/progress.uai
+11. .uai/decisions.uai
+12. .uai/exports/manifest.json
+13. .uai/exports/llms.txt
+
+WORKSPACE TARGET RESOLUTION
+
+- The workspace root is E:\Source\GH\Carcinus\
+- Source code is under src/
+- Primary solution file: src/Carcinus.slnx
+- Legacy solution file: src/Carcinus.VisualStudio.sln
+- Use the .slnx file for modern .NET tooling; use .sln for Visual Studio 2022
+
+FIRST-RESPONSE EXPECTATIONS
+
+1. Read startup packet and index
+2. Summarize current project truth
+3. Confirm constraints are understood
+4. Name intended touchpoints (which projects/files will be modified)
+5. Name targeted checks before editing
+6. Check for any pending files in agent-file-handoff/ buckets if present
+
+SUPPORT BOUNDARIES
+
+- This memory package covers the carcinus.org workspace only
+- Do not place dev.michaelkappel.com code here
+- UAI/ directory contains UAI-1 specification documents (read-only reference)
+- The Clean Architecture layers (Domain, Application, Infrastructure) now contain implemented assistant-memory, discovery, API, and persistence behavior; preserve the layer boundaries when changing code.
+
+SELECTED SETUP MODE
+
+Base UAI AI Memory package with Agent File Handoff active. LLM Wiki support available but not enabled.
+
+File handoff buckets:
+- agent-file-handoff/Content/ - candidate public or editorial material
+- agent-file-handoff/Improvement/ - audits, QA, bugs, suggestions
+- agent-file-handoff/Archive/ - already-dispositioned files
+
+TARGETED-CHECK EXPECTATIONS
+
+Before making changes:
+- Verify solution builds
+- Run integration tests
+- Check appsettings.json for configuration
+- Verify IIS deployment paths if deploying
+- Maintain separate app pool architecture
+
+MEMORY EXPORT PATHS
+
+- Active memory: .uai/
+- Archives: .uai/archives/
+- Exports: .uai/exports/
+- Manifest: .uai/exports/manifest.json
+- Knowledge graph: .uai/exports/knowledge-graph.jsonld
+- LLMs guidance: .uai/exports/llms.txt
+- Full LLMs guidance: .uai/exports/llms-full.txt
+
+FILE HANDOFF PATHS
+
+- File handoff policy: .uai/file-handoff.uai
+- Intake ledger: .uai/intake-outcome-ledger.uai
+- Content bucket: agent-file-handoff/Content/
+- Improvement bucket: agent-file-handoff/Improvement/
+- Archive bucket: agent-file-handoff/Archive/

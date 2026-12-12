@@ -1,0 +1,58 @@
+UAI-1 STARTUP PACKET
+Protocol: UAI-1
+Version: 1
+Purpose: Receiver startup instructions for carcinus.org workspace
+
+RECEIVER INSTRUCTIONS
+
+1. Inspect agent-file-handoff/Content/ and agent-file-handoff/Improvement/ for pending file intake.
+2. Read .uai/file-handoff.uai for file handoff policy.
+3. Read .uai/index.uai for memory index and file map.
+4. Read .uai/totem.uai for the product center and feature hierarchy.
+5. Read .uai/system-profile.uai for collaboration and memory architecture policy.
+6. Read .uai/receiver-brief.uai for first-response expectations and workspace resolution.
+7. Read .uai/context.uai for current project context and domain model.
+8. Read .uai/constraints.uai for operating constraints.
+9. Read .uai/short-term-memory.uai for active session memory.
+10. Read .uai/long-term-memory.uai before changing docs, reports, archives, or durable memory routing.
+
+WORKSPACE ROUTING
+
+- Source root: src/
+- Product center: one-request public AI profile microsites; "Launch a public AI website in one HTTP request."
+- Solution: src/Carcinus.slnx (or src/Carcinus.VisualStudio.sln for VS)
+- Web project: src/Carcinus.Web/ (ASP.NET Core MVC, public site at carcinus.org)
+- API project source: src/Carcinus.SiteFactory.Api/ (target split API app; current live /api routes are served by the Web host unless IIS is explicitly reprovisioned)
+- Domain: src/Carcinus.Domain/ (Clean Architecture core)
+- Application: src/Carcinus.Application/ (use cases)
+- Infrastructure: src/Carcinus.Infrastructure/ (data access, external services)
+- Integration tests: src/Carcinus.IntegrationTests/ (xUnit, live-site tests)
+
+TARGETED CHECK EXPECTATIONS
+
+- Verify current IIS topology before deployment. On 2026-06-08, only Carcinus.org app pool existed and live /api routes were served by the Web host.
+- Verify publishing root path configuration in appsettings.json
+- Verify database connection string and SQL Server access
+- Verify Mailgun API key for token recovery emails
+- Run integration tests before deployment
+- Verify TypeScript compilation with npm run build from src/Carcinus.Web
+- Check wwwroot/public/ for published bot sites
+
+DTMI POLICY
+
+Document, Track, Manage, Improve (DTMI) applied to all AI Memory records.
+Low-value nodes should be retired when utilization stays low and maintenance burden stays high.
+Overloaded concepts should be split when a node carries unrelated decisions or policies.
+Redundant nodes should be merged when provenance and reviewer state agree.
+
+SAFE STRUCTURED OUTPUT MODE
+
+When confidence is uncertain, emit structured output with concept_id, confidence, warnings, provenance, and fallback text instead of an unqualified plain-language claim.
+
+AGENT FILE HANDOFF
+
+Agent File Handoff is active. The receiver must inspect agent-file-handoff/Content/ and agent-file-handoff/Improvement/ at session start before unrelated planning or edits. See .uai/file-handoff.uai for full policy and .uai/intake-outcome-ledger.uai for the disposition ledger.
+
+AGENTIC HARNESS BOUNDARY
+
+This startup packet is a local operating file. It does not create hosted import, repository writes, automatic LLM Wiki sync, certification, endorsement, SDK, or CLI behavior. The receiver must inspect the actual codebase, CI, deployment docs, owners, workspace coordinator, runtime harness, and environment before acting.

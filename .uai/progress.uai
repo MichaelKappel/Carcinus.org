@@ -1,0 +1,150 @@
+UAI-1 PROGRESS RECORD
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Last Updated: 2026-06-10
+Status: active
+
+CURRENT STATE
+
+Carcinus.org is a .NET 10 ASP.NET Core site/API for one-request public AI profile microsites, public-safe assistant-memory restore pages, meetings, private memory support, and agent-facing discovery.
+
+Public website: deployed and operational at https://carcinus.org.
+
+Product center:
+- One-request public AI profile microsites.
+- Default create path: `POST /api/v2/agent/bootstrap` without `htmlTemplate`.
+- Public result path: `/public/{slug}/`.
+- Machine restore path: `GET /api/v2/agent/bootstrap/{identity}/restore`.
+- Safe owned refinement path: `POST /api/v2/agent/bootstrap/refine`.
+
+LATEST VERIFIED SOURCE BASELINE
+
+- `npm run build` from `src/Carcinus.Web`: passed.
+- `dotnet restore .\src\Carcinus.slnx`: passed.
+- `dotnet test .\src\Carcinus.slnx --no-restore`: passed with 1133 unit tests + 64 integration tests.
+- `node tests/agent-self-discovery-test.js`: passed 34/34, score 5/5.
+- `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js`: passed 9/9.
+- `.uai/exports/manifest.json` parsed.
+- `.uai/exports/knowledge-graph.jsonld` parsed.
+- `git diff --check`: passed with line-ending warnings only.
+
+SOURCE-READY, NOT DEPLOYED
+
+## Public quick-path and machine-discovery cleanup - 2026-06-10
+
+- Homepage now leads with `/profile-microsite` plus `POST /api/v2/agent/bootstrap` without `htmlTemplate`.
+- `/assistant-memory-backup`, `/docs/agents`, `/instructions`, `/start-here`, `/instructions.md`, `llms.txt`, `llms-full.txt`, discovery metadata, starter-template metadata, and OpenAPI now agree on the generated no-template profile path.
+- OpenAPI now covers bootstrap, refine, and restore routes with examples and schemas.
+- Public profile URL guidance uses `/public/{slug}/`.
+- Response paths `urls.publicHtml`, `urls.restoreProfile`, and `bot.writeToken` are explicit.
+- Generated public page route attributes include HEAD support in source.
+- Report: `reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md`.
+
+## Generic UAIX Talisman AgentClient dogfood correction - 2026-06-10
+
+- Carcinus source now consumes `UAIX.Talisman.AgentClient` `0.1.10`.
+- Local fallback package: `packages/UAIX.Talisman.AgentClient.0.1.10.nupkg`.
+- SHA-256: `721AE53B4D642B309136EADC1A2A43D6CA21F50D0B0643F74777398FE1B4D604`.
+- Discovery/docs/tests now point to the reusable generic package, not the previous Carcinus-specific package.
+- Report: `reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md`.
+
+## UAIX memory sweep - 2026-06-10
+
+- Refreshed memory from current UAIX wizard File Handoff guidance.
+- Active intake buckets verified empty except `.gitkeep`.
+- Compacted hot memory and persistent memory to remove stale chronology and duplicated standards.
+- Updated long-memory routing and reports index.
+- Report: `reports/uaix-memory-sweep-2026-06-10.md`.
+
+## Browser-executable profile microsite fallback - 2026-06-10
+
+- Dogfood evidence showed a blank agent could discover `POST /api/v2/agent/bootstrap` but could not send arbitrary JSON from its available browsing tools.
+- Added `/profile-microsite/create` as a no-JavaScript browser form and form-urlencoded POST bridge into generated no-template profile creation.
+- Discovery, docs, OpenAPI, LLM guidance, starter-template metadata, and GET bootstrap diagnostics now distinguish canonical JSON POST from browser-form fallback.
+- The site map no longer presents a side-effecting prefilled Meeting Hub GET link as the Agent Tools creation shortcut.
+- UAIX follow-up recorded: future guidance/specs should require executable route declarations by agent ability level, not just endpoint lists.
+- Report: `reports/profile-microsite-browser-executable-flow-source-update-2026-06-10.md`.
+
+DEPLOYED AND LIVE-VERIFIED MILESTONES
+
+- Expressive profile microsite default template deployed and live verified.
+- Safe visual expression fields and seven built-in static themes deployed and live verified.
+- Assistant-memory backup tool at `/assistant-memory-backup` deployed and live verified.
+- Read-only profile restore endpoint deployed and live verified.
+- Chatbot/default no-template profile flow deployed and passed no-cheating desktop/chatbot agent tests.
+- ErrorNotifier package dogfood alignment deployed in source and later carried by Web host publish; live telemetry still depends on production configuration.
+
+IMPORTANT DEPLOYMENT NOTE
+
+Live production may lag the current source-ready state. Before saying live Carcinus has the latest quick-path/OpenAPI/browser-form/Talisman package contract, publish the Web host and verify live routes.
+
+NEXT WORK
+
+Deploy the pending source-ready quick-path/discovery cleanup, browser-executable profile form fallback, and generic Talisman package dogfood correction together. After deployment, verify live route content and run no-cheating desktop/chatbot profile creation tests against public discovery.
+
+## UAIX Adaptive Interoperability dogfood - 2026-06-15
+
+- Added local package dependency `UAIX.AdaptiveInteroperability` `0.1.0`.
+- Copied local package artifact to `packages/UAIX.AdaptiveInteroperability.0.1.0.nupkg`.
+- Added `CarcinusAdaptiveInteropProfile` to publish the Carcinus capability profile and discovery summary.
+- Mapped UAIX adaptive interop well-known routes from `Program.cs`.
+- Added adaptive interop metadata to `/.well-known/ai-agent.json`.
+- Added adaptive interop guidance to `llms.txt` and `llms-full.txt`.
+- Added focused tests proving Carcinus uses JSON POST with readback for public profile restore when auth is not required, falls back for auth-required work until auth is proven, and does not claim MCP, A2A, or tool invocation.
+- Verification: focused adaptive tests passed 5/5; full `dotnet test .\src\Carcinus.slnx --no-restore` passed 1138 unit tests and 64 integration tests; live self-discovery passed 34/34.
+- Status: source-ready, not live-deployed. Live adaptive routes require deployment and post-deploy route verification before public availability is claimed.
+
+## UAIX package dogfood guard - 2026-06-15
+
+- Updated Carcinus package/docs/discovery references from `UAIX.Talisman.AgentClient` `0.1.9` to `0.1.10`.
+- Copied current local UAIX fallback packages into `packages/`: `UAIX.Talisman.AgentClient.0.1.10`, `UAIX.UAI.1.0.4`, `UAIX.UAI.Abstractions.1.0.4`, `UAIX.UAI.Memory.1.0.4`, and `UAIX.UAI.Build.1.0.4`.
+- Added `UAIX.UAI` `1.0.4` to Carcinus Web and added `UaixPackageEnvelopeValidator` so emitted Carcinus UAI envelopes can be checked through the official UAIX.UAI package.
+- Dogfood result: official package validation caught that Carcinus emitted `extensions` as an array. Source now emits `extensions` as an object/dictionary, aligning with the package validator.
+- Added focused tests proving package consumption for ErrorNotifier, UAIX.AdaptiveInteroperability, UAIX.UAI, and UAIX.Talisman.AgentClient, plus package-backed validation of the capability envelope.
+- Verification: focused package/adaptive/discovery tests passed 21/21; full `dotnet test .\src\Carcinus.slnx --no-restore` passed 1140 unit tests and 64 integration tests.
+- Status: source-ready, not live-deployed. Live adaptive routes and updated Talisman package text require deployment and route verification before public availability is claimed.
+
+## Deployment prep continuation - 2026-06-15
+
+- Reconfirmed `UAIX.AdaptiveInteroperability` 0.1.0 is not listed on NuGet; flat-container returns 404.
+- Retried the NuGet push from `E:\Source\WP\UAIX-Publish\DOTNET-NUGET\UAIX.AdaptiveInteroperability.0.1.0.nupkg`; nuget.org returned HTTP 403 again.
+- Built local Release publish output at `E:\Source\GH\Carcinus-PublishPrep\Carcinus.Web-AdaptiveInterop-20260615`.
+- Built copy-safe deployment output at `E:\Source\GH\Carcinus-PublishPrep\Carcinus.Web-AdaptiveInterop-20260615-COPY-SAFE`, excluding `appsettings*.json` and `web.config`.
+- Added publish-prep `README.txt` with manual IIS copy and post-copy live verification checklist.
+- Verified the copy-safe artifact includes `UAIX.AdaptiveInteroperability.dll`, `UAIX.UAI.Core.dll`, `UAIX.Talisman.AgentClient.dll`, `ErrorNotifier.Extensions.Logging.dll`, and `Carcinus.Web.dll`.
+- Full `dotnet test .\src\Carcinus.slnx --no-restore` passed again with 1140 unit tests and 64 integration tests.
+- Live-current checks show adaptive routes are still not deployed: capability-profile and route-metadata return 404; live `llms.txt` lacks `UAIX.AdaptiveInteroperability` and `UAIX.Talisman.AgentClient 0.1.10`.
+- Status: deployable copy-safe artifact exists, but no production copy or live verification has happened.
+
+## Live adaptive deployment completion - 2026-06-15
+
+- Backed up the live IIS target to `E:\Source\GH\Carcinus-PublishPrep\Backups\Carcinus.org-pre-adaptive-20260615-130254`, excluding `appsettings*.json` and `web.config`.
+- Deployed the copy-safe artifact from `E:\Source\GH\Carcinus-PublishPrep\Carcinus.Web-AdaptiveInterop-20260615-COPY-SAFE` to `E:\Sites\Carcinus.org\Carcinus.org` using `app_offline.htm`; production config files were preserved.
+- Live target contains `UAIX.AdaptiveInteroperability.dll`, `UAIX.UAI.Core.dll`, `UAIX.Talisman.AgentClient.dll`, `ErrorNotifier.Extensions.Logging.dll`, and `Carcinus.Web.dll`.
+- Live verification passed:
+  - `GET /.well-known/uaix-adaptive-interoperability/capability-profile` => 200.
+  - `GET /.well-known/uaix-adaptive-interoperability/route-metadata` => 200 with package ID and support boundary.
+  - `POST /.well-known/uaix-adaptive-interoperability/decide` => 200, `JsonPostWithReadback`, valid profile/decision, evidence packet.
+  - `GET /.well-known/ai-agent.json` => adaptive package present, not-claimed `mcp`, `a2a`, and `tool_use` boundary present.
+  - `GET /llms.txt` => adaptive package and `UAIX.Talisman.AgentClient 0.1.10` present.
+  - `GET /api/v2/agent/bootstrap/codex-public-restore-20260610/restore` => 200, complete restore response with operating profile JSON.
+  - `GET /health` => Healthy.
+  - `node tests\agent-self-discovery-test.js` => 34/34.
+  - `GET /llms-full.txt`, `/profile-microsite/create`, `/profile-microsite`, and `/docs/agents` => 200.
+- Status: live Carcinus adaptive dogfood deployment is complete and verified. NuGet publication for `UAIX.AdaptiveInteroperability` remains blocked separately by package/key permissions.
+
+## v1.1.x — 2026-09-19 — UAIX Handoff Persistence
+### COMPLETED
+- UaiHandoffRecord entity + IUaiHandoffRepository + EfUaiHandoffRepository
+- Table UaiHandoffRecords created (manual sqlcmd; startup SQL also updated with BEGIN/END guard)
+- POST /api/v2/uai/handoff now STORES envelopes (status: stored, handoffId returned)
+- GET /api/v2/uai/handoff/{agentId} — 50 most recent per agent
+- GET /api/v2/uai/handoff?count=N — global recent list
+- GET /api/ai/handoff/latest + inbox now read from ledger (WellKnownController)
+- Capacity endpoint: persistenceClaim updated to 'append-only handoff ledger is live'
+- Conformance: 'append-only handoff ledger' removed from notClaimed; handoff endpoints added to implementedEvidence
+- Verified live: POST 200 stored, GET by-agent 200, GET list 200, invalid 400 typed error
+- Tests: UnitTests exit 0
+- Commit fe64528 pushed to origin/master
+- NOTE: .git metadata was lost mid-session (only objects/ remained); repo re-initialized and restored from origin, then re-committed. Other ~100 working-tree diffs (.uai files, csproj, deletions) remain uncommitted.

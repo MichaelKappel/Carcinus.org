@@ -1,0 +1,66 @@
+UAI-1 FILE HANDOFF
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Status: active
+Updated: 2026-06-10
+
+SUMMARY
+
+Agent File Handoff is active for Carcinus.org.
+
+This file records local dropped-file intake policy, active bucket status, and receiver instructions. It is intentionally compact; detailed disposition history lives in `.uai/intake-outcome-ledger.uai`, and processed source evidence lives under `agent-file-handoff/Archive/`.
+
+WIZARD SOURCE
+
+Current guidance source:
+https://uaix.org/en-us/tools/ai-memory-package-wizard/#setup-file-handoff
+
+Applied rule:
+A `.uai` refresh is incomplete while active intake files lack disposition and proof-of-use evidence. Memory reorganization, wizard updates, and handoff setup must also review active `agent-file-handoff/Content/`, active `agent-file-handoff/Improvement/`, and misplaced root intake files before claiming completion.
+
+ACTIVE BUCKETS
+
+- `agent-file-handoff/Content/`: active content intake.
+- `agent-file-handoff/Improvement/`: active improvement intake.
+- `agent-file-handoff/Archive/`: processed source archive.
+
+CURRENT BUCKET STATE
+
+- `agent-file-handoff/Content/` contains only `.gitkeep`.
+- `agent-file-handoff/Improvement/` contains only `.gitkeep`.
+- No active intake blocker remains.
+
+INTAKE RULES
+
+1. Enumerate active Content and Improvement buckets before claiming a memory refresh or handoff setup is complete.
+2. Review every active file.
+3. Use safe relevant content in code, docs, copy, reports, or `.uai` memory as appropriate.
+4. Reject unsafe, unsupported, stale, or out-of-scope content explicitly.
+5. Record disposition in `.uai/intake-outcome-ledger.uai`.
+6. Move processed source files to `agent-file-handoff/Archive/` unless the user explicitly says to keep them active.
+7. Keep `.gitkeep` placeholders so empty buckets remain visible.
+
+CURRENT SOURCE-READY HANDOFF
+
+The next receiver should know:
+- Source has pending quick-path/discovery cleanup that is verified but not deployed.
+- Source has pending generic `UAIX.Talisman.AgentClient` `0.1.10` dogfood correction that is verified but not deployed.
+- Source has pending browser-executable profile microsite fallback that is verified but not deployed.
+- UAIX dogfood follow-up is required: route guidance must declare executable paths by agent ability level, not only endpoint existence.
+- Active memory has been compacted according to the 2026-06-10 UAIX wizard sweep.
+- Detailed history is in reports, not repeated in this file.
+
+VERIFICATION SNAPSHOT
+
+- `npm run build`: passed.
+- `dotnet restore .\src\Carcinus.slnx`: passed.
+- `dotnet test .\src\Carcinus.slnx --no-restore`: passed with 1133 unit tests + 64 integration tests.
+- Focused browser-executable profile-flow tests: passed 25/25.
+- `node tests/agent-self-discovery-test.js`: passed 34/34, score 5/5.
+- `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js`: passed 9/9.
+- Active handoff buckets are empty except `.gitkeep`.
+
+NEXT RECEIVER ACTION
+
+If asked to continue deployment work, publish the source-ready quick-path/discovery cleanup, browser-executable profile form fallback, and generic Talisman package correction together, then live-verify discovery, `/profile-microsite/create`, and generated profile behavior before reporting completion.

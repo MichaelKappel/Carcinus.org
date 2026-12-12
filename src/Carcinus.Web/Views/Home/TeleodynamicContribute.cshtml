@@ -1,0 +1,39 @@
+@{
+    ViewData["Title"] = "Community Contribution Guide";
+    ViewData["Description"] = "Guide for external contributors — how to propose pages, report claim errors, suggest papers, and follow style guidelines.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/contribute" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Contribution Guide" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/contribute" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Contribute</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Community</p><h1>Contribution Guide</h1><p>How external researchers and contributors can suggest improvements, report errors, propose content, and follow the Teleodynamic AI section's style and claim-boundary rules.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">All contributions subject to claim-boundary rules — no hype, no overclaiming</span></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>How to Propose a New Research Page</h2><ol><li>Review the <a href="/teleodynamic-ai-carcinus/methodology">Methodology</a> page for editorial standards</li><li>Draft the page content following the <a href="/teleodynamic-ai-carcinus#style-guide">Style Guide</a> below</li><li>Assign claim-status labels to every claim in the page using the <a href="/teleodynamic-ai-carcinus/claim-status">Claim-Status Matrix</a></li><li>Include the standard disclaimer badge pattern</li><li>Submit the proposal using the template format below</li></ol></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>How to Report a Claim Error</h2><p>If you find a claim on any Teleodynamic AI page that appears incorrect, unverifiable, or in violation of claim-boundary rules:</p><ol><li>Note the exact page URL and the specific claim text</li><li>Identify which claim-status label should apply instead</li><li>Provide evidence or reasoning for the correction</li><li>Submit through the proposal template with category "claim-correction"</li></ol></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>How to Suggest a Research Paper</h2><p>To add a paper to the <a href="/teleodynamic-ai-carcinus/research-index">Research Index</a>:</p><ol><li>Provide: title, authors, year, one-paragraph summary</li><li>Assign a claim-status category: framing support / architectural reference / research hypothesis / caution: contains hype / purely informational</li><li>Write one sentence on "Relevance to Carcinus.org"</li><li>Include a publicly accessible link if available</li></ol></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Style Guide</h2><ul><li><strong>Tone:</strong> Technical, precise, transparent. Avoid marketing language, hype, and speculation presented as fact.</li><li><strong>Claim boundaries:</strong> Every claim must carry a visible status badge. Never state a framing claim as an empirical result.</li><li><strong>Disclaimer badges:</strong> Every new page must include the amber "Research framing only" or equivalent badge in the hero section.</li><li><strong>Hype prohibition:</strong> Never use "artificial life," "conscious AI," "sentient AI," "living AI," "self-aware system," or "solved intelligence" as positive claims.</li><li><strong>Evidence:</strong> All evidence must be linked via public URLs — not embedded, not paywalled, not private.</li><li><strong>Accessibility:</strong> Follow ARIA best practices: breadcrumbs with role="navigation", tables with scope attributes, valid heading order.</li></ul></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Review Process</h2><p>All contributions go through review before publication:</p><ol><li><strong>Initial screening:</strong> Check for claim-boundary violations, prohibited phrases, missing disclaimers.</li><li><strong>Content review:</strong> Verify factual accuracy and alignment with the claim-status matrix.</li><li><strong>Accessibility check:</strong> Validate heading order, aria labels, table structure, contrast.</li><li><strong>Automated validation:</strong> Run the Node.js test suites for JSON validity, prohibited phrases, and secret patterns.</li><li><strong>Publication:</strong> Accepted contributions are included in the next minor version pass.</li></ol></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Licensing</h2><p>All Teleodynamic AI section content on Carcinus.org is published under <strong>Creative Commons Attribution 4.0 International (CC BY 4.0)</strong>. You are free to share and adapt the material with appropriate attribution. Contributions are accepted under the same license.</p></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Contribution Proposal Template</h2><pre>{
+  "proposalType": "new-page | claim-correction | paper-suggestion | other",
+  "title": "Proposed title or summary",
+  "description": "What the contribution adds or changes",
+  "targetUrl": "URL of the page being modified (if applicable)",
+  "claimStatuses": ["Framing claim", "Architectural claim"],
+  "evidenceLinks": ["https://example.com/evidence-1"],
+  "contributorName": "Your name or organization (optional)",
+  "notes": "Any additional context for reviewers"
+}</pre></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/methodology" class="text-decoration-none"><div class="site-card h-100"><h3>Methodology</h3><p>Editorial process.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/claim-status" class="text-decoration-none"><div class="site-card h-100"><h3>Claim-Status Matrix</h3><p>24-row governance tool.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/research-index" class="text-decoration-none"><div class="site-card h-100"><h3>Research Index</h3><p>12 curated papers.</p></div></a></div></div></section>

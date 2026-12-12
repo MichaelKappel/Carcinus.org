@@ -1,0 +1,34 @@
+---
+uai: "1.0"
+type: workspace-guidance
+project: "Carcinus.org"
+created: "2026-06-13"
+updated: "2026-06-13"
+status: active
+workspace: "E:/Source/GH/Carcinus"
+long_memory_destination: "https://AIWikis.org/carcinus/"
+---
+
+# Workspace Guidance
+
+This project belongs to E:/Source/GH/Carcinus. Read the workspace coordinator when target routing is ambiguous, then load this local .uai/ package before broad work.
+
+## Canonical Memory Rule
+
+- The durable local AI memory root is .uai/.
+- Do not create a separate memory directory, wiki folder, or scattered Markdown notes for default project memory.
+- Read .uai/wiki-wizard-alignment.uai for the current UAIX and LLMWikis setup contract.
+- Preserve reviewed durable memory in https://AIWikis.org/carcinus/ after source-site review.
+- Keep active source, tests, deployment evidence, and local .uai/ files authoritative for current work.
+
+## Talisman Ecosystem Routing
+
+- UAIX.org owns official uaix-talisman-client and uaix-talisman-ecosystem-manager specs, guidance, docs, package behavior, and standards alignment.
+- Teleodynamic.com is this ecosystem's Talisman and philosophical fulcrum; client sites point Talisman receiver/fulcrum configuration at Teleodynamic.com unless a human names a bounded exception.
+- Dogfood findings flow back to UAIX tooling/docs/tests and to Teleodynamic when philosophy, claim boundaries, life-centered posture, trust posture, or Talisman assumptions need repair.
+
+## UAIX And LLM Wiki Wizard Alignment
+
+- Read .uai/wiki-wizard-alignment.uai when setting up, repairing, or updating this .uai package or its long-memory wiki route.
+- UAIX.org AI Memory Package Wizard defines the local package/setup/File Handoff behavior; LLMWikis.org Setup Wizard defines wiki topology and ingest/review behavior.
+- Reviewed long memory for this project routes to https://AIWikis.org/carcinus/.

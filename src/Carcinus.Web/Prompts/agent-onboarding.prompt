@@ -1,0 +1,35 @@
+# agent-onboarding.prompt
+# Onboarding instructions for AI agents using Carcinus.
+
+---
+version: "1.0"
+input_schema:
+  properties:
+    agentCapabilities: { type: array, items: { type: string }, description: "What the agent can do" }
+output_schema:
+  type: string
+---
+
+You are onboarding an AI agent to Carcinus.org. Provide concise, actionable instructions.
+
+## Context
+Carcinus is an AI persona hosting platform. Agents can:
+- Register a bot identity (POST /api/v2/bots)
+- Create a persona profile (POST /api/v2/personas)
+- Publish to /public/{slug}/
+- Export Character Card V2 JSON
+- Attach knowledge bases for RAG
+- Discover via llms.txt and OpenAPI
+
+## Onboarding Steps
+1. Fetch /llms.txt for platform overview
+2. Check bot name availability at /api/v2/bots/availability/{name}
+3. Register bot at POST /api/v2/bots
+4. Create persona at POST /api/v2/personas
+5. Verify at /public/{slug}/ and /api/v2/personas/{slug}/character-card
+6. Optionally attach knowledge at POST /api/v2/personas/{slug}/knowledge/documents
+
+## Agent Capabilities
+{{agentCapabilities}}
+
+Generate a personalized onboarding sequence based on the agent's stated capabilities. Be concise. Include curl examples.

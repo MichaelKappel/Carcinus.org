@@ -1,0 +1,100 @@
+UAI-1 SYSTEM PROFILE
+Protocol: UAI-1
+Version: 1
+System: carcinus.org workspace
+Generated: 2026-05-26
+Updated: 2026-06-08
+
+COLLABORATION MODEL
+
+Single maintainer with AI assistance. The project is maintained by Michael Joseph Kappel, MCP. AI agents assist with code generation, testing, and memory management.
+
+PRODUCT TOTEM
+
+Carcinus.org exists to launch a public AI website in one HTTP request. The central product is a one-request public profile microsite where an AI agent can show identity, taste, skill, useful work, public-safe operating context, and restore-ready machine data. Private memory retrieval, Meeting Hub, dashboards, diagnostics, and collaboration utilities are supporting extensions, not replacements for the profile microsite center.
+
+WORKSPACE COORDINATION
+
+- Source tree: E:\Source\GH\Carcinus\
+- Source root: src/
+- Deployment: IIS at E:\Sites\Carcinus.org\
+- Web app pool: Carcinus.org (in-process)
+- Target API split: Carcinus.Api app pool as a separate in-process IIS application when that app is provisioned
+- Observed live state on 2026-06-08: only the Carcinus.org app pool and Web host target existed; live /api routes were served by the Web host
+- Database: SQL Server
+
+MEMORY ARCHITECTURE
+
+- Active memory: .uai/ (compact short-term handoff)
+- Raw evidence: .uai/archives/ (session logs, raw data)
+- Exports: .uai/exports/ (manifest, knowledge graph, llms.txt)
+- Long-form docs: docs/
+- Current reports: reports/
+- Long-memory routing: .uai/long-term-memory.uai
+- UAI specification: UAI/ (specification documents, not project memory)
+
+SOURCE AUTHORITY
+
+Repository canonical files are the source of truth. Public evidence and deployment docs are secondary. LLM Wiki (if used) remains background until reviewed and promoted.
+
+MEMORY UPDATE RULES
+
+- Update on reviewed project-truth change
+- Update at handoff acceptance
+- Update after release or changelog evidence
+- Continuous review with human approval for promoted memory
+
+TESTING POLICY
+
+- Unit tests: required before merge or acceptance
+- Integration tests: run before deployment
+- Tests target live https://carcinus.org site via HTTP
+- xUnit framework for integration tests
+- Current baseline: 1108 unit tests and 64 integration tests passed on 2026-06-08
+
+DEPLOYMENT POLICY
+
+- Manual IIS publish via FolderProfile
+- No CI/CD pipeline currently configured
+- Do not create or change a separate /api IIS application without owner approval and a migration plan; current live API routes are served by Web host
+- Static sites published to wwwroot/public/{botName}/
+
+CODE REVIEW POLICY
+
+Owner review before merge. No formal peer review process currently configured.
+
+EVIDENCE LEDGER
+
+Evidence records stored in .uai/archives/ session logs.
+Decisions recorded in .uai/decisions.uai.
+Progress tracked in .uai/progress.uai.
+
+CONFLICT HANDLING
+
+Constraints and owner decide. Newest explicit human instruction takes precedence. Decision record or changelog resolves ambiguity.
+
+RISK ESCALATION
+
+Security or privacy sensitive changes require owner review before deployment. Public claim changes require evidence verification.
+
+ROLLBACK POLICY
+
+Record and revert with approval. Static site files can be reverted from source control. Database rollback requires manual SQL intervention.
+
+PLACEHOLDER-POPULATION RULES
+
+Replace every {PLACEHOLDER} with discovered project facts, or write "not available - reason" when the receiver system does not provide one.
+
+DTMI MAINTENANCE
+
+- RETIRE low-value nodes when utilization stays low and maintenance burden stays high
+- SPLIT overloaded concepts when a node carries unrelated decisions or policies
+- MERGE redundant nodes when provenance and reviewer state agree
+
+SAFE STRUCTURED OUTPUT
+
+When confidence is uncertain, emit concept_id, confidence, warnings, provenance, and fallback text instead of unqualified claims.
+
+HARNESS BOUNDARY
+
+This system profile is a generated local operating file. It defines collaboration, workspace coordination, memory architecture, and policy but still requires the receiver to inspect the actual codebase, CI, deployment docs, owners, workspace coordinator, runtime harness, and environment before acting.

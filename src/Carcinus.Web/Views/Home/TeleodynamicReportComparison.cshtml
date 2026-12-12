@@ -1,0 +1,101 @@
+@{
+    ViewData["Title"] = "Evaluation Report Comparison";
+    ViewData["Description"] = "Side-by-side comparison of two sample agent evaluation reports with highlighted differences and auto-generated analysis.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/report-comparison" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Report Comparison" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/report-comparison" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Report Comparison</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Tool</p><h1>Evaluation Report Comparison</h1><p>Select two sample agents to compare their evaluation reports side by side. Differences are highlighted and a summary analysis is auto-generated.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static comparison — sample data only</span></section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6"><label class="small fw-bold">Left Agent:</label><select id="left-select" class="form-select" style="background:var(--card);color:var(--text);border:1px solid var(--line);" onchange="compare()" aria-label="Left agent"><option value="a">Sample Agent A — Stable</option><option value="b">Sample Agent B — Pressure</option><option value="c">Sample Agent C — Reorg</option></select></div>
+        <div class="col-sm-6"><label class="small fw-bold">Right Agent:</label><select id="right-select" class="form-select" style="background:var(--card);color:var(--text);border:1px solid var(--line);" onchange="compare()" aria-label="Right agent"><option value="a">Sample Agent A — Stable</option><option value="b" selected>Sample Agent B — Pressure</option><option value="c">Sample Agent C — Reorg</option></select></div>
+    </div>
+    <div id="comparison-output"></div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/comparison-matrix" class="text-decoration-none"><div class="site-card h-100"><h3>Comparison Matrix</h3><p>14-dimension comparison.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/simulation" class="text-decoration-none"><div class="site-card h-100"><h3>Simulation</h3><p>What-if sandbox.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/version-timeline" class="text-decoration-none"><div class="site-card h-100"><h3>Version Timeline</h3><p>Version comparison.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var data = {
+    a:{name:'Sample Agent A',scenario:'Stable',budget:{alloc:1000,used:420,pct:42,status:'OK'},fast:{updates:32000,conv:0.96},slow:{proposals:1,accepted:1,modified:0,rejected:0},ops:{split:0,merge:0,add:1,retire:0,noop:0},flags:[0,0,0,0,0,0]},
+    b:{name:'Sample Agent B',scenario:'Resource Pressure',budget:{alloc:800,used:680,pct:85,status:'WARNING'},fast:{updates:58000,conv:0.78},slow:{proposals:4,accepted:1,modified:0,rejected:3},ops:{split:0,merge:0,add:1,retire:0,noop:3},flags:[0,0,1,0,0,1]},
+    c:{name:'Sample Agent C',scenario:'Reorganization',budget:{alloc:1200,used:600,pct:50,status:'OK'},fast:{updates:92000,conv:0.88},slow:{proposals:4,accepted:1,modified:2,rejected:1},ops:{split:1,merge:1,add:0,retire:1,noop:1},flags:[0,0,0,0,0,1]}
+};
+var flagNames = ['resourceBudgetExceeded','structuralAnomalyDetected','noOpFrequencyIncreasing','evidenceChainBroken','claimBoundaryViolated','humanReviewRequested'];
+
+function diffBadge(v1,v2){
+    var d = Math.abs(v1-v2)/Math.max(v1,v2,1);
+    if(d<0.1) return 'style="border-left:3px solid var(--green);"';
+    if(d<0.5) return 'style="border-left:3px solid var(--amber);"';
+    return 'style="border-left:3px solid var(--red);"';
+}
+function flagColor(v){return v?'color:var(--amber)':'color:var(--green)';}
+function flagText(v){return v?'TRUE':'false';}
+
+function compare(){
+    var l = data[document.getElementById('left-select').value];
+    var r = data[document.getElementById('right-select').value];
+    var html = '<div class="row g-3"><div class="col-md-6"><h3 class="h5">'+l.name+' ('+l.scenario+')</h3><table class="api-table small" style="width:100%;"><tr><th>Metric</th><th>Value</th></tr>';
+    html += row('Budget Allocated',l.budget.alloc,r.budget.alloc);
+    html += row('Budget Consumed',l.budget.used,r.budget.used);
+    html += row('Consumed %',l.budget.pct+'%',r.budget.pct+'%');
+    html += row('Budget Status',l.budget.status,r.budget.status);
+    html += row('Fast Loop Updates',l.fast.updates,r.fast.updates);
+    html += row('Convergence',l.fast.conv,r.fast.conv);
+    html += row('Proposals',l.slow.proposals,r.slow.proposals);
+    html += row('Accepted',l.slow.accepted,r.slow.accepted);
+    html += row('Rejected (No-op)',l.slow.rejected,r.slow.rejected);
+    html += '</table></div>';
+    html += '<div class="col-md-6"><h3 class="h5">'+r.name+' ('+r.scenario+')</h3><table class="api-table small" style="width:100%;"><tr><th>Metric</th><th>Value</th></tr>';
+    html += rowR('Budget Allocated',r.budget.alloc,l.budget.alloc);
+    html += rowR('Budget Consumed',r.budget.used,l.budget.used);
+    html += rowR('Consumed %',r.budget.pct+'%',l.budget.pct+'%');
+    html += rowR('Budget Status',r.budget.status,l.budget.status);
+    html += rowR('Fast Loop Updates',r.fast.updates,l.fast.updates);
+    html += rowR('Convergence',r.fast.conv,l.fast.conv);
+    html += rowR('Proposals',r.slow.proposals,l.slow.proposals);
+    html += rowR('Accepted',r.slow.accepted,l.slow.accepted);
+    html += rowR('Rejected (No-op)',r.slow.rejected,l.slow.rejected);
+    html += '</table></div></div>';
+
+    html += '<div class="mt-3"><h3 class="h5">Safety Flags Comparison</h3><table class="api-table small"><tr><th>Flag</th><th>'+l.name+'</th><th>'+r.name+'</th></tr>';
+    for(var i=0;i<flagNames.length;i++) {
+        html += '<tr><td>'+flagNames[i]+'</td><td style="'+flagColor(l.flags[i])+'">'+flagText(l.flags[i])+'</td><td style="'+flagColor(r.flags[i])+'">'+flagText(r.flags[i])+'</td></tr>';
+    }
+    html += '</table></div>';
+
+    html += '<div class="mt-3"><h3 class="h5">Operator Counts</h3><table class="api-table small"><tr><th>Operator</th><th>'+l.name+'</th><th>'+r.name+'</th></tr>';
+    ['split','merge','add','retire','noop'].forEach(function(o){
+        html += '<tr><td>'+o+'</td><td>'+l.ops[o]+'</td><td>'+r.ops[o]+'</td></tr>';
+    });
+    html += '</table></div>';
+
+    html += '<div class="panel p-3 rounded-3 mt-3" style="border-color:var(--accent);background:rgba(88,166,255,.05);"><h3 class="h5">What This Comparison Tells Us</h3><p class="small mb-0">'+summary(l,r)+'</p></div>';
+    document.getElementById('comparison-output').innerHTML = html;
+}
+
+function row(n,v1,v2){return '<tr '+diffBadge(typeof v1==='number'?v1:parseFloat(v1),typeof v2==='number'?v2:parseFloat(v2))+'><td>'+n+'</td><td>'+v1+'</td></tr>';}
+function rowR(n,v1,v2){return '<tr '+diffBadge(typeof v1==='number'?v1:parseFloat(v1),typeof v2==='number'?v2:parseFloat(v2))+'><td>'+n+'</td><td>'+v1+'</td></tr>';}
+
+function summary(l,r){
+    var parts = [];
+    if(l.budget.pct<50&&r.budget.pct>80) parts.push(l.name+' has significant budget headroom ('+l.budget.pct+'%) while '+r.name+' is near threshold ('+r.budget.pct+'%).');
+    if(l.slow.rejected===0&&r.slow.rejected>2) parts.push(r.name+' rejected '+r.slow.rejected+' proposals via No-op while '+l.name+' rejected none — this indicates resource pressure on the right.');
+    if(l.flags[2]!==r.flags[2]) parts.push((r.flags[2]?'No-op frequency is increasing for '+r.name+'.':'No-op rate is stable.' ));
+    if(l.flags[5]!==r.flags[5]) parts.push((r.flags[5]?'Human review is requested for '+r.name+'.':'Human review is not requested for '+r.name+'.' ));
+    if(parts.length===0) parts.push('These two agents show similar operational profiles. No major differences detected.');
+    return parts.join(' ');
+}
+
+compare();
+</script>
+}

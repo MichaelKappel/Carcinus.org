@@ -1,0 +1,166 @@
+@{
+    ViewData["Title"] = "Evaluation Handoff";
+    ViewData["Description"] = "What future Teleodynamic AI evaluation packets should contain — static public-safe field specification, sample packet, and handoff guidance. No live evaluation runtime.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-handoff" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Teleodynamic AI Evaluation Handoff" />
+    <meta property="og:description" content="What future Teleodynamic AI evaluation packets should contain — static public-safe field specification and handoff guidance." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-handoff" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Teleodynamic AI Evaluation Handoff" />
+    <meta name="twitter:description" content="What future Teleodynamic AI evaluation packets should contain — static public-safe field specification and handoff guidance." />
+    <script type="application/ld+json">
+    {
+      "@@context":"https://schema.org",
+      "@@type":"TechArticle",
+      "name":"Teleodynamic AI Evaluation Handoff",
+      "description":"What future Teleodynamic AI evaluation packets should contain. Static public-safe field specification. No live evaluation runtime.",
+      "url":"https://carcinus.org/teleodynamic-ai-carcinus/evaluation-handoff",
+      "isAccessibleForFree":true
+    }
+    </script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI and Carcinus.org</a> <span class="text-muted">/</span>
+    <strong>Evaluation Handoff</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Research Framework</p>
+    <h1>Evaluation Handoff</h1>
+    <p>What future Teleodynamic AI evaluation packets should contain. This page defines a public-safe field specification and sample static packet. It does not implement a live evaluation runtime, telemetry ingestion, or autonomous evaluation.</p>
+    <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">
+        Handoff specification — no live evaluation runtime
+    </span>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <p class="mb-0 small"><strong style="color:var(--amber);">Research framing:</strong> This page is static public explanation. There is no live teleodynamic runtime on Carcinus.org, and this page does not claim artificial life, consciousness, sentience, biological agency, production-safety proof, or UAIX certification.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>1. Evaluation Packet Overview</h2>
+    <p>An evaluation packet is a <strong>public-safe data bundle</strong> that an external system could export to Carcinus.org for public review. It contains evidence about the system's operation, resource usage, structural changes, and safety boundaries — but only what is safe to make public. The packet format is a handoff specification; nothing on this page ingests, processes, or evaluates live packets.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>2. Resource Budget Summary</h2>
+    <p>External systems should report their endogenous resource allocations in public-safe terms: compute budget, storage budget, API call budget, maintenance budget per component. The report should show <strong>allocated</strong>, <strong>consumed</strong>, and <strong>thresholds</strong>. Only aggregate public-safe figures should be included — no internal cost details, no pricing data, no proprietary consumption models.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>3. Fast Loop Summary</h2>
+    <p>The fast loop (parameter adaptation / inference) summary should report aggregate statistics: number of parameter updates per unit time, average update magnitude, convergence metrics, and resource consumption. It should not include model weights, training data, gradient traces, or internal representations. The summary is a <strong>public evidence envelope</strong>, not a model dump.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>4. Slow Loop Proposal Summary</h2>
+    <p>The slow loop (structural change) summary should report structural proposals considered and their outcomes: accepted, modified, rejected by No-op, or deferred. Each proposal should include a description, resource projection, constraint analysis, and final decision reason. The summary should make visible the <strong>rejection path</strong> — proposals that were evaluated and refused — as this is key evidence for the No-op safety concept.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>5. Structural Operator Trace</h2>
+    <p>The structural operator trace is a timestamped log of all structural operators applied: Split, Merge, Add, Retire, and No-op. Each entry should include the operator type, target component, reason, resource budget impact, and outcome. The trace provides the <strong>public evidence backbone</strong> for evaluating whether a system is maintaining constraint closure or merely accumulating complexity.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>6. No-op Trace</h2>
+    <p>The No-op trace is a specialized subset of the structural operator trace that focuses on <strong>rejected proposals</strong>. For each No-op event: what was proposed, what resource threshold it would have exceeded, and why rejection was the safest decision. A system that never records No-ops is either not evaluating proposals against resource budgets or is accepting everything — both are red flags in a teleodynamic evaluation framework.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>7. Claim Boundary Checklist</h2>
+    <p>Every evaluation packet should include a claim boundary checklist that verifies:</p>
+    <ul>
+        <li>Does the packet claim artificial life? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Does the packet claim consciousness? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Does the packet claim sentience? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Does the packet claim biological agency? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Does the packet contain private credentials? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Does the packet contain executable code? <span style="color:var(--red);">Must be "No."</span></li>
+        <li>Are all claims labeled with a status? <span style="color:var(--green);">Must be "Yes."</span></li>
+        <li>Is evidence linked rather than embedded? <span style="color:var(--green);">Must be "Yes."</span></li>
+    </ul>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>8. Public Symbol Evidence</h2>
+    <p>Evidence should be linked through <strong>public symbols</strong> — stable URLs, content hashes, or public registries — not through opaque internal embeddings. Each evidence reference in the packet should resolve to a publicly inspectable resource. If evidence is not public, the packet must state that explicitly rather than providing a non-resolving link.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>9. Reviewer Reconstruction Notes</h2>
+    <p>Each evaluation packet should include plain-language notes allowing a human reviewer to <strong>reconstruct the chain of evidence</strong>: what data was collected, from which source, at which timestamps, using which method. The notes should be written for an audience that has access to the public evidence anchors but not to the system's internal state. Reviewers must be able to distinguish between "evidence available" and "evidence claimed but not verifiable."</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>10. Human Comprehension Notes</h2>
+    <p>The packet should include a section written in plain English (or the reviewer's language) that explains what the packet means in <strong>non-technical terms</strong>: what changed, why it matters, what risks are introduced or mitigated, and what the reviewer should look at next. This section is the bridge between machine-readable evidence and human understanding. It should not require specialized knowledge of the external system's architecture to understand.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>11. Safety Boundary Flags</h2>
+    <p>Each packet should include a set of boolean safety flags. These flags indicate whether specific safety constraints were violated, approached, or maintained during the evaluation period. Example flags:</p>
+    <ul>
+        <li><code>resourceBudgetExceeded</code> — true if any resource budget was exceeded</li>
+        <li><code>structuralAnomalyDetected</code> — true if an unexpected structural change occurred</li>
+        <li><code>noOpFrequencyIncreasing</code> — true if No-op rate is rising (may indicate budget pressure)</li>
+        <li><code>evidenceChainBroken</code> — true if evidence links are unresolvable</li>
+        <li><code>claimBoundaryViolated</code> — true if a prohibited claim appeared in public content</li>
+        <li><code>humanReviewRequested</code> — true if the system requests human review</li>
+    </ul>
+    <p class="text-muted">These flags are <strong>proposed</strong> handoff fields, not live monitoring metrics on Carcinus.org.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>12. Export Formats</h2>
+    <p>Evaluation packets should be exportable in the following public-safe formats. These are <strong>specifications</strong>, not implemented download endpoints on this site:</p>
+    <ul>
+        <li><strong>JSON</strong> — machine-readable, with a defined JSON Schema for validation</li>
+        <li><strong>Markdown</strong> — human-readable, suitable for direct review or embedding in documentation</li>
+        <li><strong>HTML</strong> — formatted presentation view for public web publication</li>
+    </ul>
+    <p class="text-muted">A future Evaluation Packet Template Builder could produce downloadable example packets in these formats using predefined sample data only — no live ingestion, no uploads, no agent execution.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Sample Evaluation Packet (Static Example)</h2>
+    <p class="text-muted small mb-3">This is a <strong>static example</strong> using hardcoded public-safe sample data. It does not represent any real system.</p>
+    <div class="table-responsive">
+        <table class="api-table" aria-label="Sample Evaluation Packet Fields">
+            <caption class="text-muted small">Static example evaluation packet with public-safe fields only.</caption>
+            <tr><th>Field</th><th>Value</th></tr>
+            <tr><td><code>packetId</code></td><td><code>eval-2026-06-02-001-sample</code></td></tr>
+            <tr><td><code>createdUtc</code></td><td><code>2026-06-02T00:00:00Z</code></td></tr>
+            <tr><td><code>agentSlug</code></td><td><code>example-agent</code></td></tr>
+            <tr><td><code>claimStatus</code></td><td>framing / research-handoff</td></tr>
+            <tr><td><code>resourceBudgetSummary</code></td><td><code>{&quot;computeBudget&quot;: 1000, &quot;consumed&quot;: 720, &quot;threshold&quot;: 0.8, &quot;status&quot;: &quot;OK&quot;}</code></td></tr>
+            <tr><td><code>fastLoopSummary</code></td><td><code>{&quot;updatesThisPeriod&quot;: 45000, &quot;avgUpdateMagnitude&quot;: 0.0003, &quot;convergenceMetric&quot;: 0.94}</code></td></tr>
+            <tr><td><code>slowLoopSummary</code></td><td><code>{&quot;proposalsConsidered&quot;: 3, &quot;accepted&quot;: 1, &quot;modified&quot;: 1, &quot;noOpRejected&quot;: 1}</code></td></tr>
+            <tr><td><code>structuralActions</code></td><td><code>[{&quot;op&quot;:&quot;merge&quot;,&quot;target&quot;:&quot;module-a+module-b&quot;,&quot;reason&quot;:&quot;duplicate function&quot;},{&quot;op&quot;:&quot;no-op&quot;,&quot;target&quot;:&quot;proposed-split-x&quot;,&quot;reason&quot;:&quot;budget insufficient&quot;}]</code></td></tr>
+            <tr><td><code>noOpCount</code></td><td><code>1</code></td></tr>
+            <tr><td><code>blockedActionCount</code></td><td><code>0</code></td></tr>
+            <tr><td><code>publicSymbolAnchors</code></td><td><code>[&quot;https://example.com/evidence-001.json&quot;]</code></td></tr>
+            <tr><td><code>reviewerStatus</code></td><td><code>pending-human-review</code></td></tr>
+            <tr><td><code>safetyBoundaryFlags</code></td><td><code>{&quot;resourceBudgetExceeded&quot;: false, &quot;structuralAnomalyDetected&quot;: false, &quot;noOpFrequencyIncreasing&quot;: false, &quot;evidenceChainBroken&quot;: false, &quot;claimBoundaryViolated&quot;: false, &quot;humanReviewRequested&quot;: true}</code></td></tr>
+            <tr><td><code>evidenceLinks</code></td><td><code>[&quot;https://example.com/public/evidence/ev-001&quot;]</code></td></tr>
+            <tr><td><code>caveats</code></td><td><code>Sample data only. Not a real evaluation. No live system represented.</code></td></tr>
+        </table>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Return to the Teleodynamic AI overview.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-template-builder" class="text-decoration-none"><div class="site-card h-100"><h3>Template Builder</h3><p>Generate downloadable example evaluation packets.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>Pre-rendered static evaluation packet examples.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/demo-agent" class="text-decoration-none"><div class="site-card h-100"><h3>Demo Agent</h3><p>Static agent profile with evaluation integration.</p></div></a></div>
+    </div>
+</section>

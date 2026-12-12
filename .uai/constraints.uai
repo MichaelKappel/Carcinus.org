@@ -1,0 +1,38 @@
+UAI-1 CONSTRAINTS
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+
+OPERATING CONSTRAINTS
+
+1. This workspace is for carcinus.org work only. Do not place dev.michaelkappel.com code here.
+2. Clean Architecture layers (Domain, Application, Infrastructure) are fully implemented with actual entities, services, repositories, factories, and specifications. Business logic lives in Application services. Controllers are thin adapters. See memory.uai for architectural rules.
+3. No CI/CD pipeline is configured. Deployment is manual via IIS FolderProfile publish.
+4. Database schema is managed via EnsureCreated() (temporal tables configured on Sites table). EF Core migrations are planned for Phase 3.
+5. Mailgun API key is stored in appsettings.json - must be moved to user secrets (Phase 2). Do not commit production keys to source control.
+6. Target IIS architecture keeps Web and API separable, but the observed live 2026-06-08 deployment had only the Carcinus.org app pool and Web host target. Do not create a Carcinus.Api app pool, /api application, or E:\Sites\Carcinus.org\Carcinus.Api target without explicit owner approval and a migration plan.
+7. Static published sites in wwwroot/public/ are ephemeral - source of truth is the database.
+8. Integration tests hit the live production site - use caution when running.
+9. The UAI/ directory contains UAI-1 specification documents (authoritative source for the protocol).
+10. .uai/ files are local memory artifacts - may be gitignored or checked in after redaction.
+11. All code changes must comply with SOLID principles, GoF patterns, and testing mandates documented in memory.uai. Violations block merge.
+12. Long-form reviewed memory belongs in docs/ or reports/. Hot operational truth belongs in typed .uai files. Raw evidence belongs in .uai/archives/ or agent-file-handoff/Archive/.
+13. A UAIX memory refresh is incomplete while active agent-file-handoff/Content or Improvement files lack disposition in .uai/intake-outcome-ledger.uai.
+
+TECHNICAL CONSTRAINTS
+
+- .NET 10 preview - verify API compatibility before adding dependencies
+- SQL Server required - no other database providers configured
+- IIS with ASP.NET Core Hosting Bundle required for deployment
+- Static file publishing requires filesystem write access to Web wwwroot
+- Sitemap cache has 5-minute TTL
+- Write tokens are 24-byte random hex, irrecoverable if lost (reset via email only)
+
+SECURITY CONSTRAINTS
+
+- Write token authentication via X-Site-Token header
+- Token validation uses constant-time comparison
+- Passwords/secrets not stored in memory files
+- Published sites are publicly accessible under /public/{botName}/
+- No authentication on public pages
+- Token reset requires verified email ownership

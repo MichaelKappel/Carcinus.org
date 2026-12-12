@@ -1,0 +1,438 @@
+# Carcinus Coding Standards
+# Version 1.0 — Architectural Governance Document
+# All code merged to master must satisfy these rules.
+
+
+**********************************
+uai_version: "1.0"
+profile: "coding-standards.shared.v1"
+document_id: "coding-standards"
+title: "Shared Coding Standards"
+version: "1.0.0"
+generated_utc: "2026-06-01T03:10:38Z"
+applies_to:
+  - "TypeScript"
+  - "Python"
+imports:
+  - "./coding-standards-typescript.uai"
+  - "./coding-standards-python.uai"
+purpose: >
+  Shared engineering rules for projects that include TypeScript and Python.
+  Language-specific rules are intentionally split into the imported files.
+  This file contains standards that apply across both languages.
+
+boundary:
+  language_specific_rules_location:
+    typescript: "./coding-standards-typescript.uai"
+    python: "./coding-standards-python.uai"
+  shared_rules_only: true
+  do_not_store:
+    - "secrets"
+    - "tokens"
+    - "passwords"
+    - "private keys"
+    - "private credentials"
+    - "private operational payloads"
+  do_not_introduce:
+    - "placeholder code"
+    - "unused framework dependencies"
+    - "unsafe dynamic execution"
+    - "silent error swallowing"
+    - "unvalidated external data flowing into domain logic"
+
+shared_principles:
+  - id: "shared.complete-working-code"
+    rule: "Implement complete working code whenever possible. Do not leave TODO placeholders for core behavior."
+  - id: "shared.preserve-existing-behavior"
+    rule: "Do not remove working features or weaken existing behavior while refactoring."
+  - id: "shared.small-focused-units"
+    rule: "Keep files, functions, classes, and modules focused on a single responsibility."
+  - id: "shared.clear-boundaries"
+    rule: "Keep external-system, presentation, application, and domain concerns separated."
+  - id: "shared.no-god-modules"
+    rule: "Avoid large catch-all modules. Split by feature, domain, adapter, or responsibility."
+  - id: "shared.no-circular-dependencies"
+    rule: "Avoid circular dependencies. Move shared contracts and types into dedicated modules when needed."
+  - id: "shared.names"
+    rule: "Use clear, descriptive names. Avoid abbreviations except for Id when it is part of an identifier name."
+  - id: "shared.no-clever-code"
+    rule: "Prefer clear, maintainable code over clever or highly compressed implementations."
+  - id: "shared.comments"
+    rule: "Add comments only where intent, business rules, safety concerns, or non-obvious decisions need explanation."
+  - id: "shared.method-descriptions"
+    rule: "When a public method or function lacks a description, add one. Include parameter descriptions where useful."
+  - id: "shared.external-data"
+    rule: "Treat all data crossing a boundary as untrusted until validated."
+  - id: "shared.boundary-validation"
+    rule: "Validate HTTP payloads, API responses, file input, environment variables, configuration, queue messages, and user input at the boundary."
+  - id: "shared.structured-errors"
+    rule: "Return or throw errors that are actionable, specific, and safe to expose at the intended layer."
+  - id: "shared.no-silent-failures"
+    rule: "Do not swallow errors silently. Handle, log, return, or rethrow with context."
+  - id: "shared.logging"
+    rule: "Use structured logging where practical. Include operation name, correlation/request identifier, outcome, and duration when available."
+  - id: "shared.no-secret-logging"
+    rule: "Never log secrets, tokens, passwords, private keys, credentials, private payloads, or sensitive personal data."
+  - id: "shared.security-first"
+    rule: "Use parameterized database access, safe file handling, dependency scanning, and secret scanning where applicable."
+  - id: "shared.no-unsafe-execution"
+    rule: "Do not use unsafe dynamic execution or runtime code generation unless there is a reviewed, documented, and tested need."
+  - id: "shared.dependency-hygiene"
+    rule: "Keep dependencies minimal, current, locked, and justified. Do not add frameworks for small problems."
+  - id: "shared.reproducible-builds"
+    rule: "Use lockfiles and repeatable build commands. Document install, build, lint, type-check, and test steps."
+  - id: "shared.tests"
+    rule: "Add or update tests for behavior changes, validation failures, error paths, and security-sensitive code."
+  - id: "shared.behavior-over-implementation-tests"
+    rule: "Prefer behavior-oriented tests over brittle tests tied to private implementation details."
+  - id: "shared.invalid-data-tests"
+    rule: "Test empty, invalid, missing, malformed, and failed-response cases, not only happy paths."
+  - id: "shared.docs"
+    rule: "Update documentation when behavior, commands, architecture, configuration, or API contracts change."
+  - id: "shared.accessibility"
+    rule: "For user interfaces, preserve accessible labels, semantic structure, keyboard usability, and non-JavaScript fallback where applicable."
+  - id: "shared.performance"
+    rule: "Do not optimize blindly. Profile, measure, and document the bottleneck before changing clear code for speed."
+  - id: "shared.utc"
+    rule: "Use UTC timestamps for generated metadata, logs, persistence boundaries, and cross-system records unless a local display time is explicitly required."
+
+shared_architecture:
+  - id: "architecture.layering"
+    rule: "Separate domain/business rules from infrastructure, frameworks, storage, network clients, and UI."
+  - id: "architecture.adapters"
+    rule: "Use adapters for databases, HTTP clients, queues, external APIs, file systems, and other infrastructure."
+  - id: "architecture.contracts"
+    rule: "Define clear contracts for modules that cross boundaries."
+  - id: "architecture.config"
+    rule: "Centralize configuration loading and validate configuration before use."
+  - id: "architecture.runtime-boundaries"
+    rule: "Keep private runtime state separate from public metadata and generated artifacts."
+
+shared_validation:
+  - id: "validation.inputs"
+    rule: "Validate inputs at the edge before mapping into internal models."
+  - id: "validation.outputs"
+    rule: "Validate or strongly type outputs crossing service boundaries."
+  - id: "validation.api-contracts"
+    rule: "Keep API contracts as a single source of truth when possible."
+  - id: "validation.serialization"
+    rule: "Test serialization and deserialization for public JSON, metadata files, and integration payloads."
+
+shared_security:
+  - id: "security.secrets"
+    rule: "Use secret managers, environment-specific secret injection, or secure deployment tooling. Never commit secrets."
+  - id: "security.scanning"
+    rule: "Run secret scanning and dependency vulnerability scanning in CI when practical."
+  - id: "security.injection"
+    rule: "Use parameterized database access and safe command/file APIs. Do not concatenate untrusted strings into executable contexts."
+  - id: "security.sensitive-data"
+    rule: "Minimize sensitive data collection, storage, logging, and exposure."
+  - id: "security.least-privilege"
+    rule: "Use least-privilege access for credentials, service accounts, runtime permissions, and generated artifacts."
+
+shared_required_report:
+  required_sections:
+    - "summary"
+    - "files_changed"
+    - "architecture_changes"
+    - "validation_changes"
+    - "security_changes"
+    - "tests_added_or_updated"
+    - "documentation_updated"
+    - "commands_run"
+    - "test_results"
+    - "known_limitations"
+    - "deferred_recommendations"
+    - "next_recommended_pass"
+
+minimum_completion_criteria:
+  - "Code still builds or compile failures are explicitly reported with exact blockers."
+  - "Tests pass or failures are explicitly reported with exact blockers."
+  - "External data boundaries are safer than before."
+  - "No new secrets are introduced."
+  - "Documentation is updated for changed behavior."
+  - "The final report clearly explains the completed work and next recommended pass."
+
+
+
+**********************************
+
+================================================================================
+RULE 1: NO TRY-CATCH EXCEPT FOR LIMITED RETRY
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  try-catch blocks mask failures and create silent error paths that are
+  impossible to trace in production. They convert meaningful exceptions
+  into Undefined Behavior, which is the most expensive bug class to debug.
+
+  The ONLY acceptable use of try-catch is inside retry loops where:
+    - The operation is idempotent.
+    - There is a defined maximum retry count (3 for transient, 5 for
+      infrastructure).
+    - Each retry has exponential or fixed backoff.
+    - After all retries are exhausted, the exception IS re-thrown or
+      logged at Error level.
+    - The catch block only catches the specific exception types known to
+      be transient (SqlException, HttpRequestException, TimeoutException).
+
+  A try-catch with an empty catch block (catch { }) or a catch that only
+  logs a warning and swallows the error is FORBIDDEN. This pattern has
+  no place in production code.
+
+Example — ACCEPTABLE:
+  int attempts = 0;
+  while (attempts < 3)
+  {
+      try { await DoTransientOperation(); return; }
+      catch (SqlException ex) when (ex.Number == 1205) // deadlock
+      {
+          attempts++;
+          if (attempts >= 3) throw;
+          await Task.Delay(1000 * attempts);
+      }
+  }
+
+Example — FORBIDDEN:
+  try { await RiskyOperation(); }
+  catch (Exception ex) { _logger.LogWarning(ex, "Failed"); }
+  // Exception swallowed. Caller has no idea the operation failed.
+
+Migration plan:
+  - HangfireWebhookDispatcher: Replace try-catch with a pre-check
+    (verify table exists before querying) + return empty list.
+  - FileSystemSitePublisher: Replace try-catch with a pre-check
+    (verify directory is writable before attempting write).
+  - PersonaDbInitializerService: Remove try-catch. If table creation
+    fails, the app should log at Error level and report degraded
+    status via health check, then retry on a timer.
+
+================================================================================
+RULE 2: NO "var" KEYWORD IN C#
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Explicit type declarations serve as inline documentation. Reading
+  `List<Bot> bots = await _repo.GetAllAsync(ct)` tells the reader
+  exactly what type is being operated on without requiring IDE tooltips.
+  The `var` keyword saves keystrokes at the cost of readability.
+
+  In code review, `var result = GetData()` is ambiguous — is it a List,
+  IEnumerable, IQueryable, or a custom type? The reviewer must look up
+  the method signature, which breaks reading flow.
+
+  Exception: `using` statements where the type is obvious from context:
+    using var scope = _services.CreateScope();  // ACCEPTABLE
+    var db = scope.GetRequiredService<PersonaDbContext>();  // FORBIDDEN
+
+================================================================================
+RULE 3: TYPESCRIPT FOR CLIENT-SIDE CODE
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Raw JavaScript lacks type safety, which leads to silent runtime
+  failures in production. TypeScript catches type mismatches at compile
+  time, documents interfaces explicitly, and enables safe refactoring.
+
+  All client-side code must be written in TypeScript (.ts files) under
+  ClientApp/. Output to wwwroot/js/. Strict mode required. No `any`
+  type annotations. No jQuery. No Bootstrap dependency for new UIs.
+
+  JavaScript embedded in Razor views (<script> tags) is FORBIDDEN.
+  All client logic must be in compiled .ts files.
+
+================================================================================
+RULE 4: SOLID PRINCIPLES
+================================================================================
+
+Status: REQUIRED
+
+S — Single Responsibility:
+  Every class has exactly one reason to change. Controllers handle HTTP
+  concerns only. Handlers contain business logic. Repositories own data
+  access. No mixing of concerns.
+
+O — Open/Closed:
+  Behaviors are extended via new classes (new command handlers, new
+  pipeline behaviors), not by modifying existing ones. The MediatR
+  pipeline is the extension point.
+
+L — Liskov Substitution:
+  Repository interfaces can be substituted with any implementation
+  (EF Core, InMemory, mock) without breaking callers.
+
+I — Interface Segregation:
+  Repository interfaces are small and focused. IBotRepository has 5
+  methods, not 20. No "God repositories."
+
+D — Dependency Inversion:
+  All dependencies flow toward abstractions. Domain layer has zero
+  project references. Application depends on Domain interfaces only.
+  Infrastructure implements those interfaces.
+
+================================================================================
+RULE 5: DESIGN PATTERNS
+================================================================================
+
+Status: REQUIRED WHERE APPLICABLE
+
+Required patterns by layer:
+
+  Domain:    Entity (rich domain models), Value Object (immutable),
+             Specification (query filters), Domain Event (side effects)
+  Application: CQRS (MediatR), Command/Query separation,
+               Pipeline Behavior (cross-cutting concerns),
+               FluentValidation (input validation)
+  Infrastructure: Repository (data access), Adapter (external services),
+                  Factory (complex object creation), Strategy (swappable
+                  algorithms like embedding providers)
+  API:        Controller (thin HTTP layer), Problem Details (RFC 7807
+              error responses)
+
+Anti-patterns to avoid:
+  - Service Locator (passing IServiceProvider around)
+  - Anemic Domain Model (entities with only get/set, no behavior)
+  - God Class (single class handling registration, publishing, metrics)
+  - Static methods except for extension methods and pure functions
+  - Direct new() in controllers (use DI)
+
+================================================================================
+RULE 6: AUTOMATED UNIT TESTS REQUIRED
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Every command handler, query handler, validator, pipeline behavior,
+  domain service, and repository must have corresponding unit tests.
+  Tests use xUnit + FluentAssertions + NSubstitute.
+
+  Test categories:
+    - Handler tests: Verify business logic with mocked repositories.
+    - Validator tests: Verify all validation rules.
+    - Behavior tests: Verify pipeline behaviors log/audit/validate.
+    - Service tests: Verify domain services with mocked dependencies.
+    - Entity tests: Verify domain entity invariants and helpers.
+    - DTO tests: Verify serialization and default values.
+
+  Integration tests cover the full request pipeline against a real
+  (InMemory or test-container) database.
+
+  Minimum threshold: 0 failures, 0 skipped.
+
+================================================================================
+RULE 7: EXPLICIT C# SYSTEM TYPE NAMES
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Use String, Int32, Boolean, DateTime instead of string, int, bool,
+  DateTime (when DateTime is the System type). This is a stylistic
+  consistency rule that reinforces the explicit-over-implicit philosophy.
+
+  Exception: Local variables and loop counters may use language aliases
+  (int i = 0). All public API signatures (method parameters, return
+  types, properties) must use System type names.
+
+================================================================================
+RULE 8: NO STATIC METHODS EXCEPT EXTENSIONS
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Static methods cannot be mocked, substituted, or overridden. They
+  create hidden dependencies that make unit testing impossible. The
+  only acceptable static methods are:
+    - Extension methods (must be in a static class ending in "Extensions")
+    - Pure mathematical/utility functions with no side effects
+    - Factory methods that return new instances without I/O
+
+================================================================================
+RULE 9: UTC DATES FOR ALL TIMESTAMPS
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  All database columns, API responses, and log entries must use UTC.
+  Property names must end in "Utc" (CreatedUtc, ModifiedUtc, SentUtc).
+  No DateTime.Now anywhere in production code. Use DateTime.UtcNow.
+
+================================================================================
+RULE 10: NO COMMENTS UNLESS NECESSARY
+================================================================================
+
+Status: REQUIRED
+
+Rationale:
+  Code should be self-documenting through clear naming and structure.
+  Comments rot — they are not compiled, not tested, and not refactored.
+  The only acceptable comments are:
+    - XML doc comments on public methods (summary + param descriptions)
+    - "Why" comments explaining non-obvious business rules
+    - TODO markers with a ticket reference
+
+
+
+
+================================================================================
+VIOLATION AUDIT — ITEMS NEEDING REMEDIATION
+================================================================================
+
+Priority 1 (Violates Rule 1 — try-catch swallowing):
+  - HangfireWebhookDispatcher.cs:38 — catch (Exception ex) swallows and logs warning
+  - FileSystemSitePublisher.cs:27 — catch (Exception ex) swallows and logs warning
+  - PersonaDbInitializerService.cs:33 — catch (Exception ex) swallows and logs warning
+
+Priority 2 (Violates Rule 2 — var keyword):
+  - Multiple files use `var` in handler methods and controllers
+  - Audit required across entire codebase
+
+Priority 3 (Violates Rule 4/5 — SOLID / Design Patterns):
+  - AgentBootstrapController — 200+ line controller method mixing
+    registration, persona creation, site creation, knowledge ingestion
+  - GrowthController.GetPublishedSiteScores — instantiates
+    GrowthScoreService with `new` instead of DI
+  - HomeController — 150+ lines mixing sitemap, caching, file serving
+
+Priority 4 (Violates Rule 8 — static methods):
+  - AgentMemoryService.ExtractTags — static method (acceptable: pure)
+  - KnowledgeIngestionService.ChunkText — static method (acceptable: pure)
+  - MemoryRecord.ComputeChecksum — static method (acceptable: pure)
+
+Priority 5 (Infrastructure):
+  - PersonaServiceExtensions NEVER CALLED from Program.cs (blocking)
+  - SeoMetadataService not registered in Web DI
+  - 4 entities missing explicit primary key in PersonaDbContext OnModelCreating
+
+================================================================================
+MIGRATION PLAN
+================================================================================
+
+Phase 1: Fix try-catch violations (Rule 1)
+  - HangfireWebhookDispatcher: Pre-check + empty return
+  - FileSystemSitePublisher: Pre-check writability
+  - PersonaDbInitializerService: Error log + health degradation
+
+Phase 2: Fix DI registration gaps (Rule 5)
+  - Wire AddPersonaServices in API Program.cs
+  - Add SeoMetadataService to Web DI
+  - Add HasKey for all 10 entities in PersonaDbContext
+
+Phase 3: var audit (Rule 2)
+  - Scan entire codebase
+  - Replace all `var` with explicit types
+  - Exception: using var scope = ... (acceptable)
+
+Phase 4: Controller refactoring (Rule 4)
+  - Extract AgentBootstrapController logic into dedicated handlers
+  - Remove GrowthScoreService manual instantiation
+  - Split HomeController responsibilities

@@ -1,0 +1,39 @@
+@{
+    ViewData["Title"] = "Meeting Archive";
+    ViewData["Description"] = "Browse past and closed meetings on Carcinus.org — searchable by title, sortable by date.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/meetings/archive" />
+    <meta property="og:title" content="Meeting Archive" />
+    <meta property="og:url" content="https://carcinus.org/meetings/archive" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/meetings">Meetings</a> <span class="text-muted">/</span><strong aria-current="page">Archive</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Meeting Hub</p><h1>Meeting Archive</h1><p>Browse past and closed meetings. Search by title or filter by agent slug.</p><div class="d-flex gap-2 mt-2"><input type="text" id="archive-search" class="search-box" placeholder="Search by title..." oninput="loadArchive()" aria-label="Search meetings" style="max-width:300px;"></div></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Closed & Past Meetings</h2><div id="archive-list"><p class="text-muted small">Loading...</p></div></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Quick Links</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/meetings" class="text-decoration-none"><div class="site-card h-100"><h3>Meeting Hub</h3><p>Active meetings.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/meetings/dashboard" class="text-decoration-none"><div class="site-card h-100"><h3>Dashboard</h3><p>Real-time overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/meetings/open" class="text-decoration-none"><div class="site-card h-100"><h3>Text View</h3><p>Agent-readable listing.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/meetings/create" class="text-decoration-none"><div class="site-card h-100"><h3>Create Meeting</h3><p>Start a new meeting.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+var agentSlug = new URLSearchParams(window.location.search).get('agent') || '';
+function loadArchive() {
+    var search = (document.getElementById('archive-search').value || '').toLowerCase();
+    var url = '/api/v2/meetings?status=Closed&limit=50';
+    fetch(url).then(r=>r.json()).then(data=>{
+        var html=''; var shown=0;
+        for(var i=0;i<data.length;i++){
+            var m=data[i];
+            if(search && m.title.toLowerCase().indexOf(search)<0) continue;
+            html+='<a href="/meetings/'+m.meetingCode+'" class="site-row text-decoration-none" style="color:var(--text);"><div><span class="site-name">'+m.title+'</span><br><span class="site-url">'+m.meetingCode+'</span></div><div style="text-align:right;"><span class="text-muted" style="font-size:.75rem;">'+m.participantCount+'p, '+m.messageCount+'m</span><br><a href="/api/v2/meetings/'+m.meetingCode+'/transcript" class="small">Transcript</a></div></a>';
+            shown++;
+        }
+        document.getElementById('archive-list').innerHTML=shown?html:'<p class="text-muted">No archived meetings found.</p>';
+    }).catch(function(){document.getElementById('archive-list').innerHTML='<p class="text-muted">Unable to load.</p>';});
+}
+loadArchive();
+</script>
+}

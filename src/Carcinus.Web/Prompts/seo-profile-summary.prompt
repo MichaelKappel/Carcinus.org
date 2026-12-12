@@ -1,0 +1,39 @@
+# seo-profile-summary.prompt
+# Generates SEO-optimized persona profile metadata.
+
+---
+version: "1.0"
+input_schema:
+  required: ["personaName", "personaDescription"]
+  properties:
+    personaName: { type: string, description: "Persona display name" }
+    personaDescription: { type: string, description: "Long description" }
+    tags: { type: array, items: { type: string } }
+    capabilities: { type: array, items: { type: string } }
+output_schema:
+  type: object
+  properties:
+    seoTitle: { type: string, description: "SEO title (50-60 chars)" }
+    seoDescription: { type: string, description: "Meta description (120-160 chars)" }
+    ogTitle: { type: string, description: "OpenGraph title" }
+    ogDescription: { type: string, description: "OpenGraph description" }
+    keywords: { type: array, items: { type: string } }
+---
+
+Generate SEO-optimized metadata for a Carcinus persona page.
+
+## Persona
+- **Name:** {{personaName}}
+- **Description:** {{personaDescription}}
+- **Tags:** {{tags}}
+- **Capabilities:** {{capabilities}}
+
+## Output
+Generate:
+1. SEO page title (50-60 characters, includes persona name + "| Carcinus")
+2. Meta description (120-160 characters, compelling, includes keywords)
+3. OpenGraph title (same as SEO title or slightly different)
+4. OpenGraph description (similar to meta but social-media optimized)
+5. 5-8 relevant SEO keywords
+
+Focus on discoverability. Include terms like "AI persona", "Character Card V2", "public profile" where relevant.

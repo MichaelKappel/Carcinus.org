@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Mvc;
+
+namespace Carcinus.Web.Controllers;
+
+public sealed class SeoController : Controller
+{
+    [HttpGet("/robots.txt")]
+    [ResponseCache(Duration = 3600)]
+    public IActionResult RobotsTxt()
+    {
+        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string content = $@"# Carcinus.org robots.txt
+User-agent: *
+Allow: /
+Allow: /sites
+Allow: /public/
+Allow: /meetings
+Allow: /api/v2/meetings
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /site-map
+Allow: /sitemap.xml
+Allow: /.well-known/
+Allow: /docs/
+Allow: /templates/
+Allow: /changelog
+Allow: /api/v2/tokens
+Allow: /meetings/metrics
+Allow: /meetings/start
+Allow: /meetings/demo
+Allow: /.well-known/meetings.json
+Allow: /api/v2/sites/published
+
+User-agent: GPTBot
+Allow: /
+Disallow: /internal/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /internal/
+
+Sitemap: {baseUrl}/sitemap.xml
+";
+        return Content(content, "text/plain; charset=utf-8");
+    }
+}

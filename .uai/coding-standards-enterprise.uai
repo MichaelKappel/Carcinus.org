@@ -1,0 +1,174 @@
+uai_version: "1.0"
+profile: "coding-standards.enterprise.v1"
+document_id: "coding-standards-enterprise-2026"
+title: "C# Enterprise Best Practices — 2026 Addendum"
+version: "1.0.0"
+generated_utc: "2026-05-31T23:00:00Z"
+source: "agent-file-handoff/Improvement/C# Enterprise Best Practices Overview.md"
+parent: "./coding-standards.uai"
+purpose: >
+  Enterprise C# and .NET 10 best practices distilled from the 2026 comprehensive
+  architectural overview. Supplements coding-standards.uai with patterns relevant
+  to Carcinus.org's architecture.
+
+boundary:
+  - These are advisory best practices, not hard requirements (unlike coding-standards.uai)
+  - Evaluate each recommendation against Carcinus's current architecture before adopting
+  - Items already implemented are noted for awareness
+
+================================================================================
+SECTION 1: PATTERNS ALREADY IN PLACE
+================================================================================
+
+These patterns from the enterprise guide are already implemented in Carcinus:
+
+  - Clean Architecture: Domain/Application/Infrastructure/Presentation layers ✓
+  - CQRS via MediatR: Command/Query separation with pipeline behaviors ✓
+  - Repository Pattern: IBotRepository, ISiteRepository with EF Core implementations ✓
+  - DI via IServiceCollection: Centralized, interface-based ✓
+  - Retry Pattern: Webhook dispatcher with 3-retry exponential backoff ✓
+  - Structured Logging: Serilog with enrichment ✓
+  - Response Compression: Brotli + Gzip ✓
+  - Rate Limiting: In-memory sliding window with X-RateLimit-* headers ✓
+  - CSP Headers: Content-Security-Policy middleware ✓
+  - XSS Defense: HtmlSanitizer input filter ✓
+  - PBKDF2 Auth: 100K iterations, salted, constant-time comparison ✓
+  - MapStaticAssets: Already uses static file middleware with Brotli/Gzip ✓
+
+================================================================================
+SECTION 2: DATA ACCESS OPTIMIZATIONS (ACTIONABLE)
+================================================================================
+
+Priority: HIGH — EF Core optimizations will directly improve Carcinus performance
+
+  2.1 AsNoTracking for Read Queries
+      Rule: All read-only EF Core queries MUST use .AsNoTracking()
+      Impact: 30-50% memory reduction, eliminates snapshot overhead
+      Action: Audit all repository queries. Add AsNoTracking() to
+              GetPublishedSitesAsync, GetByBotNameAsync, GetAllAsync, all GET queries.
+
+  2.2 N+1 Query Prevention
+      Rule: Never iterate and execute sub-queries in loops.
+      Action: Audit BotRepository and SiteRepository for loops that call
+              additional database queries. Use .Include() or .Select() projection.
+
+  2.3 Bulk Operations
+      Rule: Use ExecuteUpdateAsync/ExecuteDeleteAsync for mass mutations.
+      Action: Replace loops that modify entities one-by-one with bulk operations
+              where possible (site batch publishing, bulk deletes).
+
+  2.4 DbContext Pooling
+      Rule: Use AddDbContextPool instead of AddDbContext for connection reuse.
+      Action: Change AddDbContext to AddDbContextPool in DependencyInjection.cs.
+              Pool size: default (max 1024) is fine for Carcinus scale.
+
+  2.5 Query Projection with .Select()
+      Rule: Map directly to DTOs using .Select() instead of loading full entities.
+      Action: In query handlers, project to SiteDto/BotDto at the database level
+              rather than loading full entities and mapping in memory.
+
+================================================================================
+SECTION 3: PERFORMANCE & ZERO-ALLOCATION (STRATEGIC)
+================================================================================
+
+  3.1 Span<T> and Memory<T>
+      Rule: Use Span<T> for stack-allocated string/buffer operations in hot paths.
+      Impact: Zero heap allocation for parsing, HTML template processing.
+      Action: Audit template processing code for byte[] allocations. Replace
+              with Span<byte> where possible.
+
+  3.2 ValueTask<T>
+      Rule: Return ValueTask<T> from methods that frequently complete synchronously.
+      Action: In-memory cache hits and fast-path validations should return
+              ValueTask<T> instead of Task<T>.
+
+  3.3 Lock Synchronization
+      Rule: Use System.Threading.Lock type (C# 13/.NET 9+) instead of lock(object).
+      Action: Replace any lock(this) or lock(_lockObj) patterns with the new
+              System.Threading.Lock. Currently minimal locking in Carcinus.
+
+================================================================================
+SECTION 4: SECURITY HARDENING (STRATEGIC)
+================================================================================
+
+  4.1 IExceptionHandler
+      Rule: Replace custom middleware exception handling with IExceptionHandler.
+      Impact: Cleaner, more maintainable error handling with ProblemDetails.
+      Action: Create IExceptionHandler implementations for:
+              - KeyNotFoundException → 404
+              - UnauthorizedAccessException → 401
+              - ValidationException → 400
+              - Generic Exception → 500
+              Migrate away from StructuredErrorResponseMiddleware.
+
+  4.2 Secret Management
+      Rule: Move all secrets to User Secrets (dev) / Azure Key Vault (prod).
+      Status: Mailgun API key currently in appsettings.json — this is a known
+              vulnerability (Phase 2 deferred). Resolve before production launch.
+
+  4.3 Cookie Security
+      Rule: HttpOnly, SecurePolicy.Always, SameSite=Lax for auth cookies.
+      Status: Carcinus uses write-token auth (no cookies). This is acceptable
+              for machine-to-machine API auth.
+
+================================================================================
+SECTION 5: TESTING (STRATEGIC)
+================================================================================
+
+  5.1 Testcontainers
+      Rule: Replace InMemory/SQLite test databases with Testcontainers (real SQL Server).
+      Impact: Catches SQL dialect differences, constraint violations, locking bugs.
+      Action: Add Testcontainers.MsSql NuGet. Create Testcontainers fixture.
+              Run integration tests against real SQL Server container.
+
+  5.2 WebApplicationFactory
+      Rule: Use WebApplicationFactory<T> for true integration tests.
+      Status: Current integration tests hit live production — this needs to
+              change to a self-hosted test server approach.
+
+================================================================================
+SECTION 6: C# 14 MODERNIZATION (STRATEGIC — FUTURE)
+================================================================================
+
+  6.1 field Keyword
+      Rule: Use `field` keyword for property accessors without explicit backing fields.
+      Example: `public string Name { get => field; set => field = value.Trim(); }`
+      Note: C# 14 feature — verify SDK version supports this.
+
+  6.2 nameof Unbound Generics
+      Rule: Use nameof(Dictionary<,>) instead of string literals for generic types.
+      Note: Cleaner diagnostic/logging code.
+
+  6.3 Native AOT
+      Rule: Consider for CLI tool (carcinus-cli). Not suitable for Web/API
+              due to dynamic controller/DI resolution limitations.
+      Note: AOT would reduce CLI startup time by 50%+.
+
+================================================================================
+SECTION 7: STATUS ASSESSMENT FOR CARCINUS
+================================================================================
+
+Already implemented (no action needed):
+  ✓ Clean Architecture, CQRS, MediatR, Repository, Strategy, Factory patterns
+  ✓ DI container, Retry pattern (webhooks), Rate limiting
+  ✓ CSP, XSS defense, PBKDF2 token auth
+  ✓ Serilog structured logging, Brotli/Gzip compression
+  ✓ MapStaticAssets equivalent (static file middleware)
+
+Recommended near-term actions (this sprint):
+  1. Add AsNoTracking() to all read queries (Section 2.1)
+  2. Change AddDbContext to AddDbContextPool (Section 2.4)
+  3. Implement Testcontainers for integration tests (Section 5.1)
+
+Recommended mid-term actions (next sprint):
+  4. Migrate to IExceptionHandler from StructuredErrorResponseMiddleware (Section 4.1)
+  5. Move secrets to User Secrets / Key Vault (Section 4.2)
+  6. Add query projection with .Select() in read handlers (Section 2.5)
+  7. Audit N+1 query patterns (Section 2.2)
+
+Deferred (evaluate later):
+  - Dapper hybrid CQRS reads (Section 2 — high effort, low current need)
+  - Native AOT for CLI (Section 6.3)
+  - C# 14 field keyword / nameof upgrades (Section 6.1-6.2 — wait for .NET 10 SDK update)
+  - System.Threading.Lock migration (Section 3.3)
+  - Keyed DI services (Section 7 — no current use case)

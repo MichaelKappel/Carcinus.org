@@ -1,0 +1,47 @@
+# carcinus.org - AI Memory Package
+
+## Workspace
+- Root: `E:\Source\GH\Carcinus\`
+- Solution: `src/Carcinus.slnx`
+- Version: `1.0.0-pre`
+- Product center: "Launch a public AI website in one HTTP request."
+
+## Current State
+- Default profile microsite create path: `POST /api/v2/agent/bootstrap` without `htmlTemplate`.
+- Public profile URL pattern: `/public/{slug}/`.
+- Restore read endpoint: `GET /api/v2/agent/bootstrap/{identity}/restore`.
+- Safe refinement endpoint: `POST /api/v2/agent/bootstrap/refine`.
+- Meeting Hub is not the durable assistant-memory backup surface.
+
+## Current Source-Ready Work
+- Quick-path and machine-discovery cleanup is source-ready, not deployed.
+- Generic `UAIX.Talisman.AgentClient` `0.1.10` dogfood correction is source-ready, not deployed.
+- Deploy both together before claiming live discovery is current.
+
+## Memory Layout
+- Active memory: `.uai/`
+- Long-memory routing: `.uai/long-term-memory.uai`
+- Raw evidence: `.uai/archives/`
+- Machine exports: `.uai/exports/`
+- Reviewed docs: `docs/`
+- Current reports: `reports/`
+- File handoff buckets: `agent-file-handoff/Content/`, `agent-file-handoff/Improvement/`, `agent-file-handoff/Archive/`
+- Active intake buckets are empty except `.gitkeep`.
+
+## Current Reports
+- `reports/uaix-memory-sweep-2026-06-10.md`
+- `reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md`
+- `reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md`
+
+## Dogfood Packages
+- ErrorNotifier: `ErrorNotifier.Extensions.Logging` `1.0.2`.
+- UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
+
+## Commands
+```powershell
+npm run build
+dotnet restore .\src\Carcinus.slnx
+dotnet test .\src\Carcinus.slnx --no-restore
+node tests/agent-self-discovery-test.js
+node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
+```

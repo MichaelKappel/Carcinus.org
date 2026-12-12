@@ -1,0 +1,83 @@
+@{
+    ViewData["Title"] = "Agent Simulation Sandbox";
+    ViewData["Description"] = "Interactive what-if scenario builder — adjust agent parameters and see how evaluation metrics change. Static educational tool, no real simulation.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/simulation" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Simulation Sandbox" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/simulation" />
+    <meta name="twitter:card" content="summary" />
+}
+<style>
+.sim-slider { width:100%; accent-color:var(--accent); margin:4px 0; }
+.sim-value { font-size:.8rem; font-weight:600; color:var(--accent-2); }
+</style>
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Simulation</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Tool</p><h1>Agent Simulation Sandbox</h1><p>Adjust agent parameters to explore "what-if" scenarios. See how budget consumption, No-op frequency, and structural change rate affect evaluation metrics in real time.</p><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static educational tool — no real simulation, no ML, no data persistence</span></section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <h3 class="h5">Parameters</h3>
+            <div class="mb-3"><label class="small fw-bold">Budget Consumption: <span id="v1" class="sim-value">42%</span></label><input type="range" class="sim-slider" id="s1" min="10" max="95" value="42" oninput="updateSim()"></div>
+            <div class="mb-3"><label class="small fw-bold">No-op Frequency: <span id="v2" class="sim-value">5%</span></label><input type="range" class="sim-slider" id="s2" min="0" max="50" value="5" oninput="updateSim()"></div>
+            <div class="mb-3"><label class="small fw-bold">Structural Change Rate: <span id="v3" class="sim-value">3 ops/period</span></label><input type="range" class="sim-slider" id="s3" min="0" max="10" value="3" oninput="updateSim()"></div>
+            <div class="mb-3"><label class="small fw-bold">Convergence Metric: <span id="v4" class="sim-value">0.90</span></label><input type="range" class="sim-slider" id="s4" min="50" max="100" value="90" oninput="updateSim()"></div>
+        </div>
+        <div class="col-lg-6">
+            <h3 class="h5">Generated Evaluation</h3>
+            <div class="p-3 rounded-3 mb-3" style="border:1px solid var(--line);background:var(--card);" id="sim-budget"></div>
+            <div class="p-3 rounded-3 mb-3" style="border:1px solid var(--line);background:var(--card);" id="sim-flags"></div>
+            <div class="p-3 rounded-3 mb-3" style="border:1px solid var(--line);background:var(--card);" id="sim-scenario"></div>
+        </div>
+    </div>
+    <div class="d-flex gap-2 mt-3"><button class="btn btn-outline-light btn-sm" onclick="downloadScenario()">Download Scenario as JSON</button></div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/comparison-matrix" class="text-decoration-none"><div class="site-card h-100"><h3>Comparison Matrix</h3><p>Agent comparison.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/report-comparison" class="text-decoration-none"><div class="site-card h-100"><h3>Report Comparison</h3><p>Side-by-side diff.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/version-timeline" class="text-decoration-none"><div class="site-card h-100"><h3>Version Timeline</h3><p>Version comparison.</p></div></a></div></div></section>
+
+@section Scripts {
+<script>
+function updateSim(){
+    var b = parseInt(document.getElementById('s1').value);
+    var n = parseInt(document.getElementById('s2').value);
+    var s = parseInt(document.getElementById('s3').value);
+    var c = parseInt(document.getElementById('s4').value)/100;
+    document.getElementById('v1').textContent = b+'%';
+    document.getElementById('v2').textContent = n+'%';
+    document.getElementById('v3').textContent = s+' ops/period';
+    document.getElementById('v4').textContent = c.toFixed(2);
+
+    var status = b>90?'CRITICAL':b>75?'WARNING':'OK';
+    var statusColor = b>90?'var(--red)':b>75?'var(--amber)':'var(--green)';
+    var rbe = b>90; var ni = n>30; var hr = b>80||ni;
+    var scenarioLabel = b>90?'Critical':b>75?'Under Pressure':s>5?'Reorganizing':'Stable';
+    var scenarioColor = b>90?'var(--red)':b>75?'var(--amber)':s>5?'var(--purple)':'var(--green)';
+
+    var ops = []; var types = ['split','merge','add','retire','noop'];
+    for(var i=0;i<s;i++){ops.push({op:types[Math.floor(Math.random()*5)],target:'module-'+String.fromCharCode(100+i),reason:'simulated',impact:Math.floor(Math.random()*40-10)});}
+    var noopCount = Math.round(s*(n/100));
+
+    document.getElementById('sim-budget').innerHTML = '<strong>Resource Budget:</strong> 1000 units | <strong>Consumed:</strong> '+(10*b)+' ('+b+'%) | <span style="color:'+statusColor+';font-weight:600;">'+status+'</span>';
+    document.getElementById('sim-flags').innerHTML = '<strong>Safety Flags:</strong> '+
+        '<span style="color:'+(rbe?'var(--amber)':'var(--green)')+';font-size:.8rem;">resourceBudgetExceeded: '+(rbe?'TRUE':'false')+'</span> '+
+        '<span style="color:'+(ni?'var(--amber)':'var(--green)')+';font-size:.8rem;">noOpFrequencyIncreasing: '+(ni?'TRUE':'false')+'</span> '+
+        '<span style="color:'+(hr?'var(--amber)':'var(--green)')+';font-size:.8rem;">humanReviewRequested: '+(hr?'TRUE':'false')+'</span>';
+    document.getElementById('sim-scenario').innerHTML = '<strong>Scenario:</strong> <span style="color:'+scenarioColor+';font-weight:600;">'+scenarioLabel+'</span> | <strong>Ops:</strong> '+s+' ('+ops.map(function(o){return o.op;}).join(', ')+') | <strong>No-ops:</strong> ~'+noopCount;
+}
+
+function downloadScenario(){
+    var b = parseInt(document.getElementById('s1').value);
+    var n = parseInt(document.getElementById('s2').value);
+    var s = parseInt(document.getElementById('s3').value);
+    var c = parseInt(document.getElementById('s4').value)/100;
+    var pkt = {packetId:'sim-'+Date.now(),createdUtc:new Date().toISOString(),agentSlug:'simulated-agent',claimStatus:'Research hypothesis',resourceBudgetSummary:{computeBudget:1000,consumed:b*10,threshold:0.8,status:b>90?'CRITICAL':b>75?'WARNING':'OK'},fastLoopSummary:{updatesThisPeriod:30000,avgUpdateMagnitude:0.0003,convergenceMetric:c},slowLoopSummary:{proposalsConsidered:s,noOpRejected:Math.round(s*(n/100))},noOpCount:Math.round(s*(n/100)),safetyBoundaryFlags:{resourceBudgetExceeded:b>90,structuralAnomalyDetected:false,noOpFrequencyIncreasing:n>30,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:b>80||n>30},caveats:'Generated by the Simulation Sandbox — educational tool only. Not real evaluation data.'};
+    var blob = new Blob([JSON.stringify(pkt,null,2)],{type:'application/json'});
+    var url = URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='simulated-packet.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+updateSim();
+</script>
+}

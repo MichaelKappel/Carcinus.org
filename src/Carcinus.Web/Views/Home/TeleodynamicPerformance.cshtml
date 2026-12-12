@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "Performance & Page Weight Audit";
+    ViewData["Description"] = "Performance characteristics of the Teleodynamic AI research section — page weights, CSS/JS audits, optimization recommendations.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/performance" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="Performance Audit" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/performance" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><strong aria-current="page">Performance</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Optimization</p><h1>Performance & Page Weight Audit</h1><p>Audit of load performance characteristics for the Teleodynamic AI research section. Documents CSS/JS weights, inline style consolidation, and optimization recommendations.</p></section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>CSS Consolidation (v1.9.0)</h2>
+    <p class="small">In v1.9.0, inline <code>&lt;style&gt;</code> blocks from 4 views were extracted into <code>site.css</code>:</p>
+    <div class="table-responsive"><table class="api-table small" aria-label="CSS extraction audit" role="table"><tr><th scope="col">View</th><th scope="col">Classes Extracted</th><th scope="col">Bytes Removed</th><th scope="col">Status</th></tr>
+    <tr><td>TeleodynamicConceptMap.cshtml</td><td>.concept-map-grid, .cm-node, .cm-rel, .cm-col-header, .cm-node-tooltip (10 classes)</td><td>~1,200 bytes</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Extracted</span></td></tr>
+    <tr><td>TeleodynamicRoadmap.cshtml</td><td>.roadmap-timeline, .roadmap-phase, .roadmap-phase.done/current/planned/future (7 classes)</td><td>~500 bytes</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Extracted</span></td></tr>
+    <tr><td>TeleodynamicOnboarding.cshtml</td><td>.wizard-steps, .wizard-step, .wizard-panel (6 classes + responsive)</td><td>~800 bytes</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Extracted</span></td></tr>
+    <tr><td>TeleodynamicDashboardMetrics.cshtml</td><td>.metric-card, .metric-value, .bar-chart, .bar (6 classes)</td><td>~500 bytes</td><td><span class="badge rounded-pill px-2 py-1" style="background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.25);">Extracted</span></td></tr></table></div>
+    <p class="small mt-2"><strong>Total CSS saved:</strong> ~3,000 bytes moved from inline to shared stylesheet. <strong>Total CSS added to site.css:</strong> ~4,200 bytes (includes new shared classes + light theme + print styles).</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Page Weight Estimates</h2>
+    <p class="text-muted small mb-3">Estimates for representative pages. HTML excludes shared layout (topbar, footer).</p>
+    <div class="table-responsive"><table class="api-table small" aria-label="Page weight audit" role="table"><tr><th scope="col">Page</th><th scope="col">HTML (est.)</th><th scope="col">Inline CSS</th><th scope="col">Inline JS</th><th scope="col">Total</th></tr>
+    <tr><td>Main Overview</td><td>~8 KB</td><td>0</td><td>0</td><td>~8 KB</td></tr>
+    <tr><td>Template Builder</td><td>~6 KB</td><td>0</td><td>~8 KB</td><td>~14 KB</td></tr>
+    <tr><td>Search</td><td>~3 KB</td><td>0</td><td>~5 KB</td><td>~8 KB</td></tr>
+    <tr><td>PDF Report</td><td>~4 KB</td><td>0</td><td>~4 KB</td><td>~8 KB</td></tr>
+    <tr><td>API Examples</td><td>~5 KB</td><td>0</td><td>~1 KB</td><td>~6 KB</td></tr>
+    <tr><td>Concept Map</td><td>~6 KB</td><td>0 (extracted)</td><td>0</td><td>~6 KB</td></tr>
+    <tr><td>Roadmap</td><td>~5 KB</td><td>0 (extracted)</td><td>0</td><td>~5 KB</td></tr>
+    <tr><td>Onboarding</td><td>~5 KB</td><td>0 (extracted)</td><td>~1 KB</td><td>~6 KB</td></tr>
+    <tr><td>Dashboard Metrics</td><td>~4 KB</td><td>0 (extracted)</td><td>0</td><td>~4 KB</td></tr></table></div>
+    <p class="small text-muted mt-2">Shared assets: site.css ~6 KB, Bootstrap CSS ~190 KB (cached), Bootstrap JS ~60 KB (cached), site.js ~1 KB. These are loaded once and cached across all pages.</p>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Recommendations</h2>
+    <ul class="small">
+        <li><strong style="color:var(--green);">Done (v1.9.0):</strong> Extracted inline CSS from Concept Map, Roadmap, Onboarding, Dashboard Metrics into site.css.</li>
+        <li><strong style="color:var(--green);">Done (v1.9.0):</strong> Consolidated walkthrough, version timeline, search, and API example styles into site.css.</li>
+        <li><strong>Deferred:</strong> Page-specific JS (template builder ~8 KB, search index ~5 KB, evidence archive ~3 KB) must remain inline — they contain hardcoded data or page-specific logic.</li>
+        <li><strong>Deferred:</strong> Bootstrap CSS/JS — consider switching to a minimal subset (~40 KB vs 190 KB) for the research section only. Full Bootstrap is required for the main site dashboard.</li>
+        <li><strong>Deferred:</strong> Add cache-control headers for static assets — site.css and site.js should be versioned with hash for long-term caching.</li>
+    </ul>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/content-health" class="text-decoration-none"><div class="site-card h-100"><h3>Content Health</h3><p>Freshness dashboard.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/version-timeline" class="text-decoration-none"><div class="site-card h-100"><h3>Version Timeline</h3><p>Version comparison.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/site-map-reference" class="text-decoration-none"><div class="site-card h-100"><h3>Site Map</h3><p>Full page listing.</p></div></a></div></div></section>

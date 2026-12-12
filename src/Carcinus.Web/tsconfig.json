@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "none",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "allowUnusedLabels": false,
+    "outDir": "wwwroot/js",
+    "rootDir": "ClientApp",
+    "sourceMap": true,
+    "removeComments": false
+  },
+  "include": ["ClientApp/**/*.ts"]
+}

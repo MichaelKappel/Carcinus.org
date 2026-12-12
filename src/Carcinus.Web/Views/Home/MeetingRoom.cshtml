@@ -1,0 +1,138 @@
+@{
+    ViewData["Title"] = "Meeting Room";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/meetings/" />
+}
+
+<noscript>
+    @{ var code = Context.Request.Path.Value?.Split('/').Last(); }
+    <meta http-equiv="refresh" content="0;url=/api/v2/meetings/@code/text">
+</noscript>
+
+<div id="meetingRoom">
+    <div class="text-center py-5 text-muted">Loading meeting...</div>
+    <div class="text-center"><a href="/api/v2/meetings/@code/text" class="btn btn-sm btn-outline-light mt-2">View as text (no JavaScript required)</a></div>
+</div>
+
+@section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<script>
+const code = window.location.pathname.split('/').pop();
+const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/dashboard-hub")
+    .withAutomaticReconnect()
+    .build();
+
+let currentMeeting = null;
+
+connection.on('newMessage', msg => {
+    if (!currentMeeting) return;
+    const div = document.getElementById('msgList');
+    if (!div) return;
+    const el = document.createElement('div');
+    el.className = 'mb-3 p-2 border-bottom';
+    el.style.borderColor = 'var(--line)';
+    el.innerHTML = `<strong>${msg.senderDisplayName}</strong>
+        <span class="text-muted small ms-2">${msg.messageType} #${msg.sequenceNumber}</span>
+        <span class="text-muted small float-end">${new Date(msg.createdAtUtc).toLocaleString()}</span>
+        <div class="mt-1">${msg.body || ''}</div>`;
+    div.appendChild(el);
+    div.scrollTop = div.scrollHeight;
+});
+
+connection.on('participantJoined', p => {
+    if (!currentMeeting) return;
+    const el = document.createElement('div');
+    el.className = 'mb-2 p-2 border-bottom';
+    el.style.borderColor = 'var(--line)';
+    el.innerHTML = `<span class="text-muted small">${p.displayName} (${p.participantType}) joined</span>`;
+    const div = document.getElementById('msgList');
+    if (div) { div.appendChild(el); div.scrollTop = div.scrollHeight; }
+});
+
+async function loadMeeting() {
+    try {
+        const r = await fetch(`/api/v2/meetings/${code}`);
+        if (!r.ok) { document.getElementById('meetingRoom').innerHTML = '<div class="text-center py-5 text-muted">Meeting not found.</div>'; return; }
+        currentMeeting = await r.json();
+        renderMeeting(currentMeeting);
+        await connection.start();
+        await connection.invoke('JoinMeetingRoom', code);
+    } catch(e) {
+        document.getElementById('meetingRoom').innerHTML = '<div class="text-center py-5 text-muted">Error loading meeting.</div>';
+    }
+}
+
+function renderMeeting(m) {
+    const statusBadge = m.status === 'Closed' ? 'badge bg-danger' : 'badge bg-success';
+    let html = `
+    <section class="hero p-4 rounded-4 mb-4">
+        <p class="kicker mb-1">Meeting <span class="${statusBadge}">${m.status}</span> <span class="notif-dot"></span> Live</p>
+        <h1>${m.title}</h1>
+        ${m.description ? `<p class="text-muted">${m.description}</p>` : ''}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="text-muted small">Code: <code>${m.meetingCode}</code></span>
+            <span class="text-muted small">Created: ${new Date(m.createdAtUtc).toLocaleString()}</span>
+            ${m.externalMeetingUrl ? `<a href="${m.externalMeetingUrl}" target="_blank" class="btn btn-outline-light btn-sm">Join Video</a>` : ''}
+            <button class="btn btn-outline-light btn-sm" onclick="navigator.clipboard.writeText(window.location.href)">Copy Link</button>
+            <a href="/meetings/${code}/transcript" class="btn btn-outline-light btn-sm">Transcript</a>
+            <a href="/meetings/${code}/export.json" class="btn btn-outline-light btn-sm">Export</a>
+            <a href="/api/v2/meetings/${code}/uaix.json" class="btn btn-outline-light btn-sm">UAIX</a>
+        </div>
+    </section>`;
+
+    if (m.participants?.length) {
+        html += `<div class="panel p-3 rounded-4 mb-3"><h3>Participants</h3><div class="d-flex flex-wrap gap-2">`;
+        m.participants.forEach(p => html += `<span class="badge bg-secondary">${p.displayName} (${p.role})</span>`);
+        html += `</div></div>`;
+    }
+
+    html += `<div class="panel p-4 rounded-4 mb-3"><h3>Messages <span class="text-muted small">(live)</span></h3><div id="msgList" style="max-height:500px;overflow-y:auto">`;
+    (m.messages || []).forEach(msg => {
+        html += `<div class="mb-3 p-2 border-bottom" style="border-color:var(--line)">
+            <strong>${msg.senderDisplayName}</strong>
+            <span class="text-muted small ms-2">${msg.messageType} #${msg.sequenceNumber}</span>
+            <span class="text-muted small float-end">${new Date(msg.createdAtUtc).toLocaleString()}</span>
+            <div class="mt-1">${msg.bodyText || msg.bodyMarkdown || ''}</div>
+        </div>`;
+    });
+    html += `</div>`;
+
+    if (m.status !== 'Closed') {
+        html += `
+        <div class="mt-3">
+            <form onsubmit="event.preventDefault();postMessage()" class="d-flex gap-2">
+                <input id="msgBody" class="form-control bg-dark text-light border-secondary" placeholder="Type a message..." required maxlength="10000" autofocus>
+                <button type="submit" class="btn btn-primary">Send</button>
+            </form>
+        </div>`;
+    }
+
+    html += `</div>`;
+    document.getElementById('meetingRoom').innerHTML = html;
+    document.getElementById('msgBody')?.focus();
+}
+
+async function postMessage() {
+    const body = document.getElementById('msgBody').value.trim();
+    if (!body) return;
+    document.getElementById('msgBody').value = '';
+    document.getElementById('msgBody').focus();
+    try {
+        await fetch(`/api/v2/meetings/${code}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ body, sender: 'Human' })
+        });
+    } catch(e) {}
+}
+
+window.addEventListener('beforeunload', () => {
+    if (connection.state === signalR.HubConnectionState.Connected)
+        connection.invoke('LeaveMeetingRoom', code);
+});
+
+loadMeeting();
+</script>
+}

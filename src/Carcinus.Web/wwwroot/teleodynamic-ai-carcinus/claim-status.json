@@ -1,0 +1,43 @@
+{
+  "title": "Teleodynamic AI Claim-Status Matrix",
+  "slug": "teleodynamic-ai-carcinus-claim-status",
+  "version": "1.2.0",
+  "generatedUtc": "2026-06-02T00:00:00Z",
+  "purpose": "Public claim-status matrix separating philosophical, architectural, future implementation, and rejected claims. 24 rows with 6 columns each.",
+  "isRuntimeSystem": false,
+  "implementsLiveAi": false,
+  "implementsAutonomousLearning": false,
+  "claimsArtificialLife": false,
+  "claimsConsciousness": false,
+  "claimsSentience": false,
+  "claimsBiologicalAgency": false,
+  "siteRole": "Public claim governance",
+  "statusValues": [
+    "Framing claim",
+    "Architectural claim",
+    "Implemented static support",
+    "Future handoff",
+    "Research hypothesis",
+    "Not claimed",
+    "Rejected overclaim"
+  ],
+  "totalClaims": 24,
+  "claimStatusSummary": {
+    "framingClaims": 7,
+    "architecturalClaims": 3,
+    "implementedStaticSupport": 1,
+    "futureHandoff": 3,
+    "researchHypothesis": 1,
+    "notClaimed": 6,
+    "rejectedOverclaim": 3
+  },
+  "safetyBoundaries": [
+    "All claims carry visible status labels",
+    "Rejected claims explicitly marked",
+    "No hype language used"
+  ],
+  "publicPages": [
+    "/teleodynamic-ai-carcinus/claim-status"
+  ],
+  "futureHandoffOnly": false
+}

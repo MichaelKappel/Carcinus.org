@@ -1,0 +1,68 @@
+---
+uai: "1.0"
+type: long-term-memory
+title: "Carcinus.org Long-Term Memory Routing"
+created: "2026-06-08"
+updated: "2026-06-13"
+status: active
+source: "https://uaix.org/en-us/tools/ai-memory-package-wizard/#setup-file-handoff"
+---
+
+# Long-Term Memory Routing
+
+## Purpose
+
+This file is the active pointer for reviewed durable Carcinus.org memory. It keeps current handoff facts in `.uai/`, raw evidence in `.uai/archives/`, machine exports in `.uai/exports/`, reviewed long-form documentation in `docs/`, and current audit/deployment/memory reports in `reports/`.
+
+## Memory Homes
+
+- `.uai/`: active typed project memory and handoff files.
+- `.uai/short-term-memory.uai`: current hot state and next work.
+- `.uai/memory.uai`: compact durable project facts.
+- `.uai/archives/`: raw session evidence and archived source evidence.
+- `.uai/exports/`: machine-readable package exports.
+- `docs/`: reviewed long-form documentation and historical/reference analysis.
+- `reports/`: current audit, deployment, source-update, and memory-refresh reports.
+- `agent-file-handoff/Archive/`: processed dropped-file source evidence.
+
+## Routing Rules
+
+- Do not create a separate `memory/` folder, wiki folder, or scattered Markdown handoff files for default project memory.
+- Keep active operational truth in typed `.uai/*.uai` files.
+- Keep detailed chronological evidence in reports rather than hot memory.
+- Keep coding standards in `.uai/coding-standards*.uai`, not duplicated inside `.uai/memory.uai`.
+- Preserve large reviewed research and audit documents in `docs/` or `reports/`.
+- Preserve raw, unreviewed, or evidentiary source material in `.uai/archives/` or `agent-file-handoff/Archive/` after intake disposition.
+- Keep `agent-file-handoff/Content/` and `agent-file-handoff/Improvement/` empty except for active human-supplied intake awaiting disposition.
+- A `.uai` refresh is incomplete while active intake files lack recorded disposition in `.uai/intake-outcome-ledger.uai`.
+
+## Current Long-Memory Index
+
+- `docs/README.md`: documentation index and status map.
+- `reports/README.md`: report index and routing map.
+- `reports/uaix-memory-sweep-2026-06-10.md`: latest memory sweep and cleanup report.
+- `reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md`: current source-ready quick-path/discovery cleanup.
+- `reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md`: current source-ready generic Talisman package dogfood correction.
+- `reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md`: latest deployed no-template profile-flow E2E evidence.
+- `reports/errornotifier-dogfood-nuget-bootstrap-security-2026-06-09.md`: ErrorNotifier dogfood package alignment and bootstrap ownership hardening.
+- `reports/profile-refinement-source-update-2026-06-09.md`: safe owned profile refinement source update.
+- `docs/errornotifier-integration.md`: current ErrorNotifier integration requirements.
+- `docs/talisman-client-integration.md`: current UAIX Talisman package integration requirements.
+- `docs/teleodynamic-ai-carcinus-long-term-memory.md`: reviewed Teleodynamic AI long-memory summary.
+
+## Current Known Drift
+
+- Source is ahead of live production for quick-path/OpenAPI/discovery cleanup and the generic `UAIX.Talisman.AgentClient` package dogfood correction.
+- Target architecture keeps Web and API separable, but observed live deployment uses the Web host for live `/api` routes. Do not create a separate API app during routine publish without explicit owner approval and a migration plan.
+
+## UAIX And LLM Wiki Wizard Alignment
+
+- .uai/wiki-wizard-alignment.uai records the active wizard-source rule for this project.
+- Root shared wiki report/file pages must be crawl maps, not flattened dumps of every sibling site's reports or files.
+- Source-site .uai/ truth wins over unreviewed wiki memory until facts are reviewed and promoted.
+## Reviewed Long-Memory Destination
+
+- Reviewed durable memory for this project routes to https://AIWikis.org/carcinus/.
+- Keep active working facts in this local .uai/ package.
+- Preserve raw evidence in .uai/archives/ or the relevant handoff archive after disposition.
+- Promote only reviewed durable facts into the named AIWikis/Wiki namespace.

@@ -1,0 +1,70 @@
+{
+  "title": "Evaluation Packet Template Builder",
+  "slug": "teleodynamic-ai-carcinus-evaluation-template-builder",
+  "version": "1.3.0",
+  "generatedUtc": "2026-06-02T00:00:00Z",
+  "purpose": "Static template builder that produces downloadable example evaluation packets in JSON, Markdown, and HTML from hardcoded public-safe sample data only.",
+  "isRuntimeSystem": false,
+  "implementsLiveAi": false,
+  "implementsAutonomousLearning": false,
+  "claimsArtificialLife": false,
+  "claimsConsciousness": false,
+  "claimsSentience": false,
+  "claimsBiologicalAgency": false,
+  "siteRole": "Static evaluation packet template builder — no live evaluation runtime",
+  "conceptualTerms": [
+    "Evaluation packet",
+    "Template builder",
+    "Sample data profiles",
+    "Downloadable JSON",
+    "Downloadable Markdown",
+    "Downloadable HTML",
+    "Claim boundary checklist",
+    "Safety boundary flags"
+  ],
+  "sampleDataProfiles": [
+    {
+      "id": "sample-agent-a",
+      "name": "Sample Agent A — Stable operation",
+      "description": "Stable operation with no No-ops, all budgets green. One addition approved without modification."
+    },
+    {
+      "id": "sample-agent-b",
+      "name": "Sample Agent B — Under resource pressure",
+      "description": "Resource pressure scenario with increasing No-op frequency. Budget at 85% of threshold. Only one addition accepted out of four proposals."
+    },
+    {
+      "id": "sample-agent-c",
+      "name": "Sample Agent C — Structural reorganization",
+      "description": "Active structural reorganization with merge, retire, and split operations. Fast loop elevated during reorganization."
+    }
+  ],
+  "exportFormats": ["json", "markdown", "html"],
+  "claimStatusSummary": {
+    "framingClaims": 0,
+    "architecturalClaims": 0,
+    "implementedStaticSupport": 1,
+    "futureHandoff": 0,
+    "researchHypothesis": 0,
+    "notClaimed": 0,
+    "rejectedOverclaim": 0
+  },
+  "safetyBoundaries": [
+    "No live evaluation runtime",
+    "No telemetry ingestion",
+    "No uploads",
+    "No agent execution",
+    "No model training",
+    "No runtime telemetry storage",
+    "No server-side state changes from the template builder",
+    "No fetch() calls",
+    "No eval() or Function() calls",
+    "All sample data is hardcoded in the Razor view"
+  ],
+  "publicPages": [
+    "/teleodynamic-ai-carcinus/evaluation-template-builder"
+  ],
+  "futureHandoffOnly": false,
+  "isStaticTemplateBuilder": true,
+  "usesSampleDataOnly": true
+}

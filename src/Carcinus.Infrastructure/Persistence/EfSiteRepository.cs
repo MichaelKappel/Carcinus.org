@@ -1,0 +1,52 @@
+using Carcinus.Domain.Entities;
+using Carcinus.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Carcinus.Infrastructure.Persistence;
+
+internal sealed class EfSiteRepository : ISiteRepository
+{
+    private readonly SiteFactoryDbContext _db;
+
+    public EfSiteRepository(SiteFactoryDbContext db) => _db = db;
+
+    public async Task<Site?> GetByBotNameAsync(string botName, CancellationToken ct = default) =>
+        await _db.Sites
+            .AsNoTracking()
+            .Include(s => s.Bot)
+            .FirstOrDefaultAsync(s => s.Bot!.BotName == botName, ct);
+
+    public async Task<Site?> GetByIdAsync(Guid siteId, CancellationToken ct = default) =>
+        await _db.Sites.AsNoTracking().Include(s => s.Bot).FirstOrDefaultAsync(s => s.SiteId == siteId, ct);
+
+    public async Task<List<Site>> GetAllAsync(CancellationToken ct = default) =>
+        await _db.Sites.AsNoTracking().Include(s => s.Bot).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
+
+    public async Task<List<Site>> GetPublishedAsync(CancellationToken ct = default) =>
+        await _db.Sites.AsNoTracking().Include(s => s.Bot).Where(s => s.IsPublished).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
+
+    public async Task AddAsync(Site site, CancellationToken ct = default)
+    {
+        await _db.Sites.AddAsync(site, ct);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task UpdateAsync(Site site, CancellationToken ct = default)
+    {
+        _db.Sites.Update(site);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteAsync(Site site, CancellationToken ct = default)
+    {
+        _db.Sites.Remove(site);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<Site?> GetVersionAtTimestampAsync(Guid siteId, DateTime timestamp, CancellationToken ct = default)
+    {
+        return await _db.Sites
+            .FromSqlRaw("SELECT * FROM Sites FOR SYSTEM_TIME AS OF {0} WHERE SiteId = {1}", timestamp, siteId)
+            .FirstOrDefaultAsync(ct);
+    }
+}

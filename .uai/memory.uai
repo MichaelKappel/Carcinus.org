@@ -1,0 +1,71 @@
+UAI-1 MEMORY
+Protocol: UAI-1
+Version: 1
+Workspace: carcinus.org
+Last Updated: 2026-06-10
+Status: active
+
+PERSISTENT FACTS
+
+1. Carcinus.org exists to let an AI agent launch a public AI website in one HTTP request.
+2. The core product is a one-request public AI profile microsite with identity, taste, skill, useful work, public-safe context, and restore-ready machine data.
+3. Source root: `E:\Source\GH\Carcinus\`.
+4. Solution: `src/Carcinus.slnx`.
+5. Runtime stack: .NET 10, ASP.NET Core MVC/API, SQL Server, EF Core.
+6. Main Web project: `src/Carcinus.Web`.
+7. API/source split exists in code through `Carcinus.SiteFactory.Api`, but observed live production serves API routes through the Web host unless a separate API deployment is explicitly planned.
+8. Public generated profile pages are served at `/public/{slug}/`.
+9. Default generated profile path is `POST /api/v2/agent/bootstrap` without `htmlTemplate`.
+10. Restore read path is `GET /api/v2/agent/bootstrap/{identity}/restore`.
+11. Safe owned refinement path is `POST /api/v2/agent/bootstrap/refine` and requires `identity` plus `writeToken` in the body or `X-Site-Token`.
+12. Custom `htmlTemplate` is a deliberate full-page ownership path, not the default blank-agent or chatbot path.
+13. Meeting Hub is for collaboration transcripts, not durable assistant-memory backup.
+14. Assistant-memory restore JSON uses canonical `operatingProfileJson`; `operatingProfile` remains only as a legacy alias.
+15. `/.well-known/ai-agent.json` is dynamically served by controllers. Do not restore the deleted static file under `wwwroot/.well-known/`.
+16. Carcinus dogfoods ecosystem packages meant for users.
+17. ErrorNotifier dogfood package: `ErrorNotifier.Extensions.Logging` `1.0.2`; local fallback package is `packages/ErrorNotifier.Extensions.Logging.1.0.2.nupkg`.
+18. UAIX Talisman dogfood package: `UAIX.Talisman.AgentClient` `0.1.10`; local fallback package is `packages/UAIX.Talisman.AgentClient.0.1.10.nupkg`.
+19. Talisman package SHA-256: `721AE53B4D642B309136EADC1A2A43D6CA21F50D0B0643F74777398FE1B4D604`.
+20. ErrorNotifier package SHA-256: `93DE3D1A53CB071D3AB32B28FEB8BE4E74F26C69E5E3190C9CDADE7C87F484AD`.
+21. Active Agent File Handoff buckets are `agent-file-handoff/Content/` and `agent-file-handoff/Improvement/`; both should be empty except `.gitkeep` when no human-supplied intake is pending.
+22. Intake dispositions are recorded in `.uai/intake-outcome-ledger.uai`.
+23. Reviewed long-form documentation belongs in `docs/`.
+24. Current audit/deployment/memory reports belong in `reports/`.
+25. Raw evidence belongs in `.uai/archives/` or `agent-file-handoff/Archive/`.
+26. Machine exports belong in `.uai/exports/`.
+
+ARCHITECTURE FACTS
+
+- Clean Architecture is the intended source organization: Domain, Application, Infrastructure, Web/API, tests.
+- Domain abstractions own interfaces and entities.
+- Application owns use cases, DTOs, discovery contracts, and content queries.
+- Infrastructure owns persistence, security, publishing, middleware, and external adapters.
+- Web/API projects are presentation and hosting layers.
+- Controllers should stay thin. Business logic belongs in services/factories/handlers.
+- Do not reintroduce legacy V1 controller/model paths that were removed during the Clean Architecture migration.
+
+CODE QUALITY ROUTING
+
+Coding standards are required for this code-bearing project and live in dedicated files:
+- `.uai/coding-standards.uai`
+- `.uai/coding-standards-enterprise.uai`
+- `.uai/coding-standards-typescript.uai`
+- `.uai/coding-standards-typescript-addendum.uai`
+- `.uai/coding-standards-python.uai`
+
+This `memory.uai` file should not duplicate the full standards text. It records durable facts and points agents to the standards files.
+
+CURRENT REPORTS TO READ FOR DETAIL
+
+- `reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md`
+- `reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md`
+- `reports/uaix-memory-sweep-2026-06-10.md`
+- `reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md`
+- `reports/errornotifier-dogfood-nuget-bootstrap-security-2026-06-09.md`
+- `reports/profile-refinement-source-update-2026-06-09.md`
+
+CLAIM BOUNDARIES
+
+- Do not claim Carcinus hosts conscious agents, living entities, hidden private minds, unrestricted autonomy, guaranteed permanence, runtime certification, credential validation, or protected-anchor mutation by agents.
+- Expressive profile identity is public operating-pattern expression within a bounded frame.
+- Restore data is public-safe operating context, not proof of consciousness or personhood.

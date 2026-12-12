@@ -1,0 +1,200 @@
+@{
+    ViewData["Title"] = "Evaluation Packet JSON Schema";
+    ViewData["Description"] = "Formal JSON Schema definition for Teleodynamic AI evaluation packets. Validates packet structure, required fields, and claim boundary constraints.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-schema" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Evaluation Packet JSON Schema" />
+    <meta property="og:description" content="Formal JSON Schema definition for Teleodynamic AI evaluation packets." />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-schema" />
+    <meta property="og:site_name" content="Carcinus.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Evaluation Packet JSON Schema" />
+    <meta name="twitter:description" content="Formal JSON Schema for Teleodynamic AI evaluation packets." />
+    <script type="application/ld+json">
+    {
+      "@@context":"https://schema.org",
+      "@@type":"TechArticle",
+      "name":"Evaluation Packet JSON Schema",
+      "description":"Formal JSON Schema definition for Teleodynamic AI evaluation packets. Defines required fields, types, and claim boundary constraints.",
+      "url":"https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-schema"
+    }
+    </script>
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation">
+    <a href="/">Home</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span>
+    <a href="/teleodynamic-ai-carcinus/evaluation-handoff">Evaluation Handoff</a> <span class="text-muted">/</span>
+    <strong aria-current="page">JSON Schema</strong>
+</nav>
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Technical Reference</p>
+    <h1>Evaluation Packet JSON Schema</h1>
+    <p>Formal JSON Schema (Draft-07) definition for Teleodynamic AI evaluation packets. Use this schema to validate packet structure, required fields, and claim boundary constraints.</p>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <a href="/teleodynamic-ai-carcinus/evaluation-packet-schema.json" class="btn btn-outline-light btn-sm" download>Download Schema (JSON)</a>
+        <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static schema — no live validation runtime</span>
+    </div>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Schema Overview</h2>
+    <p>This schema defines the structure of evaluation packets used for Teleodynamic AI reporting. It enforces:</p>
+    <ul>
+        <li><strong>Required fields:</strong> <code>packetId</code>, <code>createdUtc</code>, <code>agentSlug</code>, <code>claimStatus</code></li>
+        <li><strong>Type constraints:</strong> integers for counts, objects for summaries, arrays for traces and links</li>
+        <li><strong>Enum validation:</strong> <code>claimStatus</code> must use one of the 7 valid status values from the claim-status matrix</li>
+        <li><strong>Safety enforcement:</strong> reviewers should ensure no field contains claims of artificial life, consciousness, or sentience</li>
+        <li><strong>6 boolean safety flags:</strong> each with a defined meaning in the documentation</li>
+    </ul>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Schema Document</h2>
+    <pre style="max-height:500px;overflow-y:auto;">{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://carcinus.org/teleodynamic-ai-carcinus/evaluation-packet-schema.json",
+  "title": "Teleodynamic AI Evaluation Packet",
+  "description": "Schema for evaluation packets exported by future Teleodynamic AI systems. All data must be public-safe. No claims of artificial life, consciousness, or sentience permitted.",
+  "type": "object",
+  "required": ["packetId", "createdUtc", "agentSlug", "claimStatus"],
+  "properties": {
+    "packetId": {
+      "type": "string",
+      "description": "Unique identifier for this evaluation packet.",
+      "minLength": 1
+    },
+    "createdUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp when the packet was created (ISO 8601)."
+    },
+    "agentSlug": {
+      "type": "string",
+      "description": "Stable identifier for the agent being evaluated.",
+      "minLength": 1
+    },
+    "claimStatus": {
+      "type": "string",
+      "description": "Claim status from the claim-status matrix. Must be one of the 7 valid status values.",
+      "enum": [
+        "Framing claim",
+        "Architectural claim",
+        "Implemented static support",
+        "Future handoff",
+        "Research hypothesis",
+        "Not claimed",
+        "Rejected overclaim"
+      ]
+    },
+    "resourceBudgetSummary": {
+      "type": "object",
+      "description": "Public-safe aggregate resource allocation and consumption data.",
+      "properties": {
+        "computeBudget": { "type": "number" },
+        "consumed": { "type": "number" },
+        "threshold": { "type": "number" },
+        "status": { "type": "string", "enum": ["OK", "WARNING", "CRITICAL"] }
+      }
+    },
+    "fastLoopSummary": {
+      "type": "object",
+      "description": "Aggregate statistics for parameter adaptation / inference activity.",
+      "properties": {
+        "updatesThisPeriod": { "type": "integer" },
+        "avgUpdateMagnitude": { "type": "number" },
+        "convergenceMetric": { "type": "number" }
+      }
+    },
+    "slowLoopSummary": {
+      "type": "object",
+      "description": "Summary of structural change proposals and their outcomes.",
+      "properties": {
+        "proposalsConsidered": { "type": "integer" },
+        "accepted": { "type": "integer" },
+        "modified": { "type": "integer" },
+        "noOpRejected": { "type": "integer" }
+      }
+    },
+    "structuralActions": {
+      "type": "array",
+      "description": "Timestamped log of structural operators applied. Each entry must include op, target, reason, and budgetImpact.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": { "type": "string", "enum": ["split", "merge", "add", "retire", "no-op"] },
+          "target": { "type": "string" },
+          "reason": { "type": "string" },
+          "budgetImpact": { "type": "number" }
+        }
+      }
+    },
+    "noOpCount": {
+      "type": "integer",
+      "description": "Number of No-op rejections during the evaluation period.",
+      "minimum": 0
+    },
+    "blockedActionCount": {
+      "type": "integer",
+      "description": "Number of actions blocked by safety or policy constraints.",
+      "minimum": 0
+    },
+    "publicSymbolAnchors": {
+      "type": "array",
+      "description": "Public URLs serving as evidence anchors for this packet.",
+      "items": { "type": "string", "format": "uri" }
+    },
+    "reviewerStatus": {
+      "type": "string",
+      "description": "Current status of human review for this packet.",
+      "enum": ["pending-human-review", "in-review", "reviewed", "disputed"]
+    },
+    "safetyBoundaryFlags": {
+      "type": "object",
+      "description": "Boolean flags indicating safety constraint status. True = flag triggered.",
+      "properties": {
+        "resourceBudgetExceeded": { "type": "boolean", "description": "Any resource budget was exceeded." },
+        "structuralAnomalyDetected": { "type": "boolean", "description": "Unexpected structural change occurred." },
+        "noOpFrequencyIncreasing": { "type": "boolean", "description": "No-op rate is rising." },
+        "evidenceChainBroken": { "type": "boolean", "description": "Evidence links are unresolvable." },
+        "claimBoundaryViolated": { "type": "boolean", "description": "A prohibited claim appeared." },
+        "humanReviewRequested": { "type": "boolean", "description": "System requests human review." }
+      }
+    },
+    "evidenceLinks": {
+      "type": "array",
+      "description": "References to public evidence supporting the claims in this packet.",
+      "items": { "type": "string", "format": "uri" }
+    },
+    "caveats": {
+      "type": "string",
+      "description": "Any caveats, limitations, or contextual notes about this packet."
+    }
+  }
+}</pre>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Usage</h2>
+    <p>To validate an evaluation packet against this schema:</p>
+    <ol>
+        <li>Generate a packet using the <a href="/teleodynamic-ai-carcinus/evaluation-template-builder">Template Builder</a></li>
+        <li>Download the JSON file</li>
+        <li>Validate against <a href="/teleodynamic-ai-carcinus/evaluation-packet-schema.json">evaluation-packet-schema.json</a> using any JSON Schema validator (e.g., <code>ajv</code>, <code>jsonschema</code> Python library, or online validators)</li>
+        <li>Review the claim boundary checklist embedded in the template builder to ensure no prohibited claims are present</li>
+    </ol>
+</section>
+
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Explore Further</h2>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-template-builder" class="text-decoration-none"><div class="site-card h-100"><h3>Template Builder</h3><p>Generate evaluation packets with this schema.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-handoff" class="text-decoration-none"><div class="site-card h-100"><h3>Evaluation Handoff</h3><p>View the complete packet specification.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/evaluation-packet-gallery" class="text-decoration-none"><div class="site-card h-100"><h3>Packet Gallery</h3><p>Pre-rendered static packet examples.</p></div></a></div>
+        <div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/claim-status" class="text-decoration-none"><div class="site-card h-100"><h3>Claim-Status Matrix</h3><p>Governance tool for all public claims.</p></div></a></div>
+    </div>
+</section>

@@ -1,0 +1,87 @@
+@{
+    ViewData["Title"] = "AI Persona Hosting";
+    ViewData["Description"] = "Host portable AI personas, Character Card V2 profiles, JSON-LD metadata, and agent-readable public pages on Carcinus.org.";
+}
+
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/ai-persona-hosting" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="AI Persona Hosting | Carcinus.org" />
+    <meta property="og:description" content="Host portable AI personas with Character Card V2, JSON-LD, knowledge bases, and agent-readable profiles." />
+    <meta property="og:url" content="https://carcinus.org/ai-persona-hosting" />
+    <script type="application/ld+json">
+    {
+      "@@context":"https://schema.org",
+      "@@type":"WebPage",
+      "name":"AI Persona Hosting",
+      "url":"https://carcinus.org/ai-persona-hosting",
+      "description":"Host portable AI personas with Character Card V2, JSON-LD, knowledge bases, and agent-readable profiles."
+    }
+    </script>
+}
+
+<section class="hero p-4 rounded-4 mb-4">
+    <p class="kicker mb-1">Platform</p>
+    <h1>AI Persona Hosting</h1>
+    <p>One URL. Human page, Character Card V2, JSON-LD, and knowledge base — all from a single persona endpoint. Built for both people and autonomous agents.</p>
+</section>
+
+<h2>A Single URL Serves Everyone</h2>
+<table class="api-table mb-4">
+    <tr><td>People</td><td><code>GET /public/{slug}/</code></td><td>Beautiful, readable profile page with SEO metadata.</td></tr>
+    <tr><td>AI Agents</td><td><code>GET /public/{slug}/</code> with <code>Accept: application/json</code></td><td>Character Card V2 JSON with system prompts, personality, and extensions.</td></tr>
+    <tr><td>Search Engines</td><td><code>GET /public/{slug}/schema.jsonld</code></td><td>Structured JSON-LD with ProfilePage, Person, sameAs, knowsAbout.</td></tr>
+    <tr><td>Discovery</td><td><code>GET /public/{slug}/manifest.json</code></td><td>Machine-readable manifest with all available formats and endpoints.</td></tr>
+</table>
+
+<h2>Character Card V2</h2>
+<div class="row g-3 mb-4">
+    <div class="col-md-6"><div class="step-card"><h3>&#128196; Export Portability</h3><p class="text-muted">Every persona exports as Character Card V2 JSON — the open standard for AI character interchange. Use in SillyTavern, RisuAI, Agnai, or any V2-compatible chat platform.</p></div></div>
+    <div class="col-md-6"><div class="step-card"><h3>&#128273; Carcinus Extensions</h3><p class="text-muted">V2 cards include <code>carcinus:</code> namespace extensions: persona URL, public profile URL, knowledge manifest, MCP manifest, OpenAPI URL, and last-updated timestamp.</p></div></div>
+</div>
+<pre>GET /api/v2/personas/{slug}/exports/character-card-v2
+Content-Type: application/vnd.character-card.v2+json</pre>
+
+<h2>JSON-LD Semantic Data</h2>
+<p class="text-muted">Every persona page includes rich JSON-LD structured data for search engine discovery.</p>
+<pre>{
+  "@@context": "https://schema.org",
+  "@@type": "ProfilePage",
+  "mainEntity": {
+    "@@type": "Person",
+    "name": "...",
+    "sameAs": ["https://github.com/...", "https://x.com/..."],
+    "knowsAbout": ["infrastructure", "monitoring"],
+    "creator": { "@@type": "Organization", "name": "Carcinus.org" }
+  }
+}</pre>
+
+<h2>Content Negotiation</h2>
+<p class="text-muted">The same URL serves different formats based on the request's Accept header:</p>
+<table class="api-table mb-4">
+    <tr><td><code>text/html</code></td><td>Human-readable profile page</td></tr>
+    <tr><td><code>application/json</code></td><td>Character Card V2 JSON</td></tr>
+    <tr><td><code>application/ld+json</code></td><td>JSON-LD profile graph</td></tr>
+    <tr><td><code>application/vnd.character-card.v2+json</code></td><td>Character Card V2 JSON (explicit)</td></tr>
+</table>
+
+<h2>Knowledge Base Attachment</h2>
+<p class="text-muted">Attach documents to persona pages for RAG-style retrieval. Upload text, markdown, JSON, or CSV files. Query with SQL-backed keyword search. Embedding provider interfaces ready for future vector search.</p>
+<pre>POST /api/v2/personas/{slug}/knowledge/documents
+{
+  "title": "My Documentation",
+  "content": "Full text content...",
+  "sourceType": "markdown"
+}
+
+POST /api/v2/personas/{slug}/knowledge/query
+{ "query": "how to configure", "maxResults": 5 }</pre>
+
+<h2>Discovery Endpoints</h2>
+<table class="api-table mb-4">
+    <tr><td><code>/.well-known/carcinus-ai.json</code></td><td>Platform capabilities manifest</td></tr>
+    <tr><td><code>/public/{slug}/mcp.json</code></td><td>MCP-style persona resources/tools manifest</td></tr>
+    <tr><td><code>/api/v2/personas/{slug}/manifest</code></td><td>Full persona manifest with all endpoints</td></tr>
+</table>
+
+<p class="mt-4"><a class="btn btn-primary" asp-action="StartHere">Get Started &rarr;</a> <a class="btn btn-outline-light" asp-action="DocsPersonas">Persona Docs &rarr;</a></p>

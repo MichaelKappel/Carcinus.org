@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "I18n Language Tokens";
+    ViewData["Description"] = "Downloadable ~100-token English language token file for the Teleodynamic AI research section. Structured by page, section, and key.";
+}
+@section Head {
+    <link rel="canonical" href="https://carcinus.org/teleodynamic-ai-carcinus/i18n/tokens" />
+    <meta property="og:type" content="article" /><meta property="og:title" content="I18n Language Tokens" />
+    <meta property="og:url" content="https://carcinus.org/teleodynamic-ai-carcinus/i18n/tokens" />
+    <meta name="twitter:card" content="summary" />
+}
+
+<nav aria-label="Breadcrumb" class="mb-3 small" role="navigation"><a href="/">Home</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus">Teleodynamic AI</a> <span class="text-muted">/</span><a href="/teleodynamic-ai-carcinus/i18n">i18n Framework</a> <span class="text-muted">/</span><strong aria-current="page">Tokens</strong></nav>
+
+<section class="hero p-4 rounded-4 mb-4"><p class="kicker mb-1">Infrastructure</p><h1>Language Tokens (English)</h1><p>Downloadable token file containing ~100 key English language strings from the Teleodynamic AI research section. Organized by page, section, and key in the <code>tai.{page}.{section}.{key}</code> hierarchy.</p><div class="d-flex gap-2 mt-2"><a href="/teleodynamic-ai-carcinus/i18n/en.json" class="btn btn-outline-light btn-sm" download>Download en.json</a><span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">Static token file — no live extraction</span></div></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Token Structure</h2><pre>{
+  "meta": {"language": "en", "version": "2.0.0", "tokenCount": 100},
+  "tai.hero.title": "Teleodynamic AI and Carcinus.org",
+  "tai.hero.subtitle": "Carcinus.org is a public identity and audit boundary...",
+  "tai.claim.boundary.rejected": "What This Site Does Not Claim",
+  "tai.eval.packetId.label": "packetId",
+  "tai.eval.schema.download": "Download Schema (JSON)",
+  "tai.safety.flag.rbe": "resourceBudgetExceeded",
+  "tai.nav.research": "Research",
+  "tai.footer.teleodynamic": "Teleodynamic AI",
+  "tai.glossary.term.teleodynamic": "Teleodynamic AI",
+  "tai.glossary.term.noop": "No-op",
+  "tai.disclaimer.runtime": "Research framing only — no live teleodynamic runtime",
+  "tai.disclaimer.static": "Static template builder only — no live evaluation runtime",
+  "tai.disclaimer.fictional": "Fictional testimonials — no real agents"
+}</pre></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Tokens by Page</h2><div class="table-responsive"><table class="api-table small" aria-label="Token count by page" role="table"><tr><th scope="col">Page</th><th scope="col">Token Prefix</th><th scope="col">Tokens</th></tr>
+@{ var pages = new[] {
+    new{n="Main Overview",p="tai.main",t=12},new{n="Concept Map",p="tai.concept",t=5},new{n="Claim-Status Matrix",p="tai.claim",t=8},new{n="Agent Boundary Model",p="tai.boundary",t=6},
+    new{n="Evaluation Handoff",p="tai.eval",t=10},new{n="Template Builder",p="tai.template",t=8},new{n="FAQ",p="tai.faq",t=6},new{n="Glossary",p="tai.glossary",t=8},
+    new{n="Demo Agent",p="tai.demo",t=5},new{n="Onboarding Wizard",p="tai.onboard",t=6},new{n="Dashboard Metrics",p="tai.dashboard",t=4},new{n="Research Index",p="tai.research",t=4},
+    new{n="Shared/Disclaimers",p="tai.disclaimer",t=6},new{n="Navigation/Footer",p="tai.nav",t=6},new{n="Safety Boundaries",p="tai.safety",t=6}
+}; }
+@foreach (var p in pages) {
+    <tr><td>@p.n</td><td><code>@p.p.*</code></td><td>@p.t</td></tr>
+}
+</table></div><p class="small text-muted mt-2">~100 tokens documented. Estimated total for full 31-page section: ~400 tokens. Remaining tokens can be added incrementally in future passes. The full en.json file is available for download and ready for translation workflows.</p></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Translation Workflow</h2><ol class="small"><li>Download <code>en.json</code> from the button above</li><li>Create a copy named <code>{lang}.json</code> (e.g., <code>es.json</code>, <code>zh.json</code>, <code>ar.json</code>)</li><li>Translate each token value while preserving the token key hierarchy</li><li>Review claim-boundary tokens carefully — "does not claim artificial life" must remain unambiguous in translation</li><li>Validate RTL layout rendering for Arabic, Hebrew, Persian, Urdu</li><li>Submit for human-native-speaker review before publication</li></ol></section>
+
+<section class="panel p-4 rounded-4 mb-4"><h2>Explore Further</h2><div class="row g-3"><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus" class="text-decoration-none"><div class="site-card h-100"><h3>Main Overview</h3><p>Teleodynamic AI overview.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/i18n" class="text-decoration-none"><div class="site-card h-100"><h3>i18n Framework</h3><p>Internationalization spec.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/structured-data" class="text-decoration-none"><div class="site-card h-100"><h3>Structured Data</h3><p>JSON-LD registry.</p></div></a></div><div class="col-sm-6 col-lg-3"><a href="/teleodynamic-ai-carcinus/performance" class="text-decoration-none"><div class="site-card h-100"><h3>Performance</h3><p>Page weight audit.</p></div></a></div></div></section>
