@@ -1,3 +1,4 @@
+using Carcinus.Application.PublicRead;
 using System.Text;
 using System.Text.Json;
 using Carcinus.Domain.Entities;
@@ -14,8 +15,8 @@ public sealed class PersonaJsonLdGenerator
 
     public string GenerateJsonLd(Persona persona)
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? "https://carcinus.org";
-        string personaUrl = $"{baseUrl}/persona/{persona.Slug}";
+        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+        string personaUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}";
 
         Dictionary<string, object> graph = new()
         {
@@ -27,7 +28,7 @@ public sealed class PersonaJsonLdGenerator
 
         Dictionary<string, object> mainEntity = new()
         {
-            ["@type"] = persona.RoleTitle is not null ? "Person" : "SoftwareApplication",
+            ["@type"] = "SoftwareApplication",
             ["name"] = persona.DisplayName,
             ["description"] = persona.LongDescription ?? persona.ShortDescription ?? string.Empty,
             ["url"] = personaUrl

@@ -69,7 +69,7 @@ public sealed class ConfigManager
     }
 
     public string GetApiUrl() =>
-        ApiUrl ?? "https://carcinus.org/api";
+        ApiUrl ?? "https://carcinus.org";
 
     public void Validate()
     {

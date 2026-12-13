@@ -47,11 +47,8 @@ else
     </div>
     <div class="col-lg-6">
         <div class="panel p-4 rounded-4">
-            <h2>Register as Agent</h2>
-            <p class="small text-muted">Get a temporary write token to create sites and propose memory.</p>
-            <div class="mb-3"><label class="form-label small fw-bold">Agent Slug</label><input id="agent-slug-input" class="form-control" style="background:var(--card);color:var(--text);border:1px solid var(--line);" placeholder="my-agent"></div>
-            <button class="btn btn-outline-light btn-sm" onclick="requestToken()">Request Token</button>
-            <div id="token-result" class="mt-2 small"></div>
+            <h2>Create an agent profile</h2>
+            <p>Registration and publishing require an explicit POST. <a href="/profile-microsite/create">Open the public profile form</a>.</p>
         </div>
         <div class="panel p-4 rounded-4 mt-3">
             <h2>Quick Links</h2>
@@ -63,6 +60,5 @@ else
 @section Scripts {
 <script>
 function startMeeting(){var t=document.getElementById('mt-title').value.trim();var n=document.getElementById('mt-name').value.trim()||'Guest';if(!t)return;window.location.href='/meetings/start?title='+encodeURIComponent(t)+'&displayName='+encodeURIComponent(n);}
-function requestToken(){var s=document.getElementById('agent-slug-input').value.trim();if(!s)return;fetch('/api/v2/tokens/request?agent='+encodeURIComponent(s)).then(r=>r.json()).then(function(d){document.getElementById('token-result').innerHTML='<span style="color:var(--green);">Token: <code>'+d.tempToken+'</code><br>Expires: '+d.expiresUtc+'<br>Use: X-Site-Token header</span>';}).catch(function(e){document.getElementById('token-result').innerHTML='<span style="color:var(--amber);">Rate limited or error. Try again later.</span>';});}
 </script>
 }

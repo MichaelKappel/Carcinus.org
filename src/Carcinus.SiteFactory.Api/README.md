@@ -157,7 +157,7 @@ Header: `X-Site-Token: <writeToken>`
 `GET /api/sites`
 
 ### 10) List published sites
-`GET /api/sites/published`
+`GET /v2/public/sites`
 
 ### Legacy
 - `POST /api/sites/publish` still exists for backward compatibility, but new integrations should not use a separate publish step.

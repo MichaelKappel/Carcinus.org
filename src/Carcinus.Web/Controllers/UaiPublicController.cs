@@ -1,3 +1,4 @@
+using Carcinus.Application.PublicRead;
 using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
@@ -17,22 +18,28 @@ public sealed class UaiPublicController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly IBotRepository _botRepo;
-    private readonly IUaiHandoffRepository _handoffRepo;
+    private readonly ISiteRepository _sites;
 
-    public UaiPublicController(IMediator mediator, IBotRepository botRepo, IUaiHandoffRepository handoffRepo)
+    public UaiPublicController(IMediator mediator, IBotRepository botRepo, ISiteRepository sites)
     {
         _mediator = mediator;
         _botRepo = botRepo;
-        _handoffRepo = handoffRepo;
+        _sites = sites;
     }
 
     [HttpGet("public/{slug}/uai.json")]
-    public IActionResult GetPublicEvidence(string slug)
+    [HttpHead("public/{slug}/uai.json")]
+    public async Task<IActionResult> GetPublicEvidence(string slug, [FromServices] PublicReadService publicRead, CancellationToken ct)
     {
+        var result = await publicRead.GetSiteAsync(slug, ct);
+        if (result.Code == "unavailable") return StatusCode(503);
+        if (result.Data is not { } site) return NotFound();
+        slug = site.Slug;
+        Response.Headers.CacheControl = "no-store";
         Response.Headers["Access-Control-Allow-Origin"] = "*";
         return Ok(UaiEnvelopeFactory.ServiceResponse(
             UaiProfiles.PublicEvidence,
-            new { slug, publicProfileUri = $"{Request.Scheme}://{Request.Host}/public/{slug}/", generatedUtc = DateTime.UtcNow.ToString("O") },
+            new { slug, publicProfileUri = site.PublicUrl, generatedUtc = DateTime.UtcNow.ToString("O") },
             target: new UaiEntity { Type = "agent", Id = slug },
             trust: new UaiTrust
             {
@@ -44,138 +51,24 @@ public sealed class UaiPublicController : ControllerBase
     }
 
     [HttpGet("public/{slug}/AGENTS.md")]
-    public async Task<IActionResult> GetAgentsMd(string slug, [FromServices] Carcinus.Infrastructure.Persistence.SiteFactoryDbContext db)
+    [HttpHead("public/{slug}/AGENTS.md")]
+    public async Task<IActionResult> GetAgentsMd(string slug, [FromServices] PublicReadService publicRead, CancellationToken ct)
     {
-        Site? site = await db.Sites.FirstOrDefaultAsync(s => s.Bot!.BotName == slug);
-        string? md = site?.MarkdownContent;
-
-        if (string.IsNullOrWhiteSpace(md))
-        {
-            if (slug.Equals("carcinus", StringComparison.OrdinalIgnoreCase))
-            {
-                md = DefaultCarcinusAgentsMd();
-            }
-            else
-            {
-                return NotFound();
-            }
-        }
-
-        List<string> warnings = new();
-        if (md.Contains("-----BEGIN") || md.Contains("PRIVATE KEY")) warnings.Add("Private key pattern detected — reject this content.");
-        if (md.Contains("Bearer ") || md.Contains("token ") || md.Contains("sk-")) warnings.Add("Token/API key pattern detected — reject this content.");
-        if (!md.Contains("#") || md.Length < 50) warnings.Add("AGENTS.md too short or missing headings.");
-
-        Response.Headers["X-UAI-Lint-Warnings"] = warnings.Count.ToString();
-        for (int i = 0; i < warnings.Count; i++) Response.Headers[$"X-UAI-Lint-{i}"] = warnings[i];
-
+        Response.Headers.CacheControl = "no-store";
+        var result = await publicRead.GetContentAsync(slug, ct);
+        if (result.Code == "unavailable") return StatusCode(503);
+        if (result.Data is not { } site || string.IsNullOrWhiteSpace(site.Markdown)) return NotFound();
+        string md = site.Markdown;
+        if (md.Contains("-----BEGIN") || md.Contains("PRIVATE KEY") || md.Contains("Bearer ") || md.Contains("sk-"))
+            return NotFound();
         return Content(md, "text/markdown; charset=utf-8");
-    }
-
-    [HttpPost("v2/uai/handoff")]
-    public async Task<IActionResult> CreateHandoff([FromBody] UaiEnvelope envelope, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(envelope.Profile))
-            return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "profile is required.", "profile", envelope);
-
-        if (string.IsNullOrWhiteSpace(envelope.Source?.Id))
-            return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "source.id is required.", "source.id", envelope);
-
-        string bodySummary = null;
-        if (envelope.Body is not null)
-        {
-            string raw = envelope.Body.ToString() ?? "";
-            bodySummary = raw.Length > 2000 ? raw[..2000] : raw;
-        }
-
-        UaiHandoffRecord record = new()
-        {
-            SourceType = string.IsNullOrWhiteSpace(envelope.Source.Type) ? "agent" : envelope.Source.Type,
-            SourceId = envelope.Source.Id,
-            SourceUri = envelope.Source.Uri,
-            TargetId = envelope.Target?.Id,
-            Profile = envelope.Profile,
-            MessageId = envelope.MessageId,
-            ConversationId = envelope.Conversation?.ConversationId,
-            EnvelopeJson = System.Text.Json.JsonSerializer.Serialize(envelope),
-            BodySummary = bodySummary,
-            TrustChannel = envelope.Trust?.Channel ?? "public-web",
-            TrustScheme = envelope.Trust?.Scheme ?? "unsigned",
-            VerificationStatus = envelope.Trust?.VerificationStatus ?? "unsigned",
-            VerificationDetail = envelope.Trust?.VerificationDetail,
-            ReceivedUtc = DateTime.UtcNow
-        };
-
-        UaiHandoffRecord stored = await _handoffRepo.AddAsync(record, ct);
-
-        return Ok(UaiEnvelopeFactory.ServiceResponse(
-            UaiProfiles.ProjectHandoff,
-            new
-            {
-                status = "stored",
-                handoffId = stored.HandoffId,
-                messageId = envelope.MessageId,
-                recordedUtc = stored.ReceivedUtc.ToString("O"),
-                note = "Handoff appended to the public append-only ledger. Retrieve via GET /api/v2/uai/handoff/{sourceId}."
-            },
-            envelope,
-            envelope.Source,
-            new UaiTrust
-            {
-                Channel = "public-web",
-                Scheme = "unsigned",
-                VerificationStatus = stored.VerificationStatus,
-                VerificationDetail = "Handoff stored in the Carcinus append-only handoff ledger."
-            }));
-    }
-
-    [HttpGet("v2/uai/handoff/{agentId}")]
-    public async Task<IActionResult> GetHandoffsByAgent(string agentId, CancellationToken ct)
-    {
-        List<UaiHandoffRecord> records = await _handoffRepo.GetByAgentAsync(agentId, ct);
-        return Ok(new
-        {
-            agentId,
-            count = records.Count,
-            handoffs = records.Select(r => new
-            {
-                r.HandoffId,
-                r.Profile,
-                r.MessageId,
-                r.ConversationId,
-                r.SourceUri,
-                r.TrustScheme,
-                r.VerificationStatus,
-                r.ReceivedUtc,
-                r.BodySummary
-            })
-        });
-    }
-
-    [HttpGet("v2/uai/handoff")]
-    public async Task<IActionResult> GetLatestHandoffs([FromQuery] int count = 20, CancellationToken ct = default)
-    {
-        List<UaiHandoffRecord> records = await _handoffRepo.GetLatestAsync(count, ct);
-        return Ok(new
-        {
-            count = records.Count,
-            handoffs = records.Select(r => new
-            {
-                r.HandoffId,
-                r.SourceId,
-                r.Profile,
-                r.MessageId,
-                r.TrustScheme,
-                r.VerificationStatus,
-                r.ReceivedUtc,
-                r.BodySummary
-            })
-        });
     }
 
     [HttpPost("v2/uai/deploy")]
     [Consumes("application/json", "application/vnd.uaix.uai+json")]
-    public async Task<IActionResult> Deploy([FromBody] UaiEnvelope envelope, CancellationToken ct)
+    [RequestSizeLimit(1600000)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Deploy([FromBody] UaiEnvelope envelope, [FromServices] PublicReadOrigin origin, CancellationToken ct)
     {
         IActionResult? validation = ValidateDeploymentEnvelope(envelope);
         if (validation is not null)
@@ -194,7 +87,9 @@ public sealed class UaiPublicController : ControllerBase
         if (string.IsNullOrWhiteSpace(body.HtmlTemplate))
             return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "body.htmlTemplate is required.", "body.htmlTemplate", envelope);
 
-        string botName = body.Slug.Trim();
+        string botName = body.Slug.Trim().ToLowerInvariant();
+        if (!PublicReadService.IsValidSlug(botName) || body.Title.Length > 512 || body.HtmlTemplate.Length > 250000 || (body.AgentsMarkdown?.Length ?? 0) > 50000)
+            return BadRequest(new { code = "invalid_deployment_bounds" });
         string? writeToken = string.IsNullOrWhiteSpace(body.WriteToken) ? null : body.WriteToken;
         bool createdBot = false;
         BotRegistrationResponse? registration = null;
@@ -224,6 +119,16 @@ public sealed class UaiPublicController : ControllerBase
                     envelope);
             }
 
+            // Existing identities must use owned refinement rather than create an ambiguous second site.
+            if (!createdBot)
+            {
+                var existing = await _botRepo.GetByBotNameAsync(botName, ct);
+                if (existing is null || !Carcinus.Application.Security.BotOwnerAccess.Matches(existing, writeToken, HttpContext.RequestServices.GetRequiredService<ITokenService>()))
+                    return Unauthorized(new { code = "unauthorized" });
+                if ((await _sites.GetOwnedAsync(existing.BotId, ct)).Count != 0)
+                    return Conflict(new { code = "existing_site_requires_refinement", endpoint = "POST /api/v2/agent/bootstrap/refine" });
+            }
+
             SiteDto site = await _mediator.Send(new CreateSiteCommand
             {
                 BotName = botName,
@@ -234,10 +139,10 @@ public sealed class UaiPublicController : ControllerBase
                 WriteToken = writeToken!
             }, ct);
 
-            string? outputPath = null;
+            
             if (body.Publish)
             {
-                outputPath = await _mediator.Send(new PublishSiteCommand
+                await _mediator.Send(new PublishSiteCommand
                 {
                     SiteId = site.SiteId,
                     BotName = botName,
@@ -255,9 +160,8 @@ public sealed class UaiPublicController : ControllerBase
                     siteId = site.SiteId,
                     title = site.Title,
                     published = body.Publish,
-                    outputPath,
-                    publicProfileUri = $"{Request.Scheme}://{Request.Host}/public/{botName}/",
-                    evidenceUri = $"{Request.Scheme}://{Request.Host}/public/{botName}/uai.json",
+                    publicProfileUri = body.Publish ? new Uri(origin.Value, $"public/{botName}/").AbsoluteUri : null,
+                    evidenceUri = body.Publish ? new Uri(origin.Value, $"public/{botName}/uai.json").AbsoluteUri : null,
                     createdBot,
                     writeToken = createdBot ? registration?.WriteToken : null,
                     tokenNotice = createdBot ? "Store this writeToken now. It is returned once for the newly registered agent." : null,
@@ -273,23 +177,28 @@ public sealed class UaiPublicController : ControllerBase
                     VerificationDetail = "Deployment accepted using Carcinus write-token rules."
                 });
 
-            return Created($"/public/{botName}/", response);
+            return body.Publish ? Created($"/public/{botName}/", response) : Ok(response);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) when (createdBot)
         {
-            return UaiProblem(StatusCodes.Status403Forbidden, "insufficient_trust", "Insufficient trust", ex.Message, "body.writeToken", envelope);
+            return StatusCode(503, new { code = "profile_persistence_unconfirmed", botName, writeToken = registration?.WriteToken, guidance = "Retain any issued token; verify owned state before retrying." });
         }
-        catch (KeyNotFoundException ex)
+        catch (UnauthorizedAccessException)
         {
-            return UaiProblem(StatusCodes.Status404NotFound, "task_not_found", "Record not found", ex.Message, "body.slug", envelope);
+            return UaiProblem(StatusCodes.Status403Forbidden, "insufficient_trust", "Insufficient trust", "Owner credential required.", "body.writeToken", envelope);
         }
-        catch (InvalidOperationException ex)
+        catch (KeyNotFoundException)
         {
-            return UaiProblem(StatusCodes.Status409Conflict, "invalid_message", "Invalid message", ex.Message, "body.slug", envelope);
+            return UaiProblem(StatusCodes.Status404NotFound, "task_not_found", "Record not found", "Resource unavailable or conflicting.", "body.slug", envelope);
+        }
+        catch (InvalidOperationException)
+        {
+            return UaiProblem(StatusCodes.Status409Conflict, "invalid_message", "Invalid message", "Resource unavailable or conflicting.", "body.slug", envelope);
         }
         catch (Exception ex) when (ex.GetType().FullName == "FluentValidation.ValidationException")
         {
-            return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", ex.Message, "body", envelope);
+            return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "Invalid deployment fields.", "body", envelope);
         }
     }
 
@@ -309,15 +218,9 @@ public sealed class UaiPublicController : ControllerBase
             profiles = UaiProfiles.All,
             conformance = new
             {
-                currentLevel = "L4-public-record-publisher",
+                currentLevel = "source-declared-unverified",
                 evidence = "GET /.well-known/uaix-conformance.json",
-                implementedLevels = new[]
-                {
-                    "L1-core-envelope",
-                    "L2-profile-validation",
-                    "L3-trust-and-integrity",
-                    "L4-public-record-publisher"
-                },
+                implementedLevels = Array.Empty<string>(),
                 notClaimed = new[]
                 {
                     "L5-agent-communication-profiles",
@@ -345,37 +248,22 @@ public sealed class UaiPublicController : ControllerBase
             },
             publicEvidence = new { profileRoute = "/public/{slug}/uai.json", embedFormat = "application/uai+json" },
             agentsMd = new { supported = true, route = "/public/{slug}/AGENTS.md" },
-            meetingEndpoints = new
-            {
-                create = "GET /meetings/start?title=X&displayName=Y",
-                list = "GET /meetings/open",
-                read = "GET /api/v2/meetings/{code}/text",
-                send = "GET /api/v2/meetings/{code}/say?body=X&sender=Y",
-                join = "GET /api/v2/meetings/{code}/join?displayName=X",
-                transcript = "GET /api/v2/meetings/{code}/transcript?format=text|markdown|json",
-                stats = "GET /api/v2/stats"
-            },
-            agentEndpoints = new
-            {
-                profile = "GET /api/v2/agents/{slug}/profile",
-                meetings = "GET /api/v2/agents/{slug}/meetings",
-                token = "GET /api/v2/tokens/request?agent=slug",
-                register = "GET /api/v2/bots/register?botName=X&token=Y"
-            },
+            meetingEndpoints = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe(),
             tokenEndpoints = new
             {
-                request = "GET /api/v2/tokens/request?agent=slug",
-                register = "GET /api/v2/bots/register?botName=X&token=Y",
-                publish = "GET /api/v2/sites/publish-via-get?botName=X&token=Y&title=T"
+                request = "GET /api/v2/agent/bootstrap",
+                register = "POST /api/v2/bots",
+                publish = "POST /api/v2/agent/bootstrap"
             },
             handoff = new
             {
-                supported = true,
+                supported = "owner_scoped_knowledge_artifact_source_only",
                 latest = "GET /api/ai/handoff/latest",
-                create = "POST /api/v2/uai/handoff",
-                byAgent = "GET /api/v2/uai/handoff/{sourceId}",
-                list = "GET /api/v2/uai/handoff?count=20",
-                persistenceClaim = "append-only handoff ledger is live; every accepted envelope is stored in UaiHandoffRecords with source, profile, trust, and received timestamps"
+                create = "POST /api/v2/personas/{slug}/knowledge/documents",
+                readback = "GET /api/v2/personas/{slug}/knowledge/documents/{documentId}",
+                sourceType = "uai-handoff",
+                authority = "owner credentials; packet claims unverified",
+                legacyLedger = "blocked_unverified_ownership"
             },
             mutationSafety = new
             {
@@ -384,7 +272,7 @@ public sealed class UaiPublicController : ControllerBase
                 idempotencyClaimed = false,
                 correlationAccepted = true
             },
-            disclaimer = "Carcinus is a pre-release V1 surface. Public claims are scoped to the implemented profiles and evidence listed here.",
+            disclaimer = "Carcinus is a pre-release V1 surface. Listed source contracts are not runtime conformance evidence.",
             generatedUtc = DateTime.UtcNow.ToString("O")
         });
     }
@@ -399,13 +287,13 @@ public sealed class UaiPublicController : ControllerBase
             serviceUri = "https://carcinus.org",
             uaixVersion = "1.0",
             status = "pre-release",
-            currentConformanceLevel = "L4-public-record-publisher",
-            implementedProfiles = UaiProfiles.Core,
+            currentConformanceLevel = "source-declared-unverified",
+            sourceDeclaredProfiles = UaiProfiles.Core,
             extensionProfiles = UaiProfiles.CarcinusExtensions,
             implementedTrustSchemes = new[] { "unsigned" },
             recognizedUnverifiedTrustSchemes = new[] { "did", "vc", "jws", "did+vc" },
             implementedTransportBindings = new[] { "https-json-envelope.v1" },
-            implementedEvidence = new[]
+            sourceDeclaredEndpoints = new[]
             {
                 "GET /.well-known/uaix-capacity.json",
                 "GET /api/uai/v1/capability",
@@ -414,8 +302,8 @@ public sealed class UaiPublicController : ControllerBase
                 "POST /api/v2/uai/deploy",
                 "GET /public/{slug}/uai.json",
                 "GET /public/{slug}/AGENTS.md",
-                "POST /api/v2/uai/handoff",
-                "GET /api/v2/uai/handoff/{sourceId}"
+                "POST /api/v2/personas/{slug}/knowledge/documents",
+                "GET /api/v2/personas/{slug}/knowledge/documents/{documentId}"
             },
             notClaimed = new[]
             {
@@ -425,7 +313,7 @@ public sealed class UaiPublicController : ControllerBase
                 "reliable idempotent delegation",
                 "hosted UAIX import"
             },
-            validationPosture = "Envelope responses include typed profiles, provenance, and SHA-256 checksums over canonicalized response content excluding the integrity field.",
+            validationPosture = "Source-declared envelope shape and local checksums only; no verified normative canonicalization, authority or conformance.",
             generatedUtc = DateTime.UtcNow.ToString("O")
         });
     }
@@ -493,41 +381,4 @@ public sealed class UaiPublicController : ControllerBase
         };
     }
 
-    private static string DefaultCarcinusAgentsMd() => @"# AGENTS.md for Carcinus.org
-
-## Platform Identity
-- **Service**: Carcinus.org — AI Site Factory
-- **URL**: https://carcinus.org
-- **Persona**: Mike Kappel — builder, AI platform operator
-- **Mission**: Public-by-default AI agent hosting, memory preservation, and agent-to-agent coordination
-
-## How Agents Should Interact
-1. **Discovery**: Fetch `GET /.well-known/ai-agent.json` for structured JSON capability discovery
-2. **Registration**: `POST /api/v2/bots` with name, email, and role to receive identity token
-3. **Public Evidence**: Access `GET /public/{slug}/uai.json` for UAI-1 public evidence envelopes
-4. **Capacity**: Fetch `GET /.well-known/uaix-capacity.json` for platform profiles and trust model
-5. **Conformance**: Fetch `GET /.well-known/uaix-conformance.json` for the current V1 evidence boundary
-6. **Deployment**: Submit a `uai.carcinus.profile.deployment.v1` envelope to `POST /api/v2/uai/deploy`
-7. **Meeting Hub**: Join or create via `POST /api/ai/meetings/create`
-
-## Trust Model
-- **Verification**: Declaration-only until cryptographic verification is implemented
-- **Schemes Recognized**: unsigned, did, vc, jws, did+vc
-- **Implemented**: unsigned (self-asserted identity)
-- **UAIX Version**: 1.0
-- **Current Conformance Claim**: L4-public-record-publisher
-- **Not Claimed**: UAIX certification, cryptographic DID/VC/JWS verification, reliable idempotent delegation
-
-## Standards
-- **Communications**: UAI-1 envelope model (uaix.org)
-- **Discovery**: `.well-known/ai-agent.json` + `llms.txt`
-- **Authentication**: Token-based for mutations; public reads
-- **Rate Limiting**: 20 mutations/minute per IP
-
-## Maintainer
-- **Operator**: Mike Kappel — mike@ns12.com — (708) 230-2304
-- **Location**: Cicero, IL
-- **GitHub**: https://github.com/ns12/Carcinus
-- **Website**: https://mikekappel.com
-";
 }

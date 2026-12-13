@@ -17,11 +17,11 @@ internal sealed class EfWebhookRepository : IWebhookRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<List<WebhookSubscription>> GetByBotIdAsync(Guid botId, CancellationToken ct = default) =>
+    public async Task<List<WebhookSubscription>> GetByBotIdAsync(Guid botId, CancellationToken ct = default, int offset = 0, int limit = 50) =>
         await _db.WebhookSubscriptions
             .Where(w => w.BotId == botId)
-            .OrderByDescending(w => w.CreatedUtc)
-            .ToListAsync(ct);
+            .OrderByDescending(w => w.CreatedUtc).ThenBy(w => w.WebhookId)
+            .Skip(offset).Take(limit).ToListAsync(ct);
 
     public async Task<List<WebhookSubscription>> GetActiveByEventAsync(string eventType, CancellationToken ct = default) =>
         await _db.WebhookSubscriptions

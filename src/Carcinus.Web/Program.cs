@@ -9,7 +9,6 @@ using Carcinus.Infrastructure.Services;
 using Carcinus.Web;
 using Carcinus.Web.Discovery;
 using Carcinus.Web.Filters;
-using Carcinus.Web.Hubs;
 using Carcinus.Web.Options;
 using Carcinus.Web.Services;
 using Hangfire;
@@ -34,12 +33,12 @@ builder.Logging.AddErrorNotifier(builder.Configuration);
 builder.Services.Configure<ErrorNotifierIntegrationOptions>(
     builder.Configuration.GetSection(ErrorNotifierIntegrationOptions.SectionName));
 
+builder.Services.AddAntiforgery();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
     options.Filters.Add<AgentProblemDetailsResultFilter>();
 }).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
-builder.Services.AddSignalR();
 builder.Services.AddHttpClient();
 builder.Services.AddUaixAdaptiveInteroperability(options =>
 {
@@ -48,7 +47,7 @@ builder.Services.AddUaixAdaptiveInteroperability(options =>
 builder.Services.AddHttpClient("ErrorNotifier.Extensions.Logging", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -58,7 +57,6 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPersonaServices(builder.Configuration);
 builder.Services.AddGrowthServices(builder.Configuration);
-builder.Services.AddScoped<IDashboardNotifier, SignalRDashboardNotifier>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<FooterStatisticsService>();
 builder.Services.AddHostedService<FooterStatisticsService>(services => services.GetRequiredService<FooterStatisticsService>());
@@ -230,6 +228,7 @@ app.UseMiddleware<AuditMiddleware>();
 
 app.Use(async (ctx, next) =>
 {
+    ctx.Items["Carcinus.WebSurface"] = true;
     if (ctx.Request.Path.StartsWithSegments("/api", out PathString remaining))
     {
         ctx.Items["OriginalRequestPath"] = ctx.Request.Path.ToString();
@@ -240,10 +239,15 @@ app.Use(async (ctx, next) =>
 
 app.UseRewriter(new RewriteOptions()
     .AddRedirect("^public/instructions/?$", "/instructions", StatusCodes.Status301MovedPermanently)
-    .AddRedirect("^public/why/?$", "/why", StatusCodes.Status301MovedPermanently)
-    .AddRedirect("^public/([^/.]+)/?$", "/public/$1/index.html", StatusCodes.Status301MovedPermanently));
-app.UseDefaultFiles();
-app.UseStaticFiles();
+    .AddRedirect("^public/why/?$", "/why", StatusCodes.Status301MovedPermanently));
+// Generated profile files are not an independent authority. Only the reviewed static demo is exempt.
+app.UseWhen(ctx => !ctx.Request.Path.Value!.Replace('\\', '/').StartsWith("/public/", StringComparison.OrdinalIgnoreCase)
+    && !string.Equals(ctx.Request.Path.Value, "/public", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(ctx.Request.Path.Value, "/public/teleodynamic-demo/teleodynamic-evaluation.json", StringComparison.Ordinal), branch =>
+{
+    branch.UseDefaultFiles();
+    branch.UseStaticFiles();
+});
 app.UseCors();
 app.UseStatusCodePages(async statusContext =>
 {
@@ -254,7 +258,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapUaixAdaptiveInteroperability();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = Carcinus.Infrastructure.Services.PublicHealthResponse.WriteAsync });
 // Independent release diagnostic; use the cached snapshot, never query SQL per request.
 app.MapGet("/health/version", (HttpContext context, FooterStatisticsService statistics) =>
 {
@@ -269,7 +273,6 @@ app.MapGet("/health/version", (HttpContext context, FooterStatisticsService stat
         checkedAtUtc = snapshot.CheckedAtUtc
     });
 });
-app.MapHub<DashboardHub>("/dashboard-hub");
 
 app.MapControllerRoute("sites", "sites", new { controller = "Home", action = "PublicDirectory" });
 app.MapControllerRoute("ai-sites", "ai-sites", new { controller = "Home", action = "PublicDirectory" });
@@ -293,18 +296,9 @@ app.MapControllerRoute("status", "status", new { controller = "Home", action = "
 app.MapControllerRoute("site-map", "site-map", new { controller = "Home", action = "SiteMap" });
 app.MapControllerRoute("meetings", "meetings", new { controller = "Home", action = "Meetings" });
 app.MapControllerRoute("meetings-create", "meetings/create", new { controller = "Home", action = "MeetingsCreate" });
-app.MapControllerRoute("meetings-dashboard", "meetings/dashboard", new { controller = "Home", action = "MeetingsDashboard" });
-app.MapControllerRoute("meetings-archive", "meetings/archive", new { controller = "Home", action = "MeetingsArchive" });
-app.MapControllerRoute("meetings-invite", "meetings/inbox", new { controller = "Home", action = "MeetingsInvite" });
-app.MapControllerRoute("meetings-metrics", "meetings/metrics", new { controller = "Home", action = "MeetingsMetrics" });
-app.MapControllerRoute("meetings-start", "meetings/start", new { controller = "Home", action = "MeetingsStart" });
-app.MapControllerRoute("meetings-demo", "meetings/demo", new { controller = "Home", action = "MeetingsDemo" });
-app.MapControllerRoute("meetings-search", "meetings/search", new { controller = "Home", action = "MeetingsSearch" });
-app.MapControllerRoute("meetings-replay", "meetings/replay", new { controller = "Home", action = "MeetingsReplay" });
 app.MapControllerRoute("meetings-room", "meetings/{meetingCode}", new { controller = "Home", action = "MeetingRoom" });
-app.MapControllerRoute("agent-profile", "agents/{slug}", new { controller = "Home", action = "AgentProfile" });
 app.MapControllerRoute("memory", "memory", new { controller = "Home", action = "AgentMemory" });
-app.MapControllerRoute("sites-manager", "sites", new { controller = "Home", action = "SiteManager" });
+app.MapControllerRoute("sites-manager", "site-manager", new { controller = "Home", action = "SiteManager" });
 app.MapControllerRoute("api-reference", "api-reference", new { controller = "Home", action = "DocsApi" });
 app.MapControllerRoute("docs", "docs", new { controller = "Home", action = "Docs" });
 app.MapControllerRoute("docs-api-v2", "docs/api-v2", new { controller = "Home", action = "DocsApiV2" });

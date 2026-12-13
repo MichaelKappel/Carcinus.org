@@ -21,7 +21,6 @@ public sealed class CapabilityController : ControllerBase
     [HttpGet("capability")]
     public IActionResult GetCapability()
     {
-        var agentCapability = Request.Headers["X-Agent-Capability"].FirstOrDefault() ?? "L0";
         var issuedAt = DateTimeOffset.UtcNow;
 
         var envelope = new UaiEnvelopeDto
@@ -36,7 +35,7 @@ public sealed class CapabilityController : ControllerBase
                 service = new
                 {
                     name = "Carcinus SiteFactory API",
-                    version = "v1.0.0-pre",
+                    version = "1.0.0",
                     public_contract = "V1",
                     release_status = "pre-release",
                     type = "runtime-api"
@@ -63,7 +62,7 @@ public sealed class CapabilityController : ControllerBase
                 },
                 conformance = new
                 {
-                    current_claim = "L1-core-envelope",
+                    current_claim = "source-declared-unverified",
                     scope = "SiteFactory API capability statement only",
                     canonical_public_claim = "https://carcinus.org/.well-known/uaix-conformance.json",
                     not_claimed = new[]
@@ -72,16 +71,10 @@ public sealed class CapabilityController : ControllerBase
                         "L3-async-workflow on this API surface",
                         "L4-public-record-publisher on this API surface",
                         "UAIX certification",
-                        "retired agent-profile-family support"
+                        "retired agent-profile-family support", "normative canonicalization"
                     }
                 },
-                agent_access = new
-                {
-                    detected_level = agentCapability,
-                    static_html = "https://carcinus.org/ai/",
-                    structured_json = "https://carcinus.org/.well-known/ai-agent.json",
-                    public_exchange = "https://carcinus.org/api/uai/v1/exchange"
-                },
+                adoption = Carcinus.Application.Discovery.CapabilityAdoption.Describe(false),
                 controls = new
                 {
                     idempotency_supported = false,

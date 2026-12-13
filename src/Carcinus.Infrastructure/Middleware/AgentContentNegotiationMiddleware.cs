@@ -20,7 +20,6 @@ public sealed partial class AgentContentNegotiationMiddleware
         "Amazonbot",
         "OmgiliBot", "Omgili",
         string.Concat("Face", "bookBot"), "Meta",
-        "Mozilla/5.0 AppleWebKit"
     ];
 
     private static readonly HashSet<string> KnownContentTypes =
@@ -44,7 +43,7 @@ public sealed partial class AgentContentNegotiationMiddleware
 
         if (!string.IsNullOrEmpty(userAgent) && IsAgentRequest(userAgent))
         {
-            var agentKey = $"agent:{userAgent.GetHashCode()}";
+            var agentKey = $"agent:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
             if (!rateLimiter.IsAllowed(agentKey, 60, TimeSpan.FromMinutes(1)))
             {
                 context.Response.StatusCode = 429;
@@ -52,20 +51,15 @@ public sealed partial class AgentContentNegotiationMiddleware
                 return;
             }
 
-            var accept = context.Request.Headers.Accept.ToString();
-            if (string.IsNullOrEmpty(accept) || accept.Contains("*/*"))
-            {
-                context.Request.Headers.Accept = "text/markdown, text/plain, application/json";
-            }
-
-            _logger.LogInformation("Agent request detected: {UserAgent}", userAgent);
+            // A user-agent string cannot determine the representation the caller can parse.
+            // Respect the original Accept header and avoid logging raw caller-controlled strings.
         }
 
         if (!string.IsNullOrEmpty(userAgent) && IsAgentRequest(userAgent))
         {
             context.Response.OnStarting(() =>
             {
-                context.Response.Headers["X-Agent-Negotiation"] = "true";
+                context.Response.Headers["X-Agent-Negotiation"] = "heuristic_only";
                 return Task.CompletedTask;
             });
         }

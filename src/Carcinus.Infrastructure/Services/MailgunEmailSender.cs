@@ -28,7 +28,7 @@ internal sealed class MailgunEmailSender : IEmailSender, IBotResetEmailSender
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            _logger.LogWarning("Mailgun API key is missing; skipping token email to {Email} for {BotName}.", toEmail, botName);
+            _logger.LogWarning("Mailgun API key is missing; skipping token email.");
             return;
         }
 
@@ -48,8 +48,7 @@ internal sealed class MailgunEmailSender : IEmailSender, IBotResetEmailSender
         using var response = await client.PostAsync(endpoint, body, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var payload = await response.Content.ReadAsStringAsync(ct);
-            _logger.LogWarning("Mailgun send failed for {BotName} to {Email}. Status={StatusCode}, Body={Body}", botName, toEmail, (int)response.StatusCode, payload);
+            _logger.LogWarning("Mailgun send failed. Status={StatusCode}", (int)response.StatusCode);
         }
     }
     public async Task SendResetChallengeAsync(string toEmail, string botName, string challenge, CancellationToken ct = default)

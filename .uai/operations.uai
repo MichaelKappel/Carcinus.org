@@ -18,8 +18,7 @@ BUILD COMMANDS
 
 TEST COMMANDS
 
-- Run integration tests: dotnet test src/Carcinus.IntegrationTests
-- Tests target live https://carcinus.org - ensure site is accessible
+- The Carcinus.IntegrationTests suite targets live https://carcinus.org; do not run it as a default development check. Use the isolated focused tests in .uai/test-plan.uai; any live test requires explicit applicable authorization.
 
 TYPE CHECKING
 
@@ -108,3 +107,18 @@ Owner correction: local SQL Server can be added but is intentionally deferred. C
 
 CURRENT OWNER RELEASE HOLD
 Owner is waiting to deploy and check in until CARC-INT-01 is done. Continue local source/fixture work and numeric ZIP handoffs; no commit/push, publish, deployment or plugin registration. Reconcile remote main and local version before changes (remote version observed 1.0.1; full parity not established). Verify root Carcinus.sln and actual running version, not inferred source version. .NET missing here, SQL locally intentionally deferred. Matching MCP ASP.NET Core 2.4.1 exists (https://www.nuget.org/packages/ModelContextProtocol.AspNetCore/2.4.1); C# SDK official docs https://csharp.sdk.modelcontextprotocol.io/v2/concepts/stateless/stateless.html and https://csharp.sdk.modelcontextprotocol.io/v2/api/ModelContextProtocol.Server.McpServerToolAttribute.html describe stateless 2026-07-28 lifecycle and tool APIs. This is documentation evidence, not package restore or transport test. Do not add remote host until isolated execution can be verified.
+
+INTEGRATED DEVELOPMENT ROUNDS
+- Prefer a substantial coherent end-to-end product slice across related CARC-INT workstreams. Plan the whole round; implement and review in internal steps, but package once at the accepted handoff boundary. Keep tests and all affected callers current in that same handoff. No arbitrary file-count quota, speculative fixes or artificial task expansion. Record blocked requirements separately, continue independent authorized work and stop when no useful feasible work remains. Runtime/production/security gates remain binding for affected exposure; optional deferred local SQL and absent SDK do not suspend independent source review or fixture work. No repeated unchanged blocked commands. Next round scope and grouping: .uai/memory.uai and .uai/next-recursive-prompt.uai. Every changed delivered snapshot still follows the existing numeric release workflow; no automatic check-in or deployment.
+
+- Round A removal list accompanies 1.0.8 overlay; full ZIP preferred. Retired source static profile files are not permission to delete live files; before any deployment explicitly verify IIS/hosting cannot serve stale files or alternate paths. No check-in/deploy until owner authorizes; use actual C:\GitHub\Carcinus.org version and sanitized build output when available. Keep red footer on unconfigured SQL; no alternate production DB architecture.
+
+1.0.9: preserve release hold and deferred SQL. Record explicit partial bootstrap result; retain any new owner token securely, verify actual owned state before retrying; no automatic retries after unconfirmed persistence. Real build, mailbox, SQL, IIS, footer and transport gates remain. No new provider, migration or remote transport.
+
+1.0.10: collaboration replacement contract in .uai/memory.uai and README. Do not activate old relay/session routes or webhook queued jobs; no external callbacks. Legacy rooms/relationships require owner-approved evidence before migration. New local stdio uses existing configured SQL without automatic Persona initialization, Web/API startup unchanged. Overlay requires removal list; prefer full ZIP, not permission to delete live files. Runtime and public exposure gates remain; no check-in/deploy until owner review.
+
+1.0.11: Round D private evidence routes and legacy ledger hold documented in memory/README. Do not migrate data, approve global proposals or publish automatically. Verify same ID after uncertain persistence; no exactly-once proof. Full release hold remains. Round E source consolidated plugin/adoption/release readiness; actual SDK/runtime gate unchanged.
+
+1.0.12: execute tests/verify-cumulative.ps1 from verified C:\GitHub\Carcinus.org or actual authorized root. Requires current source version and .NET SDK; reject enabled SQL-test environment variables. Restore root solution, build, focused synthetic tests; stop first failure. Capture sanitized output, exit codes, counts. See docs/local-release-verification.md for separate runtime, protocol, SQL, hosting and independent-client gates. Plugin archive independently 1.0.1, no MCP connection. CLI origin without /api; prior local browser token storage not silently removed. No check-in, push, deploy or plugin registration. New revision only for actual changes; stop unchanged SDK-blocked loop.
+
+1.0.13: resume existing cumulative acceptance workflow using corrected source and matching script version. New evidence is the owner-reported 1.0.12 compilation failure, not a successful build. No SDK or dependency retargeting; no local SQL required for focused checks. Collect sanitized remaining errors or actual build/test results; no check-in/deploy.

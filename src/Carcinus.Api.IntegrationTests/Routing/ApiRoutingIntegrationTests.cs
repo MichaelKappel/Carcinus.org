@@ -1,3 +1,4 @@
+using Carcinus.Application.PublicRead;
 using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.Queries.Sites;
@@ -22,6 +23,10 @@ public sealed class ApiRoutingIntegrationTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddScoped<IPublicSiteReadRepository, Carcinus.Infrastructure.PublicRead.EfPublicSiteReadRepository>();
+        services.AddSingleton(Substitute.For<IPublicTemplateIndex>());
+        services.AddSingleton(PublicReadService.ParseOrigin(null));
+        services.AddScoped<PublicReadService>();
         services.AddDbContext<SiteFactoryDbContext>(o =>
             o.UseInMemoryDatabase($"RoutingTest_{Guid.NewGuid()}"));
 
@@ -148,9 +153,7 @@ public sealed class ApiRoutingIntegrationTests : IDisposable
         var site = await _mediator.Send(new CreateSiteCommand { BotName = name, Title = "LLM", Description = "Desc", HtmlTemplate = "<html></html>", WriteToken = token });
         await _mediator.Send(new PublishSiteCommand { SiteId = site.SiteId, BotName = name, WriteToken = token });
 
-        var result = await new GetLlmstxtQueryHandler(
-            _provider.GetRequiredService<Carcinus.Domain.Interfaces.ISiteRepository>()
-        ).Handle(new GetLlmstxtQuery(), default);
+        var result = await _mediator.Send(new GetLlmstxtQuery());
 
         result.ContentType.Should().Be("text/markdown");
         result.Content.Should().Contain("LLM");

@@ -6,6 +6,8 @@ public interface ISiteRepository
 {
     Task<Site?> GetByBotNameAsync(string botName, CancellationToken ct = default);
     Task<Site?> GetByIdAsync(Guid siteId, CancellationToken ct = default);
+    Task<bool> HasCurrentSiteAsync(Guid botId, CancellationToken ct = default);
+    Task<List<Site>> GetOwnedAsync(Guid botId, CancellationToken ct = default);
     Task<List<Site>> GetAllAsync(CancellationToken ct = default);
     Task<List<Site>> GetPublishedAsync(CancellationToken ct = default);
     Task AddAsync(Site site, CancellationToken ct = default);

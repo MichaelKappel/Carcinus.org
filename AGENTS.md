@@ -28,7 +28,7 @@ Follow `.uai/startup-packet.uai` for the required order. Use `.uai/index.uai` fo
 
 ## Verification
 
-- Full .NET suite: `dotnet test src/Carcinus.slnx --no-restore`
+- Full root solution: `dotnet restore Carcinus.sln`, then `dotnet build Carcinus.sln --no-restore`; run only isolated targeted tests per `.uai/test-plan.uai` (no broad production-targeting integration suite).
 - Discovery smoke: `node tests/agent-self-discovery-test.js`
 - Diff hygiene: `git diff --check`
 

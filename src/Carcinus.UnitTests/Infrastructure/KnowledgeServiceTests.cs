@@ -23,9 +23,8 @@ public sealed class KnowledgeIngestionServiceTests
 
         result.Title.Should().Be("My Doc");
         result.SourceType.Should().Be("markdown");
-        result.ChunkCount.Should().Be(2);
-        await _repo.Received(1).AddDocumentAsync(Arg.Any<KnowledgeDocument>(), Arg.Any<CancellationToken>());
-        await _repo.Received(1).AddChunksAsync(Arg.Any<IEnumerable<KnowledgeChunk>>(), Arg.Any<CancellationToken>());
+        result.ChunkCount.Should().Be(1);
+        await _repo.Received(1).AddDocumentAsync(Arg.Is<KnowledgeDocument>(d => d.Chunks.Count == 1), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -45,7 +44,7 @@ public sealed class KnowledgeIngestionServiceTests
         Guid kbId = Guid.NewGuid();
         List<KnowledgeChunk> chunks =
         [
-            new() { ChunkId = Guid.NewGuid(), DocumentId = Guid.NewGuid(), ChunkText = "Content about testing" }
+            new() { ChunkId = Guid.NewGuid(), DocumentId = Guid.NewGuid(), ChunkText = "Content about testing", Document = new KnowledgeDocument { KnowledgeBaseId = kbId } }
         ];
         _repo.SearchChunksAsync(kbId, "testing", 10, false, Arg.Any<CancellationToken>()).Returns(chunks);
 
@@ -57,25 +56,21 @@ public sealed class KnowledgeIngestionServiceTests
     }
 
     [Fact]
-    public async Task Query_EmptyQuery_ReturnsEmpty()
+    public async Task Query_EmptyQuery_Rejected()
     {
         Guid kbId = Guid.NewGuid();
         _repo.SearchChunksAsync(kbId, "", 10, false, Arg.Any<CancellationToken>()).Returns([]);
 
         KnowledgeQueryRequest req = new("", 10);
-        KnowledgeQueryResponse response = await _svc.QueryAsync(kbId, req);
-
-        response.Results.Should().BeEmpty();
+        await Assert.ThrowsAsync<ArgumentException>(() => _svc.QueryAsync(kbId, req));
     }
 
     [Fact]
-    public async Task IngestDocument_EmptyContent_NoChunks()
+    public async Task IngestDocument_EmptyContent_Rejected()
     {
         IngestDocumentRequest req = new("Empty Doc", "", "text");
 
-        KnowledgeDocumentDto result = await _svc.IngestDocumentAsync(Guid.NewGuid(), req);
-
-        result.ChunkCount.Should().Be(0);
+        await Assert.ThrowsAsync<ArgumentException>(() => _svc.IngestDocumentAsync(Guid.NewGuid(), req));
     }
 }
 

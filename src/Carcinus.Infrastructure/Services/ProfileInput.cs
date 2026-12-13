@@ -1,0 +1,41 @@
+using System.Net.Mail;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Carcinus.Application.PublicRead;
+
+namespace Carcinus.Infrastructure.Services;
+
+public static class ProfileInput
+{
+    public static string NormalizeIdentity(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 128) return "";
+        var slug = Regex.Replace(value.Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        return PublicReadService.IsValidSlug(slug) ? slug : "";
+    }
+
+    public static bool ValidContact(string? value) => string.IsNullOrEmpty(value) ||
+        value.Length <= 256 && MailAddress.TryCreate(value, out var address) && address.Address == value;
+
+    public static bool ValidOperatingProfile(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        if (value.Length > 20000) return false;
+        try { using var document = JsonDocument.Parse(value, new JsonDocumentOptions { MaxDepth = 32 });
+            return document.RootElement.ValueKind == JsonValueKind.Object; }
+        catch (JsonException) { return false; }
+    }
+
+    public static bool ValidBootstrap(AgentMemoryPayload request) =>
+        NormalizeIdentity(request.Identity).Length > 0 && !string.IsNullOrWhiteSpace(request.Purpose) && request.Purpose.Length <= 512 &&
+        ValidContact(request.ContactEmail) && ValidOperatingProfile(request.OperatingProfileJson) &&
+        (request.HtmlTemplate?.Length ?? 0) <= 250000 &&
+        (request.KnowledgeDocuments is null || request.KnowledgeDocuments.Length <= 16 && request.KnowledgeDocuments.All(x => x is not null && x.Length <= 250000)) &&
+        ValidLinks(request.SameAsLinks);
+
+    public static bool ValidRefinement(AgentProfileRefinementPayload request) =>
+        NormalizeIdentity(request.Identity).Length > 0 && ValidOperatingProfile(request.OperatingProfileJson) && ValidLinks(request.SameAsLinks);
+
+    private static bool ValidLinks(string[]? links) => links is null || links.Length <= 16 && links.All(x =>
+        x is not null && x.Length <= 2048 && !x.Contains(',') && Uri.TryCreate(x, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0);
+}

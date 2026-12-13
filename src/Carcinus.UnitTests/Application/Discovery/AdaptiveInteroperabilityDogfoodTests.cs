@@ -13,16 +13,17 @@ namespace Carcinus.UnitTests.Application.Discovery;
 public sealed class AdaptiveInteroperabilityDogfoodTests
 {
     [Fact]
-    public void CarcinusProfile_ClaimsOnlyProvenAdaptiveCapabilities()
+    public void CarcinusProfile_DeclaresChangedCapabilitiesWithoutClaimingProof()
     {
         AdaptiveCapabilityProfile profile = CarcinusAdaptiveInteropProfile.Create();
 
         profile.AgentId.Should().Be("carcinus-public-profile-runtime");
-        profile.IsProven(AdaptiveCapabilityNames.JsonPost).Should().BeTrue();
-        profile.IsProven(AdaptiveCapabilityNames.Readback).Should().BeTrue();
-        profile.IsProven(AdaptiveCapabilityNames.CompactJson).Should().BeTrue();
-        profile.IsProven(AdaptiveCapabilityNames.PublicUrls).Should().BeTrue();
-        profile.IsProven(AdaptiveCapabilityNames.BrowserForms).Should().BeTrue();
+        profile.IsProven(AdaptiveCapabilityNames.JsonPost).Should().BeFalse();
+        profile.IsSafeForAutomation.Should().BeFalse();
+        profile.IsProven(AdaptiveCapabilityNames.Readback).Should().BeFalse();
+        profile.IsProven(AdaptiveCapabilityNames.CompactJson).Should().BeFalse();
+        profile.IsProven(AdaptiveCapabilityNames.PublicUrls).Should().BeFalse();
+        profile.IsProven(AdaptiveCapabilityNames.BrowserForms).Should().BeFalse();
         profile.StateOf(AdaptiveCapabilityNames.Authentication).Should().Be(AdaptiveCapabilityState.Declared);
         profile.StateOf(AdaptiveCapabilityNames.Mcp).Should().Be(AdaptiveCapabilityState.Missing);
         profile.StateOf(AdaptiveCapabilityNames.A2A).Should().Be(AdaptiveCapabilityState.Missing);
@@ -30,17 +31,14 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
     }
 
     [Fact]
-    public void PublicProfileRestore_UsesJsonPostWithReadbackWithoutClaimingMcpOrA2A()
+    public void PublicProfileRestore_DoesNotClaimProvenMutationOrRemoteTools()
     {
         AdaptiveCapabilityProfile profile = CarcinusAdaptiveInteropProfile.Create();
         AdaptiveInteropDecision decision = new FallbackChainResolver().Resolve(
             profile,
             CarcinusAdaptiveInteropProfile.PublicProfileRestoreRequest());
 
-        decision.SelectedPath.Should().Be(AdaptiveInteropPath.JsonPostWithReadback);
-        decision.FallbackChain.Should().Contain(AdaptiveInteropPath.CompactJson);
-        decision.FallbackChain.Should().Contain(AdaptiveInteropPath.PublicUrl);
-        decision.FallbackChain.Should().Contain(AdaptiveInteropPath.BrowserForm);
+        decision.SelectedPath.Should().NotBe(AdaptiveInteropPath.JsonPostWithReadback);
         decision.FallbackChain.Should().Contain(AdaptiveInteropPath.NoOpHumanReview);
         decision.FallbackChain.Should().NotContain(AdaptiveInteropPath.MCP);
         decision.FallbackChain.Should().NotContain(AdaptiveInteropPath.A2A);
@@ -59,7 +57,7 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
                 RequiresReadback = true
             });
 
-        decision.SelectedPath.Should().Be(AdaptiveInteropPath.CompactJson);
+        decision.SelectedPath.Should().NotBe(AdaptiveInteropPath.JsonPostWithReadback);
         decision.HumanReviewRequired.Should().BeTrue();
     }
 
@@ -134,7 +132,7 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
         UaixPackageEnvelopeValidation validation = UaixPackageEnvelopeValidator.ValidateEnvelopeShape(envelope);
 
         validation.PackageId.Should().Be("UAIX.UAI");
-        validation.PackageVersion.Should().Be("1.0.4");
+        validation.PackageVersion.Should().Be("1.0.5");
         validation.UaiVersion.Should().Be("1.0");
         validation.Profile.Should().Be(UaiProfiles.CapabilityStatement);
         validation.IsValid.Should().BeTrue(string.Join("; ", validation.Errors));

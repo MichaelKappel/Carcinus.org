@@ -50,10 +50,7 @@ public sealed class UpdateSiteCommand : AsyncCommand<UpdateSiteCommand.Settings>
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
 
-        var bot = await client.GetBotAsync(settings.BotName);
-        var sites = await client.ListSitesAsync(false);
-        var site = sites.FirstOrDefault(s => s.Title == settings.BotName || true);
-        if (site is null) { AnsiConsole.MarkupLine("[red]No site found for this bot.[/]"); return 1; }
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
 
         var result = await client.UpdateSiteAsync(site.SiteId, settings.BotName, token,
             settings.Title, settings.Description, settings.HtmlTemplate, settings.Markdown);
@@ -76,9 +73,7 @@ public sealed class PublishCommand : AsyncCommand<PublishCommand.Settings>
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
 
-        var sites = await client.ListSitesAsync(false);
-        var site = sites.FirstOrDefault(s => s.Title == settings.BotName || true);
-        if (site is null) { AnsiConsole.MarkupLine("[red]No site found.[/]"); return 1; }
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
 
         var result = await client.PublishSiteAsync(site.SiteId, settings.BotName, token);
         AnsiConsole.MarkupLine($"[green]Published![/] Path: [cyan]{result.OutputPath}[/]");
@@ -91,6 +86,8 @@ public sealed class ListCommand : AsyncCommand<ListCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--all")] public bool All { get; init; }
+        [CommandOption("--bot")] public string? BotName { get; init; }
+        [CommandOption("--offset")] public int Offset { get; init; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
@@ -98,16 +95,24 @@ public sealed class ListCommand : AsyncCommand<ListCommand.Settings>
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
-        var sites = await client.ListSitesAsync(!settings.All);
-
         var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("Bot").AddColumn("Title").AddColumn("Published").AddColumn("Version").AddColumn("Updated");
-
-        foreach (var s in sites)
-            table.AddRow(s.SiteId.ToString()[..8], s.Title, s.IsPublished ? "[green]Yes[/]" : "[grey]No[/]", s.Version.ToString(), s.UpdatedUtc.ToString("g"));
-
+        if (settings.All)
+        {
+            if (string.IsNullOrWhiteSpace(settings.BotName) || string.IsNullOrWhiteSpace(config.DefaultToken))
+            { AnsiConsole.WriteLine("--all requires --bot and the configured owner token."); return 1; }
+            var owned = await client.ListOwnedSitesAsync(settings.BotName, config.DefaultToken);
+            table.AddColumn("Site ID").AddColumn("Title").AddColumn("Published");
+            foreach (var site in owned) table.AddRow(site.SiteId.ToString(), Markup.Escape(site.Title), site.IsPublished ? "Yes" : "No");
+        }
+        else
+        {
+            var response = await client.ListPublicSitesAsync(settings.Offset);
+            if (response.Data is not { } page) return 1;
+            table.AddColumn("Bot").AddColumn("Title").AddColumn("Public URL");
+            foreach (var site in page.Items) table.AddRow(Markup.Escape(site.Slug), Markup.Escape(site.Title), Markup.Escape(site.PublicUrl));
+            if (page.NextOffset is int next) AnsiConsole.WriteLine($"Next page: --offset {next}");
+        }
         AnsiConsole.Write(table);
-        AnsiConsole.MarkupLine($"[grey]{sites.Count} site(s)[/]");
         return 0;
     }
 }
@@ -133,9 +138,7 @@ public sealed class DeleteSiteCommand : AsyncCommand<DeleteSiteCommand.Settings>
             if (!confirm) return 0;
         }
 
-        var sites = await client.ListSitesAsync(false);
-        var site = sites.FirstOrDefault(s => s.Title == settings.BotName || true);
-        if (site is null) { AnsiConsole.MarkupLine("[red]No site found.[/]"); return 1; }
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
 
         await client.DeleteSiteAsync(site.SiteId, settings.BotName, token);
         AnsiConsole.MarkupLine($"[green]Site deleted.[/]");

@@ -9,6 +9,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddPersonaServices(builder.Configuration, initializeTables: false);
 
 builder.Services.AddMcpServer()
     .WithStdioServerTransport()
@@ -16,7 +17,9 @@ builder.Services.AddMcpServer()
     .WithTools<SiteTools>()
     .WithTools<PublicReadTools>()
     .WithTools<ContentTools>()
-    .WithTools<MeetingTools>();
+    .WithTools<MeetingTools>()
+    .WithTools<DirectedCollaborationTools>()
+    .WithTools<GovernedEvidenceTools>();
 
 builder.Logging.AddConsole(options =>
 {

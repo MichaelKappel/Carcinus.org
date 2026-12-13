@@ -36,11 +36,17 @@ public sealed class PersonaManifest
     public string LastUpdatedUtc { get; set; } = string.Empty;
 
     [JsonPropertyName("contentFormats")]
-    public List<string> ContentFormats { get; set; } = ["text/html", "application/json", "application/ld+json", "application/vnd.character-card.v2+json"];
+    public List<string> ContentFormats { get; set; } = ["application/json", "application/ld+json", "application/vnd.character-card.v2+json"];
 
     [JsonPropertyName("authenticationRequired")]
     public bool AuthenticationRequired { get; set; }
 
+    [JsonPropertyName("ownerRequiredFor")]
+    public string[] OwnerRequiredFor { get; set; } = ["characterCardUrl", "knowledgeManifestUrl"];
+
+    [JsonPropertyName("ownerHeaders")]
+    public string[] OwnerHeaders { get; set; } = ["X-Bot-Name", "X-Site-Token"];
+
     [JsonPropertyName("rateLimitSummary")]
-    public string RateLimitSummary { get; set; } = "20 mutations/minute per IP; reads unlimited";
+    public string RateLimitSummary { get; set; } = "Limits depend on the host and route; honor HTTP 429.";
 }

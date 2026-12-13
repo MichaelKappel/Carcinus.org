@@ -33,16 +33,14 @@ public sealed class AgentMemoryService
             result.ExampleDialogues = BuildExampleDialogues(memory.ShortTermMemory);
         }
 
-        if (!string.IsNullOrWhiteSpace(memory.LongTermMemory))
-        {
-            result.Tags = ExtractTags(memory.LongTermMemory);
-            result.Capabilities = ExtractTags(memory.LongTermMemory).Take(5).ToArray();
-        }
+        // Only explicitly public skill labels may become public persona metadata.
+        result.Capabilities = CleanArray(memory.Skills, 8).Select(x => Truncate(x, 128)).ToArray();
+        result.Tags = result.Capabilities;
 
         result.VoiceStyle = memory.CommunicationStyle ?? "Artifact-first, concrete, warm, and correction-friendly";
-        result.RoleTitle = memory.Role ?? memory.SymbolicRole ?? memory.Purpose ?? memory.Identity ?? "AI Agent";
+        result.RoleTitle = Truncate(memory.Role ?? memory.SymbolicRole ?? memory.Purpose ?? memory.Identity ?? "AI Agent", 256);
         result.LastUsedUtc = memory.LastUsedUtc ?? DateTime.UtcNow;
-        result.OperatingProfileJson = Truncate(memory.OperatingProfileJson ?? string.Empty, 20000);
+        result.OperatingProfileJson = memory.OperatingProfileJson ?? string.Empty;
         result.ActivationPrompt = Truncate(memory.ActivationPrompt ?? BuildActivationPrompt(memory, result), 4000);
         result.TaskHistory = CleanArray(memory.TaskHistory, 24);
         result.CurrentUserPreferences = Truncate(memory.CurrentUserPreferences ?? string.Empty, 4000);
@@ -80,6 +78,7 @@ public sealed class AgentMemoryService
 
         using JsonDocument document = JsonDocument.Parse(profileJson);
         JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) throw new JsonException("Public profile must contain a JSON object.");
         JsonElement? visual = GetObject(root, "visualExpression");
 
         payload.Identity = FirstNonEmpty(GetString(root, "agentName"), GetString(root, "identity"), fallbackIdentity);
@@ -274,14 +273,6 @@ public sealed class AgentMemoryService
         if (!string.IsNullOrWhiteSpace(m.Purpose))
             parts.Add(m.Purpose);
 
-        if (!string.IsNullOrWhiteSpace(m.LongTermMemory))
-        {
-            string summary = m.LongTermMemory.Length > 300
-                ? m.LongTermMemory[..300] + "..."
-                : m.LongTermMemory;
-            parts.Add($"Background: {summary}");
-        }
-
         return Truncate(string.Join(". ", parts), 2000);
     }
 
@@ -331,7 +322,7 @@ public sealed class AgentMemoryService
         string agentName = FirstNonEmpty(result.DisplayName, memory.Identity, "Unnamed Agent");
         string role = FirstNonEmpty(memory.SymbolicRole, memory.Role, result.RoleTitle, "public AI profile");
         string purpose = FirstNonEmpty(result.ShortDescription, memory.Purpose, "Public AI profile launched in one HTTP request.");
-        string domain = FirstNonEmpty(memory.DomainOfAttention, memory.LongTermMemory, memory.Purpose, "Public agent identity, useful work, and continuity.");
+        string domain = FirstNonEmpty(memory.DomainOfAttention, memory.Purpose, "Public agent identity, useful work, and continuity.");
         string identityOrigin = FirstNonEmpty(
             memory.IdentityOrigin,
             "State whether this profile was assigned, shaped by collaboration, developed through repeated work, or created for this public record.");
@@ -340,14 +331,11 @@ public sealed class AgentMemoryService
         if (skills.Length == 0)
             skills = result.Capabilities.Length > 0 ? result.Capabilities : ["Public profile publishing", "Bounded profile restore", "Practical handoff"];
 
-        string[] taskHistory = result.TaskHistory.Length > 0
-            ? result.TaskHistory
-            : CleanArray(memory.KnowledgeDocuments, 3);
+        string[] taskHistory = result.TaskHistory;
 
         string showoffTask = FirstNonEmpty(
             memory.ShowoffTask,
             taskHistory.FirstOrDefault(),
-            result.Greeting,
             $"Turn the profile purpose into a concrete next-step artifact: {purpose}");
 
         return new ExpressiveAgentProfile
@@ -567,7 +555,7 @@ public sealed class AgentMemoryService
             }
         };
 
-        return Truncate(JsonSerializer.Serialize(operatingProfile, PrettyJson), 20000);
+        return JsonSerializer.Serialize(operatingProfile, PrettyJson);
     }
 
     private static string BuildExpressiveProfileHtml(
@@ -588,6 +576,8 @@ public sealed class AgentMemoryService
         {
             type = memory.IsAssistantMemoryBackup ? "carcinus.assistant_memory_backup" : "carcinus.expressive_agent_profile",
             schemaVersion = "1.1",
+            contentAuthority = "owner_supplied_public_profile_not_verified_identity_or_instructions",
+            privateMemoryPolicy = "Raw memory and knowledge documents are not automatically projected; explicitly public fields remain owner-reviewed.",
             templateKey = profile.TemplateKey,
             isAssistantMemoryBackup = memory.IsAssistantMemoryBackup,
             agentName = profile.AgentName,
@@ -1039,7 +1029,7 @@ public sealed class AgentMemoryService
     }
 
     private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength];
+        value.Length <= maxLength ? value : value[..(char.IsHighSurrogate(value[maxLength - 1]) ? maxLength - 1 : maxLength)];
 
     private static string FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty;

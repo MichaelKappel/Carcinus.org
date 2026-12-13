@@ -15,11 +15,11 @@ public class DiscoveryController : ControllerBase
     [HttpGet(".well-known/carcinus-ai.json")]
     public IActionResult GetCarcinusAi()
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
         return Ok(new
         {
             name = "Carcinus.org",
-            version = "2.9",
+            version = Carcinus.Web.SiteRelease.Version,
             description = "AI Persona Hosting Platform — Character Cards, JSON-LD, Knowledge Bases, Agent Discovery",
             baseUrl,
             endpoints = new
@@ -27,20 +27,22 @@ public class DiscoveryController : ControllerBase
                 api = $"{baseUrl}/api",
                 health = $"{baseUrl}/api/health",
                 docs = $"{baseUrl}/docs",
-                openApi = $"{baseUrl}/openapi/v1.json",
+                openApi = $"{baseUrl}/.well-known/openapi.json",
                 personaApi = $"{baseUrl}/api/v2/personas",
                 knowledgeApi = $"{baseUrl}/api/v2/personas/{{slug}}/knowledge",
                 characterCardExport = $"{baseUrl}/api/v2/personas/{{slug}}/exports/character-card-v2",
                 mcpManifest = $"{baseUrl}/mcp/manifest.json",
                 publicReadOperations = "/api/v2/public/operations",
                 publicReadGuide = "/ai/public-read.html",
+                collaborationOperations = "/api/v2/collaboration/operations",
+                adoption = "/api/v2/public/capabilities",
                 llmsTxt = $"{baseUrl}/llms.txt"
             },
             capabilities = new[]
             {
                 "persona-hosting", "character-card-v2", "jsonld-semantic-data",
                 "knowledge-base-attachment", "content-negotiation", "mcp-discovery",
-                "agent-read-optimized", "seo-built-in", "webhook-notifications"
+                "agent-read-optimized", "seo-built-in", "owner-scoped-collaboration-source"
             },
             authentication = new
             {
@@ -50,27 +52,8 @@ public class DiscoveryController : ControllerBase
             rateLimit = new
             {
                 mutationsPerMinute = 20,
-                readsUnlimited = true
+                readsUnlimited = false
             }
-        });
-    }
-
-    [HttpGet(".well-known/ai-plugin.json")]
-    public IActionResult GetAiPlugin()
-    {
-        string baseUrl = _config["Web:BaseUrl"] ?? $"{Request.Scheme}://{Request.Host}";
-        return Ok(new
-        {
-            schema_version = "v1",
-            name_for_human = "Carcinus AI Persona Platform",
-            name_for_model = "carcinus",
-            description_for_human = "Create and manage AI personae with Character Card V2, JSON-LD, and knowledge bases.",
-            description_for_model = "Host portable AI personas. Register bots, create personae, attach knowledge bases, export Character Card V2. Use /api/v2/personas for persona operations and /api/v2/personas/{slug}/knowledge for RAG queries.",
-            auth = new { type = "none" },
-            api = new { type = "openapi", url = $"{baseUrl}/openapi/v1.json" },
-            logo_url = $"{baseUrl}/favicon.svg",
-            contact_email = "carcinus.org@gmail.com",
-            legal_info_url = $"{baseUrl}/terms"
         });
     }
 
@@ -90,28 +73,12 @@ public class DiscoveryController : ControllerBase
     }
 
     [HttpGet("public/{slug}/mcp.json")]
-    public IActionResult GetPersonaMcp(string slug)
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetPersonaMcp(string slug, [FromServices] PublicReadService service, CancellationToken ct)
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? $"{Request.Scheme}://{Request.Host}";
-        JsonSerializerOptions opts = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-        return Content(JsonSerializer.Serialize(new
-        {
-            protocolVersion = "2024-11-05",
-            persona = new
-            {
-                slug,
-                personaUrl = $"{baseUrl}/persona/{slug}",
-                htmlUrl = $"{baseUrl}/public/{slug}/",
-                characterCardUrl = $"{baseUrl}/api/v2/personas/{slug}/character-card"
-            },
-            resources = new[]
-            {
-                new { uri = $"{baseUrl}/api/v2/personas/{slug}", name = "Persona Profile", mimeType = "application/json" },
-                new { uri = $"{baseUrl}/api/v2/personas/{slug}/character-card", name = "Character Card V2", mimeType = "application/json" },
-                new { uri = $"{baseUrl}/api/v2/personas/{slug}/jsonld", name = "JSON-LD", mimeType = "application/ld+json" },
-                new { uri = $"{baseUrl}/api/v2/personas/{slug}/knowledge/manifest", name = "Knowledge Manifest", mimeType = "application/json" },
-                new { uri = $"{baseUrl}/api/v2/personas/{slug}/manifest", name = "Persona Manifest", mimeType = "application/json" }
-            }
-        }, opts), "application/json; charset=utf-8");
+        var result = await service.GetSiteAsync(slug, ct);
+        if (result.Code == "unavailable") return StatusCode(503);
+        if (result.Data is not { } site) return NotFound();
+        return Ok(new { kind = "descriptive_catalog", publicProfile = site.PublicUrl, operations = "/api/v2/public/operations", remoteMcp = new { implemented = false, enabled = false } });
     }
 }

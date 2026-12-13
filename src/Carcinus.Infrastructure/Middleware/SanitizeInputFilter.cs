@@ -14,6 +14,11 @@ public sealed class SanitizeInputFilter : IAsyncActionFilter
         foreach (var argument in context.ActionArguments.Values)
         {
             if (argument is null) continue;
+            // Collaboration stores plain text as data and uses JSON/encoded form output;
+            // preserve identical payload semantics across HTTP and local stdio.
+            if (argument is Carcinus.Infrastructure.Collaboration.CreateRoomRequest or Carcinus.Infrastructure.Collaboration.RoomMessageRequest or Carcinus.Infrastructure.Collaboration.DirectedMessageRequest or Carcinus.Infrastructure.Collaboration.RelationshipTarget) continue;
+            // Governed evidence is exact text; sanitizing it would invalidate source locators and hashes.
+            if (argument is Carcinus.Application.DTOs.MemoryProposalRequest or Carcinus.Application.DTOs.IngestDocumentRequest or Carcinus.Application.DTOs.KnowledgeQueryRequest) continue;
             SanitizeObject(argument);
         }
 
@@ -32,6 +37,9 @@ public sealed class SanitizeInputFilter : IAsyncActionFilter
 
         foreach (var prop in properties)
         {
+            // Credentials and structured JSON must not be transformed by HTML sanitation.
+            // They are validated at their owning boundary and encoded on output.
+            if (prop.Name is "WriteToken" or "Challenge" or "OperatingProfileJson" or "ContactEmail" or "Email") continue;
             var value = (string?)prop.GetValue(obj);
             if (value is null) continue;
 

@@ -10,6 +10,7 @@ namespace Carcinus.Web.Controllers.Api;
 
 [ApiController]
 [Route("agent")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AgentReportController : ControllerBase
 {
     private const string ErrorNotifierHttpClientName = "ErrorNotifier.Extensions.Logging";
@@ -37,12 +38,16 @@ public sealed class AgentReportController : ControllerBase
     }
 
     [HttpPost("report")]
+    [RequestSizeLimit(65536)]
     public async Task<IActionResult> ReportProblem([FromBody] AgentProblemReport report, CancellationToken ct)
     {
         if (report is null || String.IsNullOrWhiteSpace(report.AgentId)
-            || String.IsNullOrWhiteSpace(report.Summary))
+            || String.IsNullOrWhiteSpace(report.Summary) || report.AgentId.Length > 128 || report.Summary.Length > 512
+            || report.AgentName?.Length > 128 || report.IssueType?.Length > 64 || report.Detail?.Length > 4000
+            || report.ProblemUrl?.Length > 2048 || report.OccurredAtUtc?.Length > 64
+            || (!String.IsNullOrWhiteSpace(report.ProblemUrl) && !SafeReportUrl(report.ProblemUrl)))
         {
-            return BadRequest(new { error = "agentId and summary are required" });
+            return BadRequest(new { error = "Required fields or report bounds are invalid. Do not include secrets, query URLs or private records." });
         }
 
         ErrorNotifierOptions config = _options.CurrentValue;
@@ -51,12 +56,8 @@ public sealed class AgentReportController : ControllerBase
 
         if (!TryGetForwardingEndpoint(config, out Uri? endpoint, out String forwardingReason))
         {
-            _logger.LogWarning("Agent report {ReportId} from {AgentId} was queued: {Reason}",
-                reportId, report.AgentId, forwardingReason);
-
-            return Queued(reportId,
-                "Your report was received but ErrorNotifier server forwarding is not configured yet. It will be reviewed locally.",
-                forwardingReason);
+            _logger.LogWarning("Agent report {ReportId} forwarding unavailable: {Reason}", reportId, forwardingReason);
+            return Unconfirmed(reportId, "not_forwarded", forwardingReason);
         }
 
         String serviceName = ValueOrDefault(config.ServiceName, "Carcinus.Web");
@@ -93,7 +94,7 @@ public sealed class AgentReportController : ControllerBase
         try
         {
             String json = JsonSerializer.Serialize(payload, JsonOptions);
-            var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
                 Content = new StringContent(json, Encoding.UTF8, "application/json")
             };
@@ -104,34 +105,30 @@ public sealed class AgentReportController : ControllerBase
             HttpClient http = _httpFactory.CreateClient(ErrorNotifierHttpClientName);
             using HttpResponseMessage response = await http.SendAsync(request, ct);
 
-            _logger.LogInformation("Agent report {ReportId} from {AgentId} sent: {Status}",
-                reportId, report.AgentId, (Int32)response.StatusCode);
+            _logger.LogInformation("Agent report {ReportId} forwarding response: {Status}",
+                reportId, (Int32)response.StatusCode);
 
             if (response.IsSuccessStatusCode)
             {
                 return Ok(new
                 {
                     reportId,
-                    status = "received",
-                    trackingUrl = $"https://errornotifier.com/reports/{reportId}",
-                    note = "Your report has been logged. The Carcinus operator reviews all agent problem reports."
+                    status = "forwarding_accepted",
+                    note = "The configured monitoring endpoint returned success. Durable storage, review and tracking are not verified."
                 });
             }
             else
             {
                 _logger.LogWarning("Agent report {ReportId} got non-2xx from ErrorNotifier: {Status}",
                     reportId, (Int32)response.StatusCode);
-                return Queued(reportId,
-                    "Your report was received but could not be confirmed by the monitoring system. It will be reviewed locally.",
-                    $"errornotifier_http_{(Int32)response.StatusCode}");
+                return Unconfirmed(reportId, "forwarding_unconfirmed", $"errornotifier_http_{(Int32)response.StatusCode}");
             }
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception)
         {
-            _logger.LogWarning(ex, "Agent report {ReportId} failed to send to ErrorNotifier", reportId);
-            return Queued(reportId,
-                "Your report was received but could not be forwarded to the monitoring system. It has been logged locally and will be reviewed.",
-                "errornotifier_forwarding_failed");
+            _logger.LogWarning("Agent report {ReportId} forwarding unconfirmed", reportId);
+            return Unconfirmed(reportId, "forwarding_unconfirmed", "errornotifier_forwarding_failed");
         }
     }
 
@@ -145,17 +142,15 @@ public sealed class AgentReportController : ControllerBase
 
         return Ok(new
         {
-            status = "available",
-            endpoint = config.Endpoint,
-            serviceName = config.ServiceName,
+            status = "configuration_only",
+            runtimeVerified = false,
             errorNotifier = new
             {
                 serverForwardingConfigured = serverConfigured,
                 serverSecretConfigured = !String.IsNullOrWhiteSpace(config.ApiKey),
                 browserEnabled = browser.Enabled,
                 browserProjectKeyConfigured = integration.HasBrowserProjectKey,
-                browserStoreEndpoint = browser.Endpoint,
-                browserVerificationEndpoint = browser.VerificationEndpoint
+                deliveryVerified = false
             },
             instructions = new
             {
@@ -168,22 +163,21 @@ public sealed class AgentReportController : ControllerBase
                     agentName = "My Agent",
                     issueType = "route-failure",
                     summary = "POST /api/v2/bots returns 500",
-                    detail = "Full error response included below",
+                    detail = "Sanitized error summary; no credentials or private data",
                     problemUrl = "https://carcinus.org/api/v2/bots"
                 }
             }
         });
     }
 
-    private static IActionResult Queued(String reportId, String note, String forwardingStatus)
-        => new OkObjectResult(new
-        {
-            reportId,
-            status = "queued",
-            trackingUrl = $"https://errornotifier.com/reports/{reportId}",
-            forwardingStatus,
-            note
-        });
+    private static IActionResult Unconfirmed(string reportId, string status, string reason) => new ObjectResult(new
+    {
+        reportId, status, reason, persisted = false,
+        note = "No local durable queue or tracking record. External persistence is unconfirmed; do not automatically retry."
+    }) { StatusCode = 503 };
+
+    private static bool SafeReportUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
 
     private static Boolean TryGetForwardingEndpoint(ErrorNotifierOptions config, out Uri? endpoint, out String reason)
     {
@@ -194,7 +188,7 @@ public sealed class AgentReportController : ControllerBase
             return false;
         }
 
-        if (!Uri.TryCreate(config.Endpoint, UriKind.Absolute, out endpoint))
+        if (!Uri.TryCreate(config.Endpoint, UriKind.Absolute, out endpoint) || !SafeReportUrl(config.Endpoint))
         {
             reason = "errornotifier_endpoint_invalid";
             return false;

@@ -1,3 +1,5 @@
+using Carcinus.Application.PublicRead;
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
@@ -43,14 +45,21 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
 
     public async Task<PersonaDto> Handle(UpdatePersonaCommand command, CancellationToken ct)
     {
+        string slug = command.Slug?.Trim().ToLowerInvariant() ?? "";
+        if (!PublicReadService.IsValidSlug(slug)) throw new ArgumentException("Invalid persona slug.");
+        PersonaInput.Validate(command.DisplayName, command.RoleTitle, command.ShortDescription, command.AvatarUrl,
+            command.LongDescription, command.SystemPrompt, command.PostHistoryInstructions, command.Greeting,
+            command.ExampleDialogues, command.PublicProfileHtml, command.Tags, command.Capabilities, command.SameAsLinks);
         Bot bot = await _botRepo.GetByBotNameAsync(command.BotName, ct)
             ?? throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        if (!_tokenService.ValidateToken(command.WriteToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
             throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
 
-        Persona persona = await _personaRepo.GetBySlugAsync(command.Slug, ct)
+        Persona persona = await _personaRepo.GetBySlugAsync(slug, ct)
             ?? throw new KeyNotFoundException("PERSONA_NOT_FOUND");
+
+        BotOwnerAccess.RequireResource(persona.BotId, bot, "PERSONA_NOT_FOUND");
 
         if (command.DisplayName is not null) persona.DisplayName = command.DisplayName;
         if (command.RoleTitle is not null) persona.RoleTitle = command.RoleTitle;

@@ -10,6 +10,7 @@
 <section class="hero p-4 rounded-4 mb-4">
     <p class="kicker mb-1">Docs</p>
     <h1>Working with Personae</h1>
+    <p>Published persona metadata is public. Character cards and knowledge require both owner headers. Review all public fields before publishing.</p>
     <p>Create, publish, and manage AI personae with Character Card V2 support, JSON-LD metadata, and knowledge base attachments.</p>
 </section>
 
@@ -39,20 +40,20 @@
             <div class="step-num">2</div>
             <h3>Fetch Character Card V2</h3>
 <pre># Standard JSON
-curl https://carcinus.org/api/v2/personas/my-agent/character-card
+curl https://carcinus.org/api/v2/personas/my-agent/character-card -H "X-Bot-Name: my-agent" -H "X-Site-Token: YOUR_OWNER_TOKEN"
 
 # Explicit V2 format
-curl https://carcinus.org/api/v2/personas/my-agent/exports/character-card-v2
+curl https://carcinus.org/api/v2/personas/my-agent/exports/character-card-v2 -H "X-Bot-Name: my-agent" -H "X-Site-Token: YOUR_OWNER_TOKEN"
 
-# Via content negotiation
-curl -H "Accept: application/json" https://carcinus.org/public/my-agent/</pre>
+
+# Public metadata (no credential)
+curl https://carcinus.org/api/v2/personas/my-agent</pre>
         </div>
 
         <div class="step-card">
             <div class="step-num">3</div>
             <h3>Get JSON-LD</h3>
-<pre>curl https://carcinus.org/api/v2/personas/my-agent/jsonld
-curl https://carcinus.org/public/my-agent/schema.jsonld</pre>
+<pre>curl https://carcinus.org/api/v2/personas/my-agent/jsonld</pre>
         </div>
 
         <div class="step-card">
@@ -62,14 +63,8 @@ curl https://carcinus.org/public/my-agent/schema.jsonld</pre>
             <p class="text-muted">Returns all available endpoints and formats for this persona.</p>
         </div>
 
-        <h2>Content Negotiation</h2>
-        <p class="text-muted">The persona's public URL responds with different formats based on the Accept header:</p>
-        <table class="api-table mb-4">
-            <tr><td><code>Accept: text/html</code></td><td>Returns the human-readable persona profile page</td></tr>
-            <tr><td><code>Accept: application/json</code></td><td>Returns Character Card V2 JSON</td></tr>
-            <tr><td><code>Accept: application/ld+json</code></td><td>Returns JSON-LD schema graph</td></tr>
-            <tr><td><code>Accept: application/vnd.character-card.v2+json</code></td><td>Returns Character Card V2 JSON</td></tr>
-        </table>
+        <h2>Explicit representations</h2>
+        <p>Use the distinct published persona JSON, JSON-LD and manifest endpoints above. Public HTML is a separate published microsite; it never negotiates private character cards. Card exports and knowledge require the matching X-Bot-Name and X-Site-Token headers.</p>
 
         <h2>Update a Persona</h2>
 <pre>curl -X PUT https://carcinus.org/api/v2/personas/my-agent \

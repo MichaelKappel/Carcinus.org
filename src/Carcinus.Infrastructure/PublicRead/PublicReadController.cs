@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Carcinus.Application.Discovery;
 using Carcinus.Application.PublicRead;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,6 +15,20 @@ public sealed class PublicReadController(PublicReadService service) : Controller
     [HttpGet("operations")]
     [HttpHead("operations")]
     public IActionResult Operations() => new JsonResult(PublicReadCatalog.Describe(), Json);
+
+    private bool WebSurface => HttpContext.Items.ContainsKey("Carcinus.WebSurface");
+
+    [HttpGet("capabilities")]
+    [HttpHead("capabilities")]
+    public IActionResult Capabilities() => new JsonResult(CapabilityAdoption.Describe(WebSurface), Json);
+
+    [HttpGet("assess")]
+    [HttpHead("assess")]
+    public IActionResult Assess([FromQuery] string? operation, [FromQuery(Name = "ability")] string[]? abilities)
+    {
+        var result = CapabilityAdoption.Assess(WebSurface, operation, abilities ?? []);
+        return new JsonResult(result, Json) { StatusCode = result.Code switch { "invalid_input" => 400, "unknown_operation" => 404, _ => 200 } };
+    }
 
     [HttpGet(PublicReadCatalog.SitesPath)]
     [HttpHead(PublicReadCatalog.SitesPath)]

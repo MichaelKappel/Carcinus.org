@@ -1,61 +1,18 @@
-using Carcinus.Infrastructure.Persistence;
-using Carcinus.Web.Controllers.Api.V2;
-using FluentAssertions;
-using Microsoft.AspNetCore.Http;
+using Carcinus.Infrastructure.Collaboration;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-
 namespace Carcinus.UnitTests.Controllers;
-
-public sealed class TokenProvisioningControllerTests
+public sealed class CollaborationRouteSafetyTests
 {
     [Fact]
-    public void RequestToken_FirstRequest_ReturnsRateLimitHeaders()
+    public void WebhooksOnlyExposeInventoryAndRevocation()
     {
-        TokenProvisioningController sut = CreateSut();
-
-        IActionResult result = sut.RequestToken($"agent-{Guid.NewGuid():N}");
-
-        result.Should().BeOfType<OkObjectResult>();
-        sut.Response.Headers["X-RateLimit-Limit"].Should().BeEquivalentTo(["1"]);
-        sut.Response.Headers["X-RateLimit-Remaining"].Should().BeEquivalentTo(["0"]);
-        sut.Response.Headers["RateLimit-Limit"].Should().BeEquivalentTo(["1"]);
-        sut.Response.Headers["RateLimit-Remaining"].Should().BeEquivalentTo(["0"]);
-        sut.Response.Headers["RateLimit-Policy"].Should().BeEquivalentTo(["1;w=3600"]);
-        sut.Response.Headers.RetryAfter.Should().BeEmpty();
+        Assert.DoesNotContain(typeof(WebhooksController).GetMethods(), m => m.IsDefined(typeof(HttpPostAttribute), false));
+        Assert.Contains(typeof(WebhooksController).GetMethods(), m => m.IsDefined(typeof(HttpDeleteAttribute), false));
     }
-
     [Fact]
-    public void RequestToken_RepeatedRequest_Returns429WithRetryHeaders()
+    public void MutationsHaveNoSafeVerbAttributes()
     {
-        TokenProvisioningController sut = CreateSut();
-        string agent = $"agent-{Guid.NewGuid():N}";
-        sut.RequestToken(agent);
-
-        IActionResult result = sut.RequestToken(agent);
-
-        ObjectResult response = result.Should().BeOfType<ObjectResult>().Subject;
-        response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
-        sut.Response.Headers["X-RateLimit-Limit"].Should().BeEquivalentTo(["1"]);
-        sut.Response.Headers["X-RateLimit-Remaining"].Should().BeEquivalentTo(["0"]);
-        sut.Response.Headers["RateLimit-Limit"].Should().BeEquivalentTo(["1"]);
-        sut.Response.Headers["RateLimit-Remaining"].Should().BeEquivalentTo(["0"]);
-        sut.Response.Headers["RateLimit-Policy"].Should().BeEquivalentTo(["1;w=3600"]);
-        sut.Response.Headers.RetryAfter.Should().NotBeEmpty();
-    }
-
-    private static TokenProvisioningController CreateSut()
-    {
-        DbContextOptions<SiteFactoryDbContext> options = new DbContextOptionsBuilder<SiteFactoryDbContext>()
-            .UseInMemoryDatabase($"TokenProvisioning_{Guid.NewGuid():N}")
-            .Options;
-        SiteFactoryDbContext db = new(options);
-        return new TokenProvisioningController(db)
-        {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext()
-            }
-        };
+        foreach (var m in new[] { typeof(MeetingsController), typeof(DirectedCollaborationController) }.SelectMany(t => t.GetMethods()).Where(m => m.IsDefined(typeof(HttpPostAttribute), false)))
+        { Assert.False(m.IsDefined(typeof(HttpGetAttribute), false)); Assert.False(m.IsDefined(typeof(HttpHeadAttribute), false)); }
     }
 }

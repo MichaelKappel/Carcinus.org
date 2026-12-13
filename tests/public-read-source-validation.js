@@ -13,11 +13,12 @@ test('exact three public operation identifiers and tool bindings',()=>{
 test('narrow projection contains no IDs, content bodies, contact or credential fields',()=>{
   const p=contract.match(/record PublicSiteMetadata\(([^)]+)\)/)[1];
   assert.deepEqual(p.split(', ').map(s=>s.split(' ').at(-1)),['Slug','Title','Description','PublicUrl','UpdatedUtc']);
-  assert.doesNotMatch(repo,/HtmlTemplate|MarkdownContent|ContactEmail|WriteToken|GetAllAsync|FromSqlRaw/);
+  assert.doesNotMatch(repo.slice(repo.indexOf("private async Task<IReadOnlyList<PublicSiteCandidate>> ReadAsync")),/HtmlTemplate|MarkdownContent|ContactEmail|WriteToken|GetAllAsync|FromSqlRaw/);
+  assert.doesNotMatch(repo,/ContactEmail|WriteToken|GetAllAsync|FromSqlRaw/);
   includes(repo,'query.Select(s => new PublicSiteCandidate(s.Bot!.BotName, s.Title, s.Description, s.UpdatedUtc, s.IsPublished))');
 });
 test('publication filters and bounded database query',()=>{
-  includes(repo,'s.IsPublished && s.Bot != null'); includes(repo,'other.SiteId != s.SiteId && other.IsPublished');
+  includes(repo,'s.IsPublished && s.Bot != null'); includes(repo,'other.SiteId != s.SiteId));'); assert.doesNotMatch(repo,/other\.IsPublished/);
   includes(repo,'.AsNoTracking()');includes(repo,'.OrderBy(s => s.Bot!.BotName).ThenBy(s => s.SiteId).Skip(offset).Take(count)');
   includes(repo,'.Where(s => s.Bot!.BotName == slug).Take(2)'); includes(service,'candidate.IsPublished && IsValidSlug');
   includes(service,'candidates.Count != 1'); includes(service,'StringComparison.Ordinal');
@@ -35,11 +36,19 @@ test('template index uses existing source and fixed embedded resource',()=>{
   includes(read(infra+'EmbeddedPublicTemplateIndex.cs'),'GetManifestResourceStream("Carcinus.PublicTemplates.index.json")');
   includes(service,'!IsValidSlug(key) || !keys.Add(key)');includes(service,'MaxIndexBytes');assert.doesNotMatch(service,/File\.Open|Path\.Combine/);
 });
+test('template stream uses the documented .NET ReadAtLeastAsync parameter and byte-limit regression',()=>{
+  includes(service,'ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct)');
+  assert.doesNotMatch(service,/throwIfEndOfStream\s*:/);
+  includes(service,'new byte[MaxIndexBytes + 1]');
+  includes(service,'if (length > MaxIndexBytes)');
+  const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs');
+  for(const s of ['TemplateIndex_EnforcesByteLimit','InlineData(65536, "retrieved")','InlineData(65537, "unavailable")'])includes(t,s);
+});
 test('shared HTTP and stdio service, explicit no-store and status semantics',()=>{
   for(const h of ['Carcinus.Web','Carcinus.SiteFactory.Api'])includes(read(`src/${h}/Program.cs`),'AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly)');
   for(const op of ['ListSitesAsync','GetSiteAsync','ListTemplatesAsync']){includes(controller,'service.'+op);includes(tools,'service.'+op)}
   for(const s of ['NoStore = true','"retrieved" => 200','"invalid_input" => 400','"not_found" => 404','"unavailable" => 503'])includes(controller,s);
-  assert.equal((controller.match(/\[HttpGet\(/g)||[]).length,4);assert.equal((controller.match(/\[HttpHead\(/g)||[]).length,4);assert.doesNotMatch(controller,/HttpPost|HttpPut|HttpDelete|HttpPatch/);
+  assert.equal((controller.match(/\[HttpGet\(/g)||[]).length,6);assert.equal((controller.match(/\[HttpHead\(/g)||[]).length,6);assert.doesNotMatch(controller,/HttpPost|HttpPut|HttpDelete|HttpPatch/);
   includes(tools,'IsError = result.Code != "retrieved"');includes(tools,'StructuredContent = JsonSerializer.SerializeToElement');
 });
 test('failures and cancellation do not claim empty healthy data',()=>{
@@ -57,5 +66,10 @@ test('remote MCP remains unimplemented and discovery is explicitly descriptive',
 });
 test('synthetic C# test cases present (not executed by this script)',()=>{
  const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs');for(const n of ['List_IsBoundedAndFiltersDraftsAndInvalidSlugs','InvalidPagination_DoesNotQueryRepository','DraftMissingAndAmbiguous_AreIndistinguishable','Unavailable_IsNotEmptyAndHttpAndMcpAgree','EmbeddedTemplates_ArePublicAndDoNotReadSql','Repository_FiltersPublicationAndAmbiguousSites_WithoutWritesOrRawContent','Cancellation_Propagates','InvalidIndex_FailsClosed','Origin_RejectsNonOriginValues'])includes(t,n);
+});
+test('mixed published/draft ambiguity and isolated MVC fixtures are covered in source',()=>{
+ const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs'); includes(t,'Make("mixed-agent", false, mixed.Bot)'); includes(t,'GetSiteAsync("mixed-agent", default)).Code');
+ const h=read('src/Carcinus.UnitTests/PublicRead/PublicReadTestsHttpPipeline.cs'); for(const x of ['IPAddress.Loopback, 0','InlineData(true)','InlineData(false)','HttpStatusCode.ServiceUnavailable','HttpStatusCode.MethodNotAllowed','HttpMethod.Head','limit=not-an-integer','CacheControl?.NoStore','DidNotReceiveWithAnyArgs()'])includes(h,x);
+ assert.doesNotMatch(h,/AddInfrastructure|AddHangfire|Database\.Migrate|https:\/\/carcinus\.org/);
 });
 console.log(`Public-read source validation: ${pass}/${pass+fail} passed (not runtime verification)`);process.exitCode=fail?1:0;

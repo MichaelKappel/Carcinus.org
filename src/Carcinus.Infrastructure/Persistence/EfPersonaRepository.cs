@@ -16,8 +16,12 @@ internal sealed class EfPersonaRepository : IPersonaRepository
     public async Task<Persona?> GetBySlugAsync(string slug, CancellationToken ct = default) =>
         await _db.Personas.FirstOrDefaultAsync(p => p.Slug == slug.ToLowerInvariant(), ct);
 
-    public async Task<Persona?> GetByBotIdAsync(Guid botId, CancellationToken ct = default) =>
-        await _db.Personas.FirstOrDefaultAsync(p => p.BotId == botId, ct);
+    public async Task<Persona?> GetByBotIdAsync(Guid botId, CancellationToken ct = default)
+    {
+        var rows = await _db.Personas.Where(p => p.BotId == botId).Take(2).ToListAsync(ct);
+        if (rows.Count > 1) throw new InvalidOperationException("AMBIGUOUS_PERSONA_IDENTITY");
+        return rows.SingleOrDefault();
+    }
 
     public async Task<List<Persona>> GetAllAsync(CancellationToken ct = default) =>
         await _db.Personas.OrderByDescending(p => p.DateModifiedUtc).ToListAsync(ct);
@@ -25,8 +29,8 @@ internal sealed class EfPersonaRepository : IPersonaRepository
     public async Task<List<Persona>> GetPublishedAsync(CancellationToken ct = default) =>
         await _db.Personas.Where(p => p.IsPublished).OrderByDescending(p => p.DateModifiedUtc).ToListAsync(ct);
 
-    public async Task<List<Persona>> GetListedAsync(CancellationToken ct = default) =>
-        await _db.Personas.Where(p => p.IsPublished && p.IsListed).OrderByDescending(p => p.DateModifiedUtc).ToListAsync(ct);
+    public async Task<List<Persona>> GetListedAsync(int offset, int limit, CancellationToken ct = default) =>
+        await _db.Personas.Where(p => p.IsPublished && p.IsListed).OrderBy(p => p.Slug).ThenBy(p => p.PersonaId).Skip(Math.Clamp(offset, 0, 10000)).Take(Math.Clamp(limit, 1, 50)).ToListAsync(ct);
 
     public async Task AddAsync(Persona persona, CancellationToken ct = default)
     {

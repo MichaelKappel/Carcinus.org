@@ -50,7 +50,7 @@ public sealed class CharacterCardV2GeneratorTests
         CharacterCardV2 card = _gen.Generate(p);
 
         card.Data.Extensions.Should().ContainKey("carcinus:personaUrl");
-        card.Data.Extensions.Should().ContainKey("carcinus:publicProfileUrl");
+        card.Data.Extensions.Should().NotContainKey("carcinus:publicProfileUrl");
         card.Data.Extensions.Should().ContainKey("carcinus:lastUpdatedUtc");
     }
 
@@ -210,11 +210,12 @@ public sealed class PersonaManifestGeneratorTests
 
         PersonaManifest m = gen.Generate(p);
 
-        m.PersonaUrl.Should().Contain("/persona/test");
-        m.HtmlUrl.Should().Contain("/public/test");
-        m.CharacterCardUrl.Should().Contain("character-card.json");
-        m.JsonLdUrl.Should().Contain("schema.jsonld");
-        m.ContentFormats.Should().Contain("text/html");
+        m.PersonaUrl.Should().Contain("/api/v2/personas/test");
+        m.HtmlUrl.Should().BeEmpty();
+        m.AuthenticationRequired.Should().BeTrue();
+        m.CharacterCardUrl.Should().Contain("/character-card");
+        m.JsonLdUrl.Should().Contain("/jsonld");
+        m.ContentFormats.Should().NotContain("text/html");
         m.ContentFormats.Should().Contain("application/ld+json");
         m.Capabilities.Should().Contain("support");
         m.Tags.Should().Contain("AI");

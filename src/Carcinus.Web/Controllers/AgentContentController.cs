@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers;
 
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AgentContentController : Controller
 {
     private readonly IMediator _mediator;

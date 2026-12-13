@@ -25,7 +25,7 @@ public sealed record MemoryProposalRequest(
     string[]? Tags = null,
     string? Source = null,
     Double Confidence = 1.0,
-    Boolean IsPublic = true
+    Boolean IsPublic = false
 );
 
 public sealed record MemoryCombinedResponse(

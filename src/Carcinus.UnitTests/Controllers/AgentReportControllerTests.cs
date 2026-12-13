@@ -59,8 +59,8 @@ public sealed class AgentReportControllerTests
         OkObjectResult ok = (OkObjectResult)result;
         String json = JsonSerializer.Serialize(ok.Value);
         json.Should().Contain("reportId");
-        json.Should().Contain("received");
-        json.Should().Contain("errornotifier.com");
+        json.Should().Contain("forwarding_accepted");
+        json.Should().NotContain("trackingUrl");
 
         JsonNode request = JsonNode.Parse(handler.LastBody!)!;
         request["entries"]![0]!["message"]!.GetValue<String>().Should().Be("Test issue");
@@ -69,7 +69,7 @@ public sealed class AgentReportControllerTests
     }
 
     [Fact]
-    public async Task ReportProblem_WithNon2xxResponse_ReturnsOk_StatusQueued()
+    public async Task ReportProblem_WithNon2xxResponse_Returns503_Unconfirmed()
     {
         _options.CurrentValue.Returns(new ErrorNotifierOptions { Endpoint = "https://errornotifier.com/api/log", ApiKey = "ensk_test" });
         HttpClient fakeClient = new(new FakeHandler(HttpStatusCode.InternalServerError));
@@ -82,14 +82,13 @@ public sealed class AgentReportControllerTests
             Summary = "Test issue"
         }, CancellationToken.None);
 
-        result.Should().BeOfType<OkObjectResult>();
-        OkObjectResult ok = (OkObjectResult)result;
-        String json = JsonSerializer.Serialize(ok.Value);
-        json.Should().Contain("queued");
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(503);
+        String json = JsonSerializer.Serialize(((ObjectResult)result).Value);
+        json.Should().Contain("forwarding_unconfirmed").And.NotContain("trackingUrl");
     }
 
     [Fact]
-    public async Task ReportProblem_WithoutServerSecret_ReturnsQueuedWithoutForwarding()
+    public async Task ReportProblem_WithoutServerSecret_Returns503WithoutForwarding()
     {
         _options.CurrentValue.Returns(new ErrorNotifierOptions { Endpoint = "https://errornotifier.com/api/log" });
         FakeHandler handler = new(HttpStatusCode.OK);
@@ -102,7 +101,7 @@ public sealed class AgentReportControllerTests
             Summary = "Test issue"
         }, CancellationToken.None);
 
-        result.Should().BeOfType<OkObjectResult>();
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(503);
         handler.LastRequest.Should().BeNull();
     }
 

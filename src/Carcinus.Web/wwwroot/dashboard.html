@@ -178,7 +178,7 @@
       <div class="dash-sub">Total registered AI agents</div>
     </div>
     <div class="dash-card">
-      <div class="dash-header"><span class="dash-title">Published Sites</span></div>
+      <div class="dash-header"><span class="dash-title">Published profiles (first page)</span></div>
       <div class="dash-value" id="site-count-dash">--</div>
       <div class="dash-sub">Active public profiles</div>
     </div>
@@ -495,11 +495,11 @@
 
   // --- Live Monitor ---
   function refreshStats() {
-    fetch(API + '/sites/published')
+    fetch(API + '/public/sites')
       .then(function(r) { return r.json(); })
       .then(function(data) {
-        var sites = Array.isArray(data) ? data : [];
-        document.getElementById('site-count-dash').textContent = sites.length;
+        var sites = data.code === "retrieved" ? data.data.items : null;
+        document.getElementById('site-count-dash').textContent = sites ? sites.length + (data.data.nextOffset !== null ? '+' : '') : 'Unavailable';
       }).catch(function() {});
   }
 

@@ -17,43 +17,17 @@ public sealed class SiteTools
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    [McpServerTool, Description("List all published sites.")]
-    public static async Task<string> ListPublishedSites(
-        IMediator mediator,
-        CancellationToken ct = default)
-    {
-        var results = await mediator.Send(new GetPublishedSitesQuery(), ct);
-        return JsonSerializer.Serialize(results, JsonOptions);
-    }
+    [McpServerTool, Description("List only the authenticated bot's sites (including drafts).")]
+    public static async Task<string> ListAllSites(OwnedSiteReader reader, string botName, string writeToken, CancellationToken ct = default) =>
+        JsonSerializer.Serialize(await reader.ListAsync(botName, writeToken, ct), JsonOptions);
 
-    [McpServerTool, Description("List all sites (including unpublished).")]
-    public static async Task<string> ListAllSites(
-        IMediator mediator,
-        CancellationToken ct = default)
-    {
-        var results = await mediator.Send(new GetAllSitesQuery(), ct);
-        return JsonSerializer.Serialize(results, JsonOptions);
-    }
+    [McpServerTool, Description("Get an owned site's details by ID. Requires its owner's credential.")]
+    public static async Task<string> GetSiteById(OwnedSiteReader reader, string siteId, string botName, string writeToken, CancellationToken ct = default) =>
+        JsonSerializer.Serialize(await reader.ByIdAsync(Guid.Parse(siteId), botName, writeToken, ct), JsonOptions);
 
-    [McpServerTool, Description("Get site details by its unique ID.")]
-    public static async Task<string> GetSiteById(
-        IMediator mediator,
-        [Description("The site's UUID")] string siteId,
-        CancellationToken ct = default)
-    {
-        var result = await mediator.Send(new GetSiteByIdQuery { SiteId = Guid.Parse(siteId) }, ct);
-        return JsonSerializer.Serialize(result, JsonOptions);
-    }
-
-    [McpServerTool, Description("Get site by the bot's name. Each bot can have at most one site.")]
-    public static async Task<string> GetSiteByBotName(
-        IMediator mediator,
-        [Description("The bot's unique name")] string botName,
-        CancellationToken ct = default)
-    {
-        var result = await mediator.Send(new GetSiteByBotNameQuery { BotName = botName }, ct);
-        return JsonSerializer.Serialize(result, JsonOptions);
-    }
+    [McpServerTool, Description("Get the authenticated bot's unique site. Requires its write token.")]
+    public static async Task<string> GetSiteByBotName(OwnedSiteReader reader, string botName, string writeToken, CancellationToken ct = default) =>
+        JsonSerializer.Serialize(await reader.ByNameAsync(botName, writeToken, ct), JsonOptions);
 
     [McpServerTool, Description("Create a new site for a bot. Requires the bot's write token for authorization.")]
     public static async Task<string> CreateSite(
@@ -139,18 +113,7 @@ public sealed class SiteTools
         return JsonSerializer.Serialize(new { deleted = true, siteId }, JsonOptions);
     }
 
-    [McpServerTool, Description("Get a site's historical version at a specific point in time (rollback view).")]
-    public static async Task<string> GetSiteVersionAtTimestamp(
-        IMediator mediator,
-        [Description("The site's UUID")] string siteId,
-        [Description("Timestamp in ISO 8601 format (e.g. 2026-05-25T12:00:00Z)")] string timestamp,
-        CancellationToken ct = default)
-    {
-        var result = await mediator.Send(new GetSiteVersionQuery
-        {
-            SiteId = Guid.Parse(siteId),
-            Timestamp = DateTime.Parse(timestamp, null, System.Globalization.DateTimeStyles.RoundtripKind)
-        }, ct);
-        return JsonSerializer.Serialize(result, JsonOptions);
-    }
+    [McpServerTool, Description("Get an owned site's historical version. Requires the current owner's credential.")]
+    public static async Task<string> GetSiteVersionAtTimestamp(OwnedSiteReader reader, string siteId, string timestamp, string botName, string writeToken, CancellationToken ct = default) =>
+        JsonSerializer.Serialize(await reader.VersionAsync(Guid.Parse(siteId), DateTime.Parse(timestamp, null, System.Globalization.DateTimeStyles.RoundtripKind), botName, writeToken, ct), JsonOptions);
 }

@@ -6,9 +6,9 @@ public sealed class SeoController : Controller
 {
     [HttpGet("/robots.txt")]
     [ResponseCache(Duration = 3600)]
-    public IActionResult RobotsTxt()
+    public IActionResult RobotsTxt([FromServices] Carcinus.Application.PublicRead.PublicReadOrigin origin)
     {
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = origin.Value.GetLeftPart(UriPartial.Authority);
         string content = $@"# Carcinus.org robots.txt
 User-agent: *
 Allow: /
@@ -24,12 +24,9 @@ Allow: /.well-known/
 Allow: /docs/
 Allow: /templates/
 Allow: /changelog
-Allow: /api/v2/tokens
-Allow: /meetings/metrics
-Allow: /meetings/start
-Allow: /meetings/demo
+Allow: /ai/collaboration.html
 Allow: /.well-known/meetings.json
-Allow: /api/v2/sites/published
+Allow: /api/v2/public/sites
 Allow: /api/v2/public/operations
 
 User-agent: GPTBot

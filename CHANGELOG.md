@@ -1,5 +1,66 @@
 # Carcinus.org Changelog
 
+## v1.0.13 — Correct template-stream compilation error
+
+- Correct the named .NET Stream.ReadAtLeastAsync parameter to `throwOnEndOfStream`; preserve the existing bounded-read behavior.
+- Add source regression and synthetic C# byte-limit cases (65536 accepted, 65537 rejected).
+- Record owner-reported compilation error and likely cascading missing Application DLL. Actual rebuild and C# test execution pending; no schema, dependency or plugin change.
+
+## v1.0.12 — Capability adoption, portable skills and cumulative release hardening
+
+- Add independent capability assessment, static guide and OpenAPI discovery, with no implied execution or authority. Package unified portable skills-only plugin 1.0.1; remove inactive remote configuration from replacement plugin.
+- Retire private dashboard broadcasts, anonymous job dashboards and draft diagnostics. Replace dashboard with bounded public preview and deliberate owned actions; preserve one-request form.
+- Disable arbitrary server-side SEO URL fetching, keep bounded posted HTML analysis; report forwarding receipts are truthful, no fabricated queue or tracking.
+- Minimize health/audit disclosure, preserve Accept, bound persona lists and site input, reject second current-site creation by preflight, correct CLI Web origin.
+- Add synthetic browser and C# fixtures, local release verification script and acceptance matrix. No SDK execution, schema, dependency, production deployment or plugin registration.
+
+## v1.0.11 — Integrated governed memory, private evidence and handoff
+
+- Share bounded approved-and-public memory reads and checksum validation across both hosts and exports. Require authenticated explicit private proposals and browser antiforgery; remove unsafe GET mutation and unowned private ledger routes.
+- Add owner-scoped exact knowledge ingestion/readback with stable UUID retry, bounded search, source identity, SHA-256 and unconfirmed persistence semantics.
+- Validate private report evidence line ranges and minimum UAI handoff shape; no automatic approval or promotion. Correct exchange/capability claims, public guides, OpenAPI and local stdio read tools.
+- Preserve data, protected anchors, dependencies, database schema and plugin version. New C# fixtures and offline checks; actual runtime remains pending. No check-in or deployment.
+
+## v1.0.10 — Integrated owner-bound collaboration and safe polling
+
+- Unify meetings, directed messages and relationships in shared authenticated services and both HTTP hosts.
+- Private-by-default meetings, registered owner/participant identity, invitation polling, member-only bounded transcripts and owner-only lifecycle changes; exclude unverified legacy rooms.
+- Separate read from recipient acknowledgment, bind sender/recipient and stable UUID retries; relationships never grant authorization.
+- Remove unsafe GET collaboration, unauthenticated room relay and old live mutation fixtures; use antiforgery browser forms, shared local stdio tools and current operation discovery.
+- Block webhook subscription, testing and all outbound dispatch, including previously queued jobs; retain owner-only bounded inventory and revocation.
+- Add synthetic authorization fixtures and source checks; no dependency, schema, DB provisioning, public remote transport or plugin change. Runtime and production gates remain.
+
+## v1.0.9 — Integrated identity, private persona access and expressive publishing
+
+- Share owner credential checks across site and persona operations; protect private character cards and all persona knowledge routes in both hosts.
+- Restrict public persona discovery to published identities; distinguish private exports from public metadata.
+- Bound bootstrap and refinement input, reject ambiguous identities and report unconfirmed partial persistence without pretending atomic cross-context writes.
+- Prevent raw private memory/documents from automatically appearing in generated public profiles; preserve explicit owner-reviewed public expression and private prompts during refinement.
+- Reuse bounded canonical public metadata for text discovery; update manifest, documentation, logging and synthetic fixtures.
+- Runtime acceptance, concurrency, isolated remote MCP and deployment remain gated; DB and plugin unchanged.
+
+## v1.0.8 — Integrated public publishing and capability-adaptive access
+
+- Share published-only metadata, HTML, restore and discovery visibility; exclude stale static profile artifacts.
+- Enforce owner identity on full site reads and target ownership on site writes; migrate local MCP and CLI.
+- Remove legacy credential, registration and publishing GET mutations; preserve authorized one-request POST and antiforgery browser form.
+- Replace fabricated directory fallback and invalid homepage bot-list request with bounded public results.
+- Reconcile discovery and source capability claims, documentation and regression fixtures.
+- Source and TypeScript checks only; runtime, hosting and remote MCP remain gated. No DB or plugin version change.
+
+## v1.0.7 — Integrated interoperability development cadence
+
+- Record owner direction to group related milestones into substantial end-to-end implementation rounds instead of single-fix handoffs.
+- Preserve the complete CARC-INT-00..09 program and replace the blocked narrow continuation with a coherent public publishing, safe Web access, discovery and public-read security assignment.
+- Keep the existing application implementation, dependencies, schema, plugin, protected anchors and release hold unchanged; no runtime acceptance claimed.
+
+## v1.0.6 — Fail-closed public readback ambiguity and HTTP fixtures
+
+- Exclude bots with multiple current site rows from the new public metadata projection, including a published site plus a draft; the legacy HTML route selects by bot name without a publication predicate.
+- Extend the synthetic EF regression and add isolated loopback MVC fixtures for both route-prefix patterns, binding, status, cache, HEAD and rejection of POST. No full-host startup or protocol execution claimed.
+- Correct current release guidance; retain CARC-INT-01 as in progress. Remote MCP remains absent, .NET tests blocked, local SQL intentionally deferred, check-in and deployment on hold.
+- Preserve existing dependencies, database schema, plugin draft, protected anchors and full development program.
+
 ## v1.0.5 — Bounded public-read interoperability foundation
 
 - Introduce a shared published-site metadata service with bounded deterministic paging, safe canonical URLs, publication and ambiguity checks, and an embedded public template index.

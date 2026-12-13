@@ -31,7 +31,10 @@ public static class DependencyInjection
         services.AddSingleton<IPublicTemplateIndex, EmbeddedPublicTemplateIndex>();
         services.AddSingleton(_ => PublicReadService.ParseOrigin(configuration["Web:BaseUrl"]));
         services.AddScoped<PublicReadService>();
+        services.AddScoped<Carcinus.Infrastructure.Collaboration.MeetingService>();
+        services.AddScoped<Carcinus.Application.Queries.Sites.OwnedSiteReader>();
         services.AddScoped<IAuditLogger, EfAuditLogger>();
+        services.TryAddScoped<IDashboardNotifier, DisabledDashboardNotifier>();
         services.AddScoped<ISitePublisher, FileSystemSitePublisher>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddSingleton<IRateLimiter, InMemoryRateLimiter>();
@@ -43,7 +46,6 @@ public static class DependencyInjection
         services.AddScoped<IBotResetEmailSender>(sp => sp.GetRequiredService<MailgunEmailSender>());
         services.AddScoped<IWebhookRepository, EfWebhookRepository>();
         services.AddScoped<IWebhookDispatcher, HangfireWebhookDispatcher>();
-        services.AddScoped<IUaiHandoffRepository, EfUaiHandoffRepository>();
 
         services.TryAddScoped<SanitizeInputFilter>();
 

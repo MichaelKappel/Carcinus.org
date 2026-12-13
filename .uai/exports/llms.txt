@@ -2,8 +2,8 @@
 
 ## Workspace
 - Root: `C:\GitHub\Carcinus.org\`
-- Solution: `src/Carcinus.slnx`
-- Project memory handoff / website source version: `1.0.5` (see .uai/operations.uai)
+- Solution: `Carcinus.sln`
+- Project memory handoff / website source version: `1.0.13` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -47,4 +47,14 @@ See .uai/progress.uai and .uai/decisions.uai for integration planning and unreso
 Complete scoped interoperability plan: .uai/memory.uai (CARC-INT-00..09); current work: .uai/next-recursive-prompt.uai. Planning only, no remote MCP deployed.
 
 ## Current public-read work
-CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented in source; /api/v2/public/operations and /ai/public-read.html. Remote MCP absent, runtime unverified. Owner defers check-in and deployment until this work is complete. Complete CARC-INT-00..09 roadmap in .uai/memory.uai, next bounded task in .uai/next-recursive-prompt.uai.
+CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented in source; /api/v2/public/operations and /ai/public-read.html. Remote MCP absent, runtime unverified. Owner defers check-in and deployment until this work is complete. Complete CARC-INT-00..09 roadmap in .uai/memory.uai, next integrated Round A in .uai/next-recursive-prompt.uai. Larger coherent rounds; source and runtime acceptance remain distinct.
+
+- Round A 1.0.8: source-only published HTML, owner reads/writes, safe POST publishing/browser and public discovery; remote MCP absent; runtime and hosting gates remain. Complete plan: .uai/memory.uai; next task: .uai/next-recursive-prompt.uai.
+
+- Round B 1.0.9 source: owner-gated persona cards/knowledge, bounded canonical text discovery, bootstrap partial-write receipt, explicit public expression separated from raw private memory. Runtime and concurrency unverified; Round C source delivered; next Round D. See .uai/memory.uai.
+
+- Round C 1.0.10 source: owner-bound private-by-default meetings, member-only content, verified sender/recipient messaging, explicit acknowledgment, owner-scoped relationship acceptance and safe polling. Legacy room/relay provenance unverified; webhook delivery blocked. Local stdio source updated, remote MCP/A2A absent. Full program .uai/memory.uai; next governed memory Round D.
+
+Current Round D source: bounded approved+public memory, authenticated private proposals, owner-only exact evidence and handoff; no global unowned private ledger, automatic approval or normative conformance. See .uai/memory.uai; actual runtime pending, no deployment. Next integrated E.
+
+- Round E: independent capability adoption, portable skills-only plugin 1.0.1, source safety fixes and actual Windows verification workflow. Runtime and release gates pending; see .uai/memory.uai and .uai/test-plan.uai.

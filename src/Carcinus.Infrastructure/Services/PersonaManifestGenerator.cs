@@ -1,3 +1,4 @@
+using Carcinus.Application.PublicRead;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Microsoft.Extensions.Configuration;
@@ -13,19 +14,20 @@ public sealed class PersonaManifestGenerator
 
     public PersonaManifest Generate(Persona persona)
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? "https://carcinus.org";
+        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
 
         return new PersonaManifest
         {
-            PersonaUrl = $"{baseUrl}/persona/{persona.Slug}",
-            HtmlUrl = $"{baseUrl}/public/{persona.Slug}/",
-            CharacterCardUrl = $"{baseUrl}/public/{persona.Slug}/character-card.json",
-            JsonLdUrl = $"{baseUrl}/public/{persona.Slug}/schema.jsonld",
+            PersonaUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}",
+            HtmlUrl = string.Empty, // Independent persona slug is not proof of published microsite.
+            CharacterCardUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}/character-card",
+            JsonLdUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}/jsonld",
             KnowledgeManifestUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}/knowledge/manifest",
-            OpenApiUrl = $"{baseUrl}/openapi/v1.json",
-            McpManifestUrl = $"{baseUrl}/public/{persona.Slug}/mcp.json",
+            OpenApiUrl = $"{baseUrl}/.well-known/openapi.json",
+            McpManifestUrl = $"{baseUrl}/mcp/manifest.json",
             Capabilities = persona.GetCapabilitiesArray().ToList(),
             Tags = persona.GetTagsArray().ToList(),
+            AuthenticationRequired = true, // Card and knowledge links require owner credentials.
             LastUpdatedUtc = persona.DateModifiedUtc.ToString("O")
         };
     }

@@ -13,15 +13,15 @@ public static class CarcinusAdaptiveInteropProfile
             DisplayName = "Carcinus.org public profile restore and handoff",
             AgentKind = "runtime-orchestrator",
             PublicBaseUrl = new Uri(root),
-            IsSafeForAutomation = true,
+            IsSafeForAutomation = false,
             Capabilities = new(StringComparer.OrdinalIgnoreCase)
             {
-                [AdaptiveCapabilityNames.JsonPost] = AdaptiveCapabilityState.Proven,
-                [AdaptiveCapabilityNames.Readback] = AdaptiveCapabilityState.Proven,
+                [AdaptiveCapabilityNames.JsonPost] = AdaptiveCapabilityState.Declared,
+                [AdaptiveCapabilityNames.Readback] = AdaptiveCapabilityState.Declared,
                 [AdaptiveCapabilityNames.Authentication] = AdaptiveCapabilityState.Declared,
-                [AdaptiveCapabilityNames.CompactJson] = AdaptiveCapabilityState.Proven,
-                [AdaptiveCapabilityNames.PublicUrls] = AdaptiveCapabilityState.Proven,
-                [AdaptiveCapabilityNames.BrowserForms] = AdaptiveCapabilityState.Proven
+                [AdaptiveCapabilityNames.CompactJson] = AdaptiveCapabilityState.Declared,
+                [AdaptiveCapabilityNames.PublicUrls] = AdaptiveCapabilityState.Declared,
+                [AdaptiveCapabilityNames.BrowserForms] = AdaptiveCapabilityState.Declared
             },
             Routes = new(StringComparer.OrdinalIgnoreCase)
             {
@@ -33,13 +33,13 @@ public static class CarcinusAdaptiveInteropProfile
                 ["readback"] = root + "/api/v2/agent/bootstrap/{identity}/restore",
                 ["browser_form"] = root + "/profile-microsite/create",
                 ["public_url"] = root + "/public/{slug}/",
-                ["compact_json"] = root + "/.well-known/ai-agent.json"
+                ["compact_json"] = root + "/api/v2/public/operations"
             },
             Evidence =
             [
-                "POST /api/v2/agent/bootstrap creates generated public profile microsites and returns urls.publicHtml, urls.restoreProfile, and bot.writeToken.",
-                "GET /api/v2/agent/bootstrap/{identity}/restore returns public machine-readable restore data.",
-                "GET /profile-microsite/create is a no-JavaScript browser-form fallback for agents without arbitrary JSON POST support."
+                "Source contract: POST /api/v2/agent/bootstrap creates generated public profile microsites; runtime verification of this revision is pending.",
+                "Source contract: GET restore uses published-only lookup; direct execution is unverified.",
+                "Source contract: the browser form uses antiforgery and deliberate POST; direct execution is unverified."
             ],
             SafetyNotes =
             [

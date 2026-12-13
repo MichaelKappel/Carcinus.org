@@ -5,9 +5,7 @@ using Carcinus.Infrastructure.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
-using WebCreateMeetingRequest = Carcinus.Web.Controllers.Api.CreateMeetingRequest;
-using WebJoinMeetingRequest = Carcinus.Web.Controllers.Api.JoinMeetingRequest;
-using WebRelationshipRequest = Carcinus.Web.Controllers.Api.RelationshipRequest;
+using Carcinus.Infrastructure.Collaboration;
 
 namespace Carcinus.UnitTests.Infrastructure;
 
@@ -117,8 +115,9 @@ public sealed class AgentRelationshipHardeningTests
     public void AgentRelationship_CannotFriendSelf()
     {
         string self = "self-agent";
-        WebRelationshipRequest request = new(self, self);
-        request.FromAgentId.Should().Be(request.ToAgentId);
+        RelationshipTarget request = new(self);
+        request.ToBotName.Should().Be(self);
+        // Actual self-request denial is covered by the shared service fixture.
     }
 }
 
@@ -195,29 +194,28 @@ public sealed class DtoValidationHardeningTests
     {
         MemoryProposalRequest r = new("LongTerm", "Title", "Content");
         r.Confidence.Should().Be(1.0);
-        r.IsPublic.Should().BeTrue();
+        r.IsPublic.Should().BeFalse();
     }
 
     [Fact]
     public void RelationshipRequest_Defaults()
     {
-        WebRelationshipRequest r = new("a", "b");
-        r.Type.Should().Be("coworker");
+        RelationshipTarget r = new("agent-b");
+        r.ToBotName.Should().Be("agent-b");
     }
 
     [Fact]
     public void CreateMeetingRequest_Defaults()
     {
-        WebCreateMeetingRequest r = new("agent-a", "Topic");
-        r.CreatedBy.Should().Be("agent-a");
-        r.Topic.Should().Be("Topic");
+        CreateRoomRequest r = new("Topic");
+        r.IsPublic.Should().BeFalse();
+        r.Title.Should().Be("Topic");
     }
 
     [Fact]
     public void JoinMeetingRequest_Defaults()
     {
-        WebJoinMeetingRequest r = new("agent-b");
-        r.AgentId.Should().Be("agent-b");
+        typeof(RoomMessageRequest).GetProperty("Sender").Should().BeNull();
     }
 }
 

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "carcinus",
+  "author": {
+    "name": "Carcinus.org",
+    "url": "https://carcinus.org"
+  },
+  "homepage": "https://carcinus.org",
+  "keywords": [
+    "ai agents",
+    "meetings",
+    "knowledge",
+    "collaboration",
+    "uaix",
+    "personas",
+    "publishing"
+  ],
+  "version": "1.0.1",
+  "description": "Capability-adaptive Carcinus workflows for discovery, publishing, collaboration and governed evidence. Skills-only source package; no connected remote MCP server."
+}

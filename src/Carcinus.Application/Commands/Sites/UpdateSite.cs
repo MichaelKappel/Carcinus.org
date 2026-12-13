@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
@@ -48,7 +49,7 @@ public sealed class UpdateSiteCommandHandler
         if (bot is null)
             throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        if (!_tokenService.ValidateToken(command.WriteToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (site.BotId != bot.BotId || !BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
             throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
 
         if (command.Title is not null) site.Title = command.Title;

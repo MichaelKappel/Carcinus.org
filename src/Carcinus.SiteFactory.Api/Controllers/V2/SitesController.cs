@@ -1,6 +1,5 @@
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.Discovery;
-using Carcinus.Application.Queries.Content;
 using Carcinus.Application.Queries.Sites;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -9,11 +8,17 @@ namespace Carcinus.SiteFactory.Api.Controllers.V2;
 
 [ApiController]
 [Route("v2/sites")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class SitesController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly OwnedSiteReader _owned;
 
-    public SitesController(IMediator mediator) => _mediator = mediator;
+    public SitesController(IMediator mediator, OwnedSiteReader owned)
+    { _mediator = mediator; _owned = owned; }
+
+    private string Owner => Request.Headers["X-Bot-Name"].ToString();
+    private string Token => Request.Headers["X-Site-Token"].ToString();
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateSiteCommand command, CancellationToken ct)
@@ -25,28 +30,21 @@ public sealed class SitesController : ControllerBase
     [HttpGet("{siteId:guid}")]
     public async Task<IActionResult> GetById(Guid siteId, CancellationToken ct)
     {
-        var site = await _mediator.Send(new GetSiteByIdQuery { SiteId = siteId }, ct);
+        var site = await _owned.ByIdAsync(siteId, Owner, Token, ct);
         return Ok(site);
     }
 
     [HttpGet("by-bot/{botName}")]
     public async Task<IActionResult> GetByBotName(string botName, CancellationToken ct)
     {
-        var site = await _mediator.Send(new GetSiteByBotNameQuery { BotName = botName }, ct);
+        var site = await _owned.ByNameAsync(botName, Token, ct);
         return Ok(site);
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var sites = await _mediator.Send(new GetAllSitesQuery(), ct);
-        return Ok(sites);
-    }
-
-    [HttpGet("published")]
-    public async Task<IActionResult> GetPublished(CancellationToken ct)
-    {
-        var sites = await _mediator.Send(new GetPublishedSitesQuery(), ct);
+        var sites = await _owned.ListAsync(Owner, Token, ct);
         return Ok(sites);
     }
 
@@ -77,7 +75,7 @@ public sealed class SitesController : ControllerBase
     [HttpGet("{siteId:guid}/version")]
     public async Task<IActionResult> GetVersion(Guid siteId, [FromQuery] DateTime timestamp, CancellationToken ct)
     {
-        var site = await _mediator.Send(new GetSiteVersionQuery { SiteId = siteId, Timestamp = timestamp }, ct);
+        var site = await _owned.VersionAsync(siteId, timestamp, Owner, Token, ct);
         return Ok(site);
     }
 
@@ -92,8 +90,9 @@ public sealed class SitesController : ControllerBase
     [HttpGet("preview/{siteId:guid}")]
     public async Task<IActionResult> Preview(Guid siteId, CancellationToken ct)
     {
-        var preview = await _mediator.Send(new GetSitePreviewQuery { SiteId = siteId }, ct);
-        return Content(preview.Content, preview.ContentType);
+        var site = await _owned.ByIdAsync(siteId, Owner, Token, ct);
+        HttpContext.Items["Carcinus.PublicHtml"] = true;
+        return Content(site.HtmlTemplate.Replace("{{Content}}", site.MarkdownContent ?? ""), "text/html; charset=utf-8");
     }
 
     [HttpGet("starter-template")]

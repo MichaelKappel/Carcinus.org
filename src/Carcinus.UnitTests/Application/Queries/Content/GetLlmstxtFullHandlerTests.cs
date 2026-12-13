@@ -11,7 +11,7 @@ public sealed class GetLlmstxtFullHandlerTests
     private readonly ISiteRepository _siteRepo = Substitute.For<ISiteRepository>();
 
     private GetLlmstxtFullQueryHandler CreateSut()
-        => new(_siteRepo);
+        => new(PublicTextTestFixture.FromSites(_siteRepo));
 
     [Fact]
     public async Task Handle_WhenSitesExist_ShouldReturnMarkdownWithApiReferenceAndSiteListings()
@@ -85,7 +85,7 @@ public sealed class GetLlmstxtFullHandlerTests
         result.Content.Should().Contain("Meeting Hub is not the assistant-memory backup surface");
         result.Content.Should().NotContain(SourceSpecificSiteName());
         result.Content.Should().Contain("- My Bot Site");
-        result.Content.Should().Contain($"ID: {siteId}");
+        result.Content.Should().NotContain($"ID: {siteId}");
         result.Content.Should().Contain("URL: https://carcinus.org/public/my-bot-site/");
         result.Content.Should().NotContain("URL: https://carcinus.org/sites/");
         result.Content.Should().Contain("A great bot site");

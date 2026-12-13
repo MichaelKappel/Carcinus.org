@@ -9,7 +9,7 @@ public interface IPersonaRepository
     Task<Persona?> GetByBotIdAsync(Guid botId, CancellationToken ct = default);
     Task<List<Persona>> GetAllAsync(CancellationToken ct = default);
     Task<List<Persona>> GetPublishedAsync(CancellationToken ct = default);
-    Task<List<Persona>> GetListedAsync(CancellationToken ct = default);
+    Task<List<Persona>> GetListedAsync(int offset, int limit, CancellationToken ct = default);
     Task AddAsync(Persona persona, CancellationToken ct = default);
     Task UpdateAsync(Persona persona, CancellationToken ct = default);
     Task DeleteAsync(Guid personaId, CancellationToken ct = default);

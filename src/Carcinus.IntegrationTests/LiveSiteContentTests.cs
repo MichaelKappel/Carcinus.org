@@ -76,7 +76,7 @@ public class LiveSiteContentTests
     [Theory]
     [Trait("Category", "LiveApi")]
     [InlineData("/api/v2/sites/starter-template", "htmlTemplate")]
-    [InlineData("/api/v2/sites/published?limit=3", "botName")]
+    [InlineData("/api/v2/public/sites?limit=3", "items")]
     public async Task ApiRoutes_Should_ReturnOk_AndExpectedContent(string path, string expectedSnippet)
     {
         using var response = await Client.GetAsync(path);
@@ -88,26 +88,24 @@ public class LiveSiteContentTests
 
     [Fact]
     [Trait("Category", "LiveApi")]
-    public async Task PublishedSites_Should_BeSortedByUpdatedUtcDescending()
+    public async Task PublishedSites_Should_BeSortedBySlug()
     {
-        using var response = await Client.GetAsync("/api/v2/sites/published?limit=50");
+        using var response = await Client.GetAsync("/api/v2/public/sites?limit=50");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
         using var doc = JsonDocument.Parse(body);
-        var arr = doc.RootElement;
+        var arr = doc.RootElement.GetProperty("data").GetProperty("items");
         Assert.Equal(JsonValueKind.Array, arr.ValueKind);
 
-        DateTime? prev = null;
+        string? prev = null;
         foreach (var item in arr.EnumerateArray())
         {
-            if (!item.TryGetProperty("updatedUtc", out var updatedEl)) continue;
-            if (updatedEl.ValueKind != JsonValueKind.String) continue;
-            if (!DateTime.TryParse(updatedEl.GetString(), out var current)) continue;
+            string current = item.GetProperty("slug").GetString()!;
 
             if (prev is not null)
             {
-                Assert.True(prev.Value >= current, $"Expected descending updatedUtc order but found {prev.Value:o} before {current:o}");
+                Assert.True(string.CompareOrdinal(prev, current) <= 0);
             }
             prev = current;
         }

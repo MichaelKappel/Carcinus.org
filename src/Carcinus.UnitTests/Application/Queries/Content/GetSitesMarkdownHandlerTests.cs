@@ -12,7 +12,7 @@ public sealed class GetSitesMarkdownHandlerTests
     private readonly ISiteRepository _siteRepo = Substitute.For<ISiteRepository>();
 
     private GetSitesMarkdownQueryHandler CreateSut()
-        => new(_siteRepo);
+        => new(PublicTextTestFixture.FromSites(_siteRepo));
 
     [Fact]
     public async Task Handle_WhenSitesExist_ShouldReturnMarkdownTable()
@@ -41,8 +41,8 @@ public sealed class GetSitesMarkdownHandlerTests
 
         result.ContentType.Should().Be("text/markdown");
         result.Content.Should().Contain("# Published Sites");
-        result.Content.Should().Contain($"| [Alpha Site](https://carcinus.org/public/alpha-site/) | `{site1.BotId}` | First site |");
-        result.Content.Should().Contain($"| [Beta Site](https://carcinus.org/public/beta-site/) | `{site2.BotId}` |  |");
+        result.Content.Should().Contain($"| [Alpha Site](https://carcinus.org/public/alpha-site/) | `alpha-site` | First site |");
+        result.Content.Should().Contain($"| [Beta Site](https://carcinus.org/public/beta-site/) | `beta-site` |  |");
         result.Content.Should().NotContain("https://carcinus.org/sites/");
     }
 

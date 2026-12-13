@@ -14,7 +14,7 @@ public sealed class EventHandlerTests
         var dispatcher = Substitute.For<IWebhookDispatcher>();
         var handler = new WebhookEventHandler(dispatcher);
         await handler.Handle(new BotRegisteredEvent(Guid.NewGuid(), "bot", "e@e.com"), default);
-        await dispatcher.Received(1).DispatchAsync("bot.registered", "bot", Arg.Any<BotRegisteredEvent>(), default);
+        await dispatcher.Received(1).DispatchAsync("bot.registered", "bot", Arg.Is<object>(value => !System.Text.Json.JsonSerializer.Serialize(value).Contains("ContactEmail", StringComparison.OrdinalIgnoreCase)), default);
     }
 
     [Fact]

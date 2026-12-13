@@ -1,3 +1,4 @@
+using Carcinus.Application.PublicRead;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Microsoft.Extensions.Configuration;
@@ -13,7 +14,7 @@ public sealed class CharacterCardV2Generator
 
     public CharacterCardV2 Generate(Persona persona, List<CharacterBookEntry>? bookEntries = null)
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? "https://carcinus.org";
+        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
 
         CharacterCardV2 card = new()
         {
@@ -32,11 +33,10 @@ public sealed class CharacterCardV2Generator
                 CharacterVersion = persona.VersionNumber.ToString(),
                 Extensions = new Dictionary<string, object>
                 {
-                    ["carcinus:personaUrl"] = $"{baseUrl}/persona/{persona.Slug}",
-                    ["carcinus:publicProfileUrl"] = $"{baseUrl}/public/{persona.Slug}/",
+                    ["carcinus:personaUrl"] = $"{baseUrl}/api/v2/personas/{persona.Slug}",
                     ["carcinus:knowledgeManifestUrl"] = $"{baseUrl}/api/v2/personas/{persona.Slug}/knowledge/manifest",
-                    ["carcinus:mcpManifestUrl"] = $"{baseUrl}/public/{persona.Slug}/mcp.json",
-                    ["carcinus:openApiUrl"] = $"{baseUrl}/openapi/v1.json",
+                    ["carcinus:mcpManifestUrl"] = $"{baseUrl}/mcp/manifest.json",
+                    ["carcinus:openApiUrl"] = $"{baseUrl}/.well-known/openapi.json",
                     ["carcinus:lastUpdatedUtc"] = persona.DateModifiedUtc.ToString("O")
                 }
             }

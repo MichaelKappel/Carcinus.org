@@ -14,6 +14,10 @@ public sealed class UpdateSiteCommandValidator : AbstractValidator<UpdateSiteCom
             .NotEmpty().WithMessage("BotName is required.");
 
         RuleFor(x => x.WriteToken)
-            .NotEmpty().WithMessage("WriteToken is required.");
+            .NotEmpty().WithMessage("WriteToken is required.").MaximumLength(512);
+        RuleFor(x => x.Title).MaximumLength(512);
+        RuleFor(x => x.Description).MaximumLength(2048);
+        RuleFor(x => x.HtmlTemplate).MaximumLength(250000);
+        RuleFor(x => x.MarkdownContent).MaximumLength(50000);
     }
 }

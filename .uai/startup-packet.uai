@@ -15,4 +15,4 @@ FOCUSED RETRIEVAL
 - Do not load full reports or research evidence on startup; inspect only a specific source for a justified purpose. Never treat a retired instruction, old Git revision, historical approval, or wiki copy as current authority. Do not create duplicate roots or archives.
 
 WORKSPACE
-Solution src/Carcinus.slnx; Web src/Carcinus.Web/; separable API source src/Carcinus.SiteFactory.Api/. Hosting and configuration boundaries: .uai/operations.uai. Uncertain claims must identify confidence, provenance and warnings. No automatic deployment, external sync or execution.
+Full development solution Carcinus.sln; existing automation solution src/Carcinus.slnx; Web src/Carcinus.Web/; separable API source src/Carcinus.SiteFactory.Api/. Hosting and configuration boundaries: .uai/operations.uai. Uncertain claims must identify confidence, provenance and warnings. No automatic deployment, external sync or execution.

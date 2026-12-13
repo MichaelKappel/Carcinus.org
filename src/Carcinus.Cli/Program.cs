@@ -1,4 +1,4 @@
-﻿using Carcinus.Cli.Commands;
+using Carcinus.Cli.Commands;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -41,10 +41,6 @@ app.Configure(config =>
     config.AddCommand<ListCommand>("list")
         .WithDescription("List published sites");
 
-    config.AddCommand<WebhookSubscribeCommand>("webhook-subscribe")
-        .WithDescription("Subscribe to webhook events")
-        .WithExample(["webhook-subscribe", "my-bot", "https://myapp.com/hooks", "--events", "site.published,site.updated"]);
-
     config.AddCommand<WebhookListCommand>("webhook-list")
         .WithDescription("List webhooks for a bot");
 
@@ -57,7 +53,7 @@ app.Configure(config =>
     config.AddCommand<ConfigCommand>("config")
         .WithDescription("Manage CLI configuration")
         .WithExample(["config", "get"])
-        .WithExample(["config", "set", "api-url", "https://carcinus.org/api"]);
+        .WithExample(["config", "set", "api-url", "https://carcinus.org"]);
 });
 
 try

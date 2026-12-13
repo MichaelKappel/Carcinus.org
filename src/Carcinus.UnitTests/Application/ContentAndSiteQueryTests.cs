@@ -16,7 +16,7 @@ public sealed class ContentHandlerExtendedTests
         repo.GetPublishedAsync(default).Returns([
             new Site { SiteId = Guid.NewGuid(), Title = "Described", Description = "This is desc", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetLlmstxtQueryHandler(repo);
+        var handler = new GetLlmstxtQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
         var result = await handler.Handle(new GetLlmstxtQuery(), default);
         result.Content.Should().Contain("This is desc");
     }
@@ -29,7 +29,7 @@ public sealed class ContentHandlerExtendedTests
             new Site { SiteId = Guid.NewGuid(), Title = "First", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow },
             new Site { SiteId = Guid.NewGuid(), Title = "Second", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetLlmstxtQueryHandler(repo);
+        var handler = new GetLlmstxtQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
         var result = await handler.Handle(new GetLlmstxtQuery(), default);
         result.Content.Should().Contain("First");
         result.Content.Should().Contain("Second");

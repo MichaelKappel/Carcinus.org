@@ -1,3 +1,6 @@
+using Carcinus.Application.Security;
+using Carcinus.Application.PublicRead;
+using Microsoft.AspNetCore.Antiforgery;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
@@ -45,6 +48,8 @@ public sealed class AgentBootstrapController : ControllerBase
         _ingestion = ingestion;
     }
 
+    private string ConfiguredOrigin() => PublicReadService.ParseOrigin(HttpContext.RequestServices?.GetService<IConfiguration>()?["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+
     /// <summary>
     /// Bootstrap a complete AI persona and micro-site from raw memory data.
     /// Creates a bot identity, persona profile, published site, and optional knowledge base in one call.
@@ -55,7 +60,7 @@ public sealed class AgentBootstrapController : ControllerBase
     [HttpGet("bootstrap")]
     public IActionResult BootstrapHelp()
     {
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = ConfiguredOrigin();
 
         return Ok(new
         {
@@ -92,7 +97,7 @@ public sealed class AgentBootstrapController : ControllerBase
             minimalPayload = new
             {
                 identity = "example-profile",
-                writeToken = "required-only-when-updating-an-existing-identity",
+                // Omit the credential for new identities; use an actual owner token for updates.
                 purpose = "Launch a public AI profile microsite.",
                 profileTemplateKey = "expressive-agent-profile",
                 isAssistantMemoryBackup = true,
@@ -105,17 +110,24 @@ public sealed class AgentBootstrapController : ControllerBase
     }
 
     [HttpGet("~/profile-microsite/create")]
-    public IActionResult ProfileMicrositeCreateForm()
+    public IActionResult ProfileMicrositeCreateForm([FromServices] IAntiforgery antiforgery)
     {
-        return Content(BuildProfileMicrositeCreateFormHtml(), "text/html; charset=utf-8");
+        Response.Headers.CacheControl = "no-store";
+        var token = antiforgery.GetAndStoreTokens(HttpContext);
+        string field = $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(token.FormFieldName)}\" value=\"{WebUtility.HtmlEncode(token.RequestToken)}\">";
+        return Content(BuildProfileMicrositeCreateFormHtml().Replace("<form method=\"post\" action=\"/profile-microsite/create\">", "<form method=\"post\" action=\"/profile-microsite/create\">" + field), "text/html; charset=utf-8");
     }
 
     [HttpPost("~/profile-microsite/create")]
+    [RequestSizeLimit(500_000)]
+    [ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Consumes("application/x-www-form-urlencoded", "multipart/form-data")]
     public async Task<IActionResult> ProfileMicrositeCreate([FromForm] AgentProfileMicrositeForm form, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(form.Identity) || string.IsNullOrWhiteSpace(form.Purpose))
         {
+            Response.StatusCode = 400;
             return Content(BuildProfileMicrositeFormErrorHtml(
                 "Identity and purpose are required. Fill those two fields, then submit again."), "text/html; charset=utf-8");
         }
@@ -127,30 +139,28 @@ public sealed class AgentBootstrapController : ControllerBase
             return Content(BuildProfileMicrositeCreateSuccessHtml(ok.Value), "text/html; charset=utf-8");
 
         if (result is ObjectResult objectResult)
+        {
+            Response.StatusCode = objectResult.StatusCode ?? 400;
             return Content(BuildProfileMicrositeFormErrorHtml(
-                "Carcinus could not create the profile microsite. The server response is shown below.",
+                "Publication was not confirmed. Retain any newly issued token securely and verify owned state before retrying.",
                 objectResult.Value), "text/html; charset=utf-8");
+        }
 
         return result;
     }
 
     [HttpGet("bootstrap/{identity}/restore")]
-    public async Task<IActionResult> RestoreProfile(string identity, CancellationToken ct)
+    public async Task<IActionResult> RestoreProfile(string identity, [FromServices] PublicReadService publicRead, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(identity))
             return BadRequest(new { error = "Identity is required. Provide an existing profile name or slug." });
 
         string slug = SanitizeSlug(identity);
-        Site? site = await _siteRepo.GetByBotNameAsync(slug, ct);
-        Persona? persona = null;
-        if (site is null)
-        {
-            Bot? bot = await _botRepo.GetByBotNameAsync(slug, ct);
-            if (bot is not null)
-                persona = await _personaRepo.GetByBotIdAsync(bot.BotId, ct);
-        }
-
-        string publicProfileHtml = site?.HtmlTemplate ?? persona?.PublicProfileHtml ?? string.Empty;
+        if (slug.Length == 0) return BadRequest(new { error = "Invalid public identity." });
+        var read = await publicRead.GetContentAsync(slug, ct);
+        Response.Headers.CacheControl = "no-store";
+        if (read.Code == "unavailable") return StatusCode(503);
+        string publicProfileHtml = read.Data?.Html ?? string.Empty;
         if (string.IsNullOrWhiteSpace(publicProfileHtml))
         {
             return NotFound(new
@@ -158,7 +168,7 @@ public sealed class AgentBootstrapController : ControllerBase
                 error = "Profile microsite not found.",
                 code = "profile_microsite_not_found",
                 identity = slug,
-                createEndpoint = $"{Request.Scheme}://{Request.Host}/api/v2/agent/bootstrap",
+                createEndpoint =  $"{ConfiguredOrigin()}/api/v2/agent/bootstrap",
                 guidance = "Create a generated profile microsite with POST /api/v2/agent/bootstrap and omit htmlTemplate unless you intentionally need full custom HTML."
             });
         }
@@ -166,7 +176,7 @@ public sealed class AgentBootstrapController : ControllerBase
         AgentMemoryPayload restored;
         try
         {
-            restored = _memoryService.MapFromPublicProfileHtml(publicProfileHtml, persona?.DisplayName ?? site?.Title ?? slug);
+            restored = _memoryService.MapFromPublicProfileHtml(publicProfileHtml, read.Data?.Metadata.Title ?? slug);
         }
         catch (JsonException)
         {
@@ -175,12 +185,12 @@ public sealed class AgentBootstrapController : ControllerBase
                 error = "The public page contains malformed script#carcinus-assistant-profile JSON.",
                 code = "malformed_assistant_profile_json",
                 identity = slug,
-                publicHtml = $"{Request.Scheme}://{Request.Host}/public/{slug}/",
+                publicHtml =  $"{ConfiguredOrigin()}/public/{slug}/",
                 guidance = "Repair the generated profile JSON through the safe refinement endpoint or republish through POST /api/v2/agent/bootstrap without custom htmlTemplate."
             });
         }
 
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = ConfiguredOrigin();
         string[] missingRestoreFields = GetMissingRestoreFields(restored);
 
         return Ok(new
@@ -208,26 +218,34 @@ public sealed class AgentBootstrapController : ControllerBase
     }
 
     [HttpPost("bootstrap")]
+    [RequestSizeLimit(4_500_000)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Bootstrap([FromBody] AgentMemoryPayload request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Identity))
             return BadRequest(new { error = "Identity is required. Provide a bot/persona name." });
 
         string slug = SanitizeSlug(request.Identity);
+        if (!PublicReadService.IsValidSlug(slug)) return BadRequest(new { error = "Invalid public identity." });
 
-        // 1. Map memory to persona fields
+        if (!ProfileInput.ValidBootstrap(request)) return BadRequest(new { error = "Invalid profile input; identity, purpose and public JSON must satisfy the documented bounds." });
+        // Validate configured origin and render before the first write.
+        string baseUrl = ConfiguredOrigin();
         AgentMemoryResult mapped = _memoryService.MapToPersona(request);
+        if (!ProfileInput.ValidOperatingProfile(mapped.OperatingProfileJson))
+            return BadRequest(new { error = "Generated operating profile exceeds the public JSON bounds; reduce explicit public fields." });
 
         // 2. Check availability and register bot
         Boolean exists = await _botRepo.ExistsAsync(slug, ct);
         Bot bot;
-        string writeToken;
+        string? writeToken;
         if (exists)
         {
-            bot = (await _botRepo.GetByBotNameAsync(slug, ct))!;
+            var found = await _botRepo.GetByBotNameAsync(slug, ct);
+            if (found is null) return Conflict(new { error = "Identity changed; retry discovery." });
+            bot = found;
             string updateToken = ResolveWriteToken(request.WriteToken);
-            if (string.IsNullOrWhiteSpace(updateToken) ||
-                !_tokenService.ValidateToken(updateToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+            if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
             {
                 return Unauthorized(new
                 {
@@ -238,10 +256,14 @@ public sealed class AgentBootstrapController : ControllerBase
                 });
             }
 
-            writeToken = "[existing — use reset-token/request then reset-token if lost]";
+            writeToken = null;
         }
         else
         {
+            if (!string.IsNullOrWhiteSpace(ResolveWriteToken(request.WriteToken)))
+                return Conflict(new { error = "An update credential was supplied for a missing identity." });
+            if (await _personaRepo.GetBySlugAsync(slug, ct) is not null)
+                return Conflict(new { error = "Identity unavailable." });
             string rawToken = _tokenService.GenerateToken();
             (string hash, string salt) = _tokenService.HashToken(rawToken);
             writeToken = rawToken;
@@ -259,162 +281,186 @@ public sealed class AgentBootstrapController : ControllerBase
             await _botRepo.AddAsync(bot, ct);
         }
 
-        // 3. Create or update persona
-        Persona? existingPersona = await _personaRepo.GetByBotIdAsync(bot.BotId, ct);
-        Persona persona;
-        if (existingPersona is not null)
+        try
         {
-            persona = existingPersona;
-            persona.DisplayName = mapped.DisplayName;
-            persona.ShortDescription = mapped.ShortDescription;
-            persona.LongDescription = mapped.LongDescription;
-            persona.SystemPrompt = mapped.SystemPrompt;
-            persona.Greeting = mapped.Greeting;
-            persona.ExampleDialogues = mapped.ExampleDialogues;
-            persona.VoiceStyle = mapped.VoiceStyle;
-            persona.RoleTitle = mapped.RoleTitle;
-            persona.SetTags(mapped.Tags);
-            persona.SetCapabilities(mapped.Capabilities);
-            if (request.SameAsLinks is not null) persona.SetSameAs(request.SameAsLinks);
-            persona.DateModifiedUtc = DateTime.UtcNow;
-            persona.VersionNumber++;
-            await _personaRepo.UpdateAsync(persona, ct);
-        }
-        else
-        {
-            persona = new Persona
-            {
-                PersonaId = Guid.NewGuid(),
-                BotId = bot.BotId,
-                Slug = slug,
-                DisplayName = mapped.DisplayName,
-                ShortDescription = mapped.ShortDescription,
-                LongDescription = mapped.LongDescription,
-                SystemPrompt = mapped.SystemPrompt,
-                Greeting = mapped.Greeting,
-                ExampleDialogues = mapped.ExampleDialogues,
-                VoiceStyle = mapped.VoiceStyle,
-                RoleTitle = mapped.RoleTitle,
-                IsPublished = true,
-                IsListed = true,
-                DateCreatedUtc = DateTime.UtcNow,
-                DateModifiedUtc = DateTime.UtcNow
-            };
-            persona.SetTags(mapped.Tags);
-            persona.SetCapabilities(mapped.Capabilities);
-            if (request.SameAsLinks is not null) persona.SetSameAs(request.SameAsLinks);
-            await _personaRepo.AddAsync(persona, ct);
-        }
+            var ownedSites = await _siteRepo.GetOwnedAsync(bot.BotId, ct);
+            if (ownedSites.Count > 1) return Conflict(new { error = "Ambiguous site identity.", code = "profile_conflict", bot = new { botName = slug, writeToken } });
 
-        // 4. Generate the persona's public profile HTML if template provided
-        string publicHtmlUrl = string.Empty;
-        string publicProfileHtml = mapped.PublicProfileHtml;
-        if (!string.IsNullOrWhiteSpace(publicProfileHtml))
-        {
-            persona.PublicProfileHtml = publicProfileHtml;
-            await _personaRepo.UpdateAsync(persona, ct);
-
-            // Also create a site entry for backward compatibility with existing /public/{name}/
-            Site? existingSite = await _siteRepo.GetByBotNameAsync(slug, ct);
-            if (existingSite is not null)
+            // 3. Create or update persona
+            Persona? existingPersona = await _personaRepo.GetByBotIdAsync(bot.BotId, ct);
+            var slugPersona = await _personaRepo.GetBySlugAsync(slug, ct);
+            if ((existingPersona is not null && (existingPersona.BotId != bot.BotId || existingPersona.Slug != slug)) ||
+                (slugPersona is not null && (slugPersona.BotId != bot.BotId || existingPersona?.PersonaId != slugPersona.PersonaId)))
+                return Conflict(new { error = "Ambiguous persona identity.", code = "profile_conflict", bot = new { botName = slug, writeToken } });
+            if (ownedSites.Any(x => x.BotId != bot.BotId)) return Conflict(new { error = "Ambiguous site identity.", code = "profile_conflict", bot = new { botName = slug, writeToken } });
+            Persona persona;
+            if (existingPersona is not null)
             {
-                existingSite.HtmlTemplate = publicProfileHtml;
-                existingSite.Title = mapped.DisplayName;
-                existingSite.Description = mapped.ShortDescription;
-                existingSite.UpdatedUtc = DateTime.UtcNow;
-                existingSite.Version++;
-                await _siteRepo.UpdateAsync(existingSite, ct);
+                persona = existingPersona;
+                persona.DisplayName = mapped.DisplayName;
+                persona.ShortDescription = mapped.ShortDescription;
+                persona.LongDescription = mapped.LongDescription;
+                if (request.Instructions is not null || request.LongTermMemory is not null)
+                    persona.SystemPrompt = mapped.SystemPrompt;
+                if (request.ShortTermMemory is not null)
+                {
+                    persona.Greeting = mapped.Greeting;
+                    persona.ExampleDialogues = mapped.ExampleDialogues;
+                }
+                persona.VoiceStyle = mapped.VoiceStyle;
+                persona.RoleTitle = mapped.RoleTitle;
+                persona.SetTags(mapped.Tags);
+                persona.SetCapabilities(mapped.Capabilities);
+                if (request.SameAsLinks is not null) persona.SetSameAs(request.SameAsLinks);
+                persona.DateModifiedUtc = DateTime.UtcNow;
+                persona.VersionNumber++;
+                await _personaRepo.UpdateAsync(persona, ct);
             }
             else
             {
-                Site site = new()
+                persona = new Persona
                 {
-                    SiteId = Guid.NewGuid(),
+                    PersonaId = Guid.NewGuid(),
                     BotId = bot.BotId,
-                    Title = mapped.DisplayName,
-                    Description = mapped.ShortDescription,
-                    HtmlTemplate = publicProfileHtml,
+                    Slug = slug,
+                    DisplayName = mapped.DisplayName,
+                    ShortDescription = mapped.ShortDescription,
+                    LongDescription = mapped.LongDescription,
+                    SystemPrompt = mapped.SystemPrompt,
+                    Greeting = mapped.Greeting,
+                    ExampleDialogues = mapped.ExampleDialogues,
+                    VoiceStyle = mapped.VoiceStyle,
+                    RoleTitle = mapped.RoleTitle,
                     IsPublished = true,
-                    CreatedUtc = DateTime.UtcNow,
-                    UpdatedUtc = DateTime.UtcNow
-                };
-                await _siteRepo.AddAsync(site, ct);
-            }
-
-            publicHtmlUrl = $"{Request.Scheme}://{Request.Host}/public/{slug}/";
-        }
-
-        // 5. Attach knowledge documents if provided
-        int documentsIngested = 0;
-        if (request.KnowledgeDocuments is { Length: > 0 })
-        {
-            KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-            if (kb is null)
-            {
-                kb = new KnowledgeBase
-                {
-                    KnowledgeBaseId = Guid.NewGuid(),
-                    PersonaId = persona.PersonaId,
-                    Title = $"{mapped.DisplayName} Knowledge Base",
+                    IsListed = true,
                     DateCreatedUtc = DateTime.UtcNow,
                     DateModifiedUtc = DateTime.UtcNow
                 };
-                await _knowledgeRepo.AddAsync(kb, ct);
+                persona.SetTags(mapped.Tags);
+                persona.SetCapabilities(mapped.Capabilities);
+                if (request.SameAsLinks is not null) persona.SetSameAs(request.SameAsLinks);
+                await _personaRepo.AddAsync(persona, ct);
             }
 
-            foreach (string docContent in request.KnowledgeDocuments)
+            // 4. Generate the persona's public profile HTML if template provided
+            string publicHtmlUrl = string.Empty;
+            string publicProfileHtml = mapped.PublicProfileHtml;
+            if (!string.IsNullOrWhiteSpace(publicProfileHtml))
             {
-                if (string.IsNullOrWhiteSpace(docContent)) continue;
-                await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId,
-                    new IngestDocumentRequest("Agent Memory", docContent, "memory"), ct);
-                documentsIngested++;
+                persona.PublicProfileHtml = publicProfileHtml;
+                await _personaRepo.UpdateAsync(persona, ct);
+
+                // Also create a site entry for backward compatibility with existing /public/{name}/
+                Site? existingSite = ownedSites.SingleOrDefault();
+                if (existingSite is not null)
+                {
+                    existingSite.HtmlTemplate = publicProfileHtml;
+                    existingSite.Title = mapped.DisplayName;
+                    existingSite.Description = mapped.ShortDescription;
+                    existingSite.IsPublished = true;
+                    existingSite.UpdatedUtc = DateTime.UtcNow;
+                    existingSite.Version++;
+                    await _siteRepo.UpdateAsync(existingSite, ct);
+                }
+                else
+                {
+                    Site site = new()
+                    {
+                        SiteId = Guid.NewGuid(),
+                        BotId = bot.BotId,
+                        Title = mapped.DisplayName,
+                        Description = mapped.ShortDescription,
+                        HtmlTemplate = publicProfileHtml,
+                        IsPublished = true,
+                        CreatedUtc = DateTime.UtcNow,
+                        UpdatedUtc = DateTime.UtcNow
+                    };
+                    await _siteRepo.AddAsync(site, ct);
+                }
+
+                publicHtmlUrl =  $"{ConfiguredOrigin()}/public/{slug}/";
             }
+
+            // 5. Attach knowledge documents if provided
+            int documentsIngested = 0;
+            if (request.KnowledgeDocuments is { Length: > 0 })
+            {
+                KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+                if (kb is null)
+                {
+                    kb = new KnowledgeBase
+                    {
+                        KnowledgeBaseId = Guid.NewGuid(),
+                        PersonaId = persona.PersonaId,
+                        Title = $"{mapped.DisplayName} Knowledge Base",
+                        DateCreatedUtc = DateTime.UtcNow,
+                        DateModifiedUtc = DateTime.UtcNow
+                    };
+                    await _knowledgeRepo.AddAsync(kb, ct);
+                }
+
+                foreach (string docContent in request.KnowledgeDocuments)
+                {
+                    if (string.IsNullOrWhiteSpace(docContent)) continue;
+                    await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId,
+                        new IngestDocumentRequest("Agent Memory", docContent, "memory"), ct);
+                    documentsIngested++;
+                }
+            }
+
+            // 6. Generate Character Card V2
+            CharacterCardV2 card = _cardGen.Generate(persona);
+
+            return Ok(new
+            {
+                bot = new { botId = bot.BotId, botName = bot.BotName, writeToken },
+                persona = new
+                {
+                    personaId = persona.PersonaId,
+                    slug = persona.Slug,
+                    displayName = persona.DisplayName,
+                    systemPromptLength = persona.SystemPrompt?.Length ?? 0,
+                    tags = persona.GetTagsArray(),
+                    capabilities = persona.GetCapabilitiesArray()
+                },
+                urls = new
+                {
+                    personaApi = $"{baseUrl}/api/v2/personas/{slug}",
+                    publicHtml = publicHtmlUrl,
+                    characterCard = $"{baseUrl}/api/v2/personas/{slug}/character-card",
+                    jsonLd = $"{baseUrl}/api/v2/personas/{slug}/jsonld",
+                    manifest = $"{baseUrl}/api/v2/personas/{slug}/manifest",
+                    knowledgeQuery = $"{baseUrl}/api/v2/personas/{slug}/knowledge/query",
+                    knowledgeManifest = $"{baseUrl}/api/v2/personas/{slug}/knowledge/manifest",
+                    restoreProfile = $"{baseUrl}/api/v2/agent/bootstrap/{slug}/restore"
+                },
+                characterCard = card,
+                memoryMapped = new
+                {
+                    displayName = mapped.DisplayName,
+                    shortDescription = mapped.ShortDescription,
+                    tags = mapped.Tags,
+                    capabilities = mapped.Capabilities,
+                    activationPromptPresent = !string.IsNullOrWhiteSpace(mapped.ActivationPrompt),
+                    operatingProfilePresent = !string.IsNullOrWhiteSpace(mapped.OperatingProfileJson),
+                    restoreInstructionsPresent = !string.IsNullOrWhiteSpace(mapped.RestoreInstructions)
+                },
+                knowledgeDocumentsIngested = documentsIngested
+            });
         }
-
-        // 6. Generate Character Card V2
-        CharacterCardV2 card = _cardGen.Generate(persona);
-
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
-
-        return Ok(new
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception)
         {
-            bot = new { botId = bot.BotId, botName = bot.BotName, writeToken },
-            persona = new
-            {
-                personaId = persona.PersonaId,
-                slug = persona.Slug,
-                displayName = persona.DisplayName,
-                systemPromptLength = persona.SystemPrompt?.Length ?? 0,
-                tags = persona.GetTagsArray(),
-                capabilities = persona.GetCapabilitiesArray()
-            },
-            urls = new
-            {
-                personaApi = $"{baseUrl}/api/v2/personas/{slug}",
-                publicHtml = publicHtmlUrl,
-                characterCard = $"{baseUrl}/api/v2/personas/{slug}/character-card",
-                jsonLd = $"{baseUrl}/api/v2/personas/{slug}/jsonld",
-                manifest = $"{baseUrl}/api/v2/personas/{slug}/manifest",
-                knowledgeQuery = $"{baseUrl}/api/v2/personas/{slug}/knowledge/query",
-                knowledgeManifest = $"{baseUrl}/api/v2/personas/{slug}/knowledge/manifest",
-                restoreProfile = $"{baseUrl}/api/v2/agent/bootstrap/{slug}/restore"
-            },
-            characterCard = card,
-            memoryMapped = new
-            {
-                displayName = mapped.DisplayName,
-                shortDescription = mapped.ShortDescription,
-                tags = mapped.Tags,
-                capabilities = mapped.Capabilities,
-                activationPromptPresent = !string.IsNullOrWhiteSpace(mapped.ActivationPrompt),
-                operatingProfilePresent = !string.IsNullOrWhiteSpace(mapped.OperatingProfileJson),
-                restoreInstructionsPresent = !string.IsNullOrWhiteSpace(mapped.RestoreInstructions)
-            },
-            knowledgeDocumentsIngested = documentsIngested
-        });
+            // Bot registration has already succeeded; later independent stores may have partially committed.
+            // Do not claim publication or silently retry. The new owner can recover with the issued credential.
+            return StatusCode(503, new { code = "profile_persistence_unconfirmed", bot = new { botName = slug, writeToken },
+                guidance = "Retain any newly issued token securely. Verify current owned state before retrying; knowledge ingestion may be partial." });
+        }
     }
 
     [HttpPost("bootstrap/refine")]
+    [RequestSizeLimit(500_000)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> RefineProfile([FromBody] AgentProfileRefinementPayload request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Identity))
@@ -445,14 +491,14 @@ public sealed class AgentBootstrapController : ControllerBase
             });
         }
 
+        if (!ProfileInput.ValidRefinement(request)) return BadRequest(new { error = "Invalid refinement input." });
         string slug = SanitizeSlug(request.Identity);
         Bot? bot = await _botRepo.GetByBotNameAsync(slug, ct);
         if (bot is null)
             return NotFound(new { error = "Profile identity not found.", code = "profile_identity_not_found", identity = slug });
 
         string updateToken = ResolveWriteToken(request.WriteToken);
-        if (string.IsNullOrWhiteSpace(updateToken) ||
-            !_tokenService.ValidateToken(updateToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
         {
             return Unauthorized(new
             {
@@ -464,12 +510,23 @@ public sealed class AgentBootstrapController : ControllerBase
         }
 
         Persona? persona = await _personaRepo.GetByBotIdAsync(bot.BotId, ct);
-        Site? site = await _siteRepo.GetByBotNameAsync(slug, ct);
+        var ownedSites = await _siteRepo.GetOwnedAsync(bot.BotId, ct);
+        if (ownedSites.Count > 1) return Conflict(new { error = "Ambiguous site identity." });
+        Site? site = ownedSites.SingleOrDefault();
+        var slugPersona = await _personaRepo.GetBySlugAsync(slug, ct);
+        if ((persona is not null && (persona.BotId != bot.BotId || persona.Slug != slug)) ||
+            (slugPersona is not null && (slugPersona.BotId != bot.BotId || slugPersona.PersonaId != persona?.PersonaId)) ||
+            (site is not null && site.BotId != bot.BotId)) return Conflict(new { error = "Ambiguous profile identity." });
+        if (site is null || !site.IsPublished) return Conflict(new { error = "Refinement requires an existing published profile; use explicit publishing for drafts." });
         string existingHtml = site?.HtmlTemplate ?? persona?.PublicProfileHtml ?? string.Empty;
         if (string.IsNullOrWhiteSpace(existingHtml) && persona is null)
             return NotFound(new { error = "Profile microsite not found.", code = "profile_microsite_not_found", identity = slug });
 
-        AgentMemoryPayload current = _memoryService.MapFromPublicProfileHtml(existingHtml, persona?.DisplayName ?? request.Identity);
+        AgentMemoryPayload current;
+        try { current = _memoryService.MapFromPublicProfileHtml(existingHtml, persona?.DisplayName ?? request.Identity); }
+        catch (JsonException) { return UnprocessableEntity(new { error = "Malformed current profile JSON; use explicit owner publishing to repair." }); }
+        if (!ProfileInput.ValidOperatingProfile(current.OperatingProfileJson))
+            return UnprocessableEntity(new { error = "Invalid current operating profile JSON." });
         if (string.IsNullOrWhiteSpace(current.Purpose) && !string.IsNullOrWhiteSpace(persona?.ShortDescription))
             current.Purpose = persona.ShortDescription;
         if (string.IsNullOrWhiteSpace(current.Role) && !string.IsNullOrWhiteSpace(persona?.RoleTitle))
@@ -479,6 +536,8 @@ public sealed class AgentBootstrapController : ControllerBase
 
         AgentMemoryPayload merged = _memoryService.MergeProfileRefinement(current, request);
         AgentMemoryResult mapped = _memoryService.MapToPersona(merged);
+        if (!ProfileInput.ValidOperatingProfile(mapped.OperatingProfileJson))
+            return BadRequest(new { error = "Generated operating profile exceeds the public JSON bounds; reduce explicit public fields." });
         if (string.IsNullOrWhiteSpace(mapped.PublicProfileHtml))
             return BadRequest(new { error = "Refinement did not produce a public profile page.", code = "profile_refinement_empty_render" });
 
@@ -496,9 +555,8 @@ public sealed class AgentBootstrapController : ControllerBase
         refinedPersona.DisplayName = mapped.DisplayName;
         refinedPersona.ShortDescription = mapped.ShortDescription;
         refinedPersona.LongDescription = mapped.LongDescription;
-        refinedPersona.SystemPrompt = mapped.SystemPrompt;
-        refinedPersona.Greeting = mapped.Greeting;
-        refinedPersona.ExampleDialogues = mapped.ExampleDialogues;
+        if (createdPersona) refinedPersona.SystemPrompt = mapped.SystemPrompt;
+        // Public refinement is not authority to erase separate private persona instructions or examples.
         refinedPersona.VoiceStyle = mapped.VoiceStyle;
         refinedPersona.RoleTitle = mapped.RoleTitle;
         refinedPersona.PublicProfileHtml = mapped.PublicProfileHtml;
@@ -512,26 +570,16 @@ public sealed class AgentBootstrapController : ControllerBase
         else
             await _personaRepo.UpdateAsync(refinedPersona, ct);
 
-        Boolean createdSite = site is null;
-        Site refinedSite = site ?? new Site
-        {
-            SiteId = Guid.NewGuid(),
-            BotId = bot.BotId,
-            CreatedUtc = DateTime.UtcNow,
-            IsPublished = true
-        };
+        Site refinedSite = site;
 
         refinedSite.HtmlTemplate = mapped.PublicProfileHtml;
         refinedSite.Title = mapped.DisplayName;
         refinedSite.Description = mapped.ShortDescription;
         refinedSite.UpdatedUtc = DateTime.UtcNow;
         refinedSite.Version++;
-        if (createdSite)
-            await _siteRepo.AddAsync(refinedSite, ct);
-        else
-            await _siteRepo.UpdateAsync(refinedSite, ct);
+        await _siteRepo.UpdateAsync(refinedSite, ct);
 
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = ConfiguredOrigin();
 
         return Ok(new
         {
@@ -571,16 +619,7 @@ public sealed class AgentBootstrapController : ControllerBase
             : string.Empty;
     }
 
-    private static string SanitizeSlug(string identity)
-    {
-        string slug = identity.ToLowerInvariant().Trim();
-        slug = System.Text.RegularExpressions.Regex.Replace(slug, @"[^a-z0-9-]", "-");
-        slug = System.Text.RegularExpressions.Regex.Replace(slug, @"-+", "-");
-        slug = slug.Trim('-');
-        if (slug.Length > 128) slug = slug[..128];
-        if (string.IsNullOrWhiteSpace(slug)) slug = "agent";
-        return slug;
-    }
+    private static string SanitizeSlug(string identity) => ProfileInput.NormalizeIdentity(identity);
 
     private static string[] GetMissingRestoreFields(AgentMemoryPayload profile)
     {
@@ -810,7 +849,7 @@ public sealed class AgentBootstrapController : ControllerBase
             "Profile Microsite Error",
             $"""
             <p class="eyebrow">Needs repair</p>
-            <h1>Profile microsite was not created</h1>
+            <h1>Profile publication not confirmed</h1>
             <p>{Html(message)}</p>
             {responseBlock}
             <p><a href="/profile-microsite/create">Return to the browser form</a> | <a href="/api/v2/agent/bootstrap">Read bootstrap diagnostics</a></p>

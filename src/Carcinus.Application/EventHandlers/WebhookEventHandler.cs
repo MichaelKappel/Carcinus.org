@@ -17,7 +17,7 @@ public sealed class WebhookEventHandler :
     public WebhookEventHandler(IWebhookDispatcher dispatcher) => _dispatcher = dispatcher;
 
     public async Task Handle(BotRegisteredEvent e, CancellationToken ct) =>
-        await _dispatcher.DispatchAsync("bot.registered", e.BotName, e, ct);
+        await _dispatcher.DispatchAsync("bot.registered", e.BotName, new { e.BotId, e.BotName }, ct);
 
     public async Task Handle(BotTokenResetEvent e, CancellationToken ct) =>
         await _dispatcher.DispatchAsync("bot.token_reset", e.BotName, e, ct);

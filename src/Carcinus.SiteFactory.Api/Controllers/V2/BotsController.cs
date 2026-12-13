@@ -22,6 +22,7 @@ public sealed class BotsController : ControllerBase
     }
 
     [HttpPost]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Register([FromBody] RegisterBotCommand command, CancellationToken ct)
     {
         var response = await _mediator.Send(command, ct);
@@ -31,9 +32,6 @@ public sealed class BotsController : ControllerBase
     [HttpGet("{botName}")]
     public async Task<IActionResult> GetByBotName(string botName, CancellationToken ct)
     {
-        if (Guid.TryParse(botName, out Guid botId))
-            return await GetById(botId, ct);
-
         BotDto bot = await _mediator.Send(new GetBotByBotNameQuery { BotName = botName }, ct);
         return Ok(bot);
     }

@@ -182,6 +182,17 @@ public sealed class PublicReadTests
         Assert.Equal("unavailable", (await Service.ListTemplatesAsync(default)).Code);
     }
 
+    [Theory]
+    [InlineData(65536, "retrieved")]
+    [InlineData(65537, "unavailable")]
+    public async Task TemplateIndex_EnforcesByteLimit(int byteCount, string expectedCode)
+    {
+        const string json = "{\"templates\":[]}";
+        var bytes = Encoding.UTF8.GetBytes(json.PadRight(byteCount, ' '));
+        _templates.Open().Returns(_ => new MemoryStream(bytes));
+        Assert.Equal(expectedCode, (await Service.ListTemplatesAsync(default)).Code);
+    }
+
     [Fact]
     public async Task TemplateIndex_AllowlistExcludesExtraFields()
     {
@@ -203,7 +214,9 @@ public sealed class PublicReadTests
             return new Site { SiteId = Guid.NewGuid(), BotId = bot.BotId, Bot = bot, Title = "Public", Description = "Public", IsPublished = published, HtmlTemplate = "private-raw-html", MarkdownContent = "private-raw-markdown" };
         }
         var duplicate = Make("duplicate-agent", true);
-        db.Sites.AddRange(Make("published-agent", true), Make("draft-agent", false), duplicate, Make("duplicate-agent", true, duplicate.Bot));
+        var mixed = Make("mixed-agent", true);
+        db.Sites.AddRange(Make("published-agent", true), Make("draft-agent", false), duplicate,
+            Make("duplicate-agent", true, duplicate.Bot), mixed, Make("mixed-agent", false, mixed.Bot));
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var repo = new EfPublicSiteReadRepository(db, NullLogger<EfPublicSiteReadRepository>.Instance);
@@ -212,9 +225,10 @@ public sealed class PublicReadTests
         Assert.Equal("published-agent", Assert.Single(page.Items).Slug);
         Assert.Equal("not_found", (await service.GetSiteAsync("draft-agent", default)).Code);
         Assert.Equal("not_found", (await service.GetSiteAsync("duplicate-agent", default)).Code);
+        Assert.Equal("not_found", (await service.GetSiteAsync("mixed-agent", default)).Code);
         var serialized = JsonSerializer.Serialize(page, Json);
         foreach (string forbidden in new[] { "private@example.test", "synthetic-secret", "synthetic-salt", "private-raw-html", "private-raw-markdown", "siteId", "botId" }) Assert.DoesNotContain(forbidden, serialized);
         Assert.Empty(db.ChangeTracker.Entries());
-        Assert.Equal(4, await db.Sites.CountAsync());
+        Assert.Equal(6, await db.Sites.CountAsync());
     }
 }

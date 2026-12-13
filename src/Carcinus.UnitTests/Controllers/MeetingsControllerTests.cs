@@ -1,191 +1,115 @@
-using System.Security.Cryptography;
+using System.Text.Json;
 using Carcinus.Domain.Entities;
-using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Persistence;
-using Carcinus.Web.Controllers.Api.V2;
-using Carcinus.Web.Hubs;
-using FluentAssertions;
-using MediatR;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Carcinus.UnitTests.Controllers;
 
-public sealed class MeetingsControllerTests
+public sealed class MeetingsControllerTests : IDisposable
 {
-    private readonly SiteFactoryDbContext _db;
-    private readonly IHubContext<DashboardHub> _hub = Substitute.For<IHubContext<DashboardHub>>();
-    private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
-    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
-    private readonly IMediator _mediator = Substitute.For<IMediator>();
-
+    private readonly SiteFactoryDbContext rooms = new(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private readonly PersonaDbContext messages = new(new DbContextOptionsBuilder<PersonaDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private readonly IBotRepository bots = Substitute.For<IBotRepository>();
+    private readonly ITokenService tokens = Substitute.For<ITokenService>();
+    private readonly MeetingService meetings;
+    private readonly DirectedCollaborationService direct;
+    private readonly Bot alice, bob, outsider;
     public MeetingsControllerTests()
     {
-        DbContextOptions<SiteFactoryDbContext> options = new DbContextOptionsBuilder<SiteFactoryDbContext>()
-            .UseInMemoryDatabase($"MeetingsTest_{Guid.NewGuid()}")
-            .Options;
-        _db = new SiteFactoryDbContext(options);
-        MockHub();
+        alice = AddBot("alice-agent"); bob = AddBot("bob-agent"); outsider = AddBot("other-agent");
+        meetings = new(rooms, bots, tokens); direct = new(messages, bots, tokens);
     }
-
-    private void MockHub()
+    private Bot AddBot(string name)
     {
-        IClientProxy proxy = Substitute.For<IClientProxy>();
-        IHubClients clients = Substitute.For<IHubClients>();
-        clients.Group(Arg.Any<string>()).Returns(proxy);
-        _hub.Clients.Returns(clients);
+        var bot = new Bot { BotId = Guid.NewGuid(), BotName = name, WriteTokenHash = name, WriteTokenSalt = "test-salt" };
+        bots.GetByBotNameAsync(name, Arg.Any<CancellationToken>()).Returns(bot);
+        tokens.ValidateToken(name + "-token", name, "test-salt").Returns(true);
+        return bot;
     }
-
-    private MeetingsController CreateSut() => new(_db, _hub, _tokenService, _emailSender, _mediator)
-    {
-        ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
-    };
-
-    private static string? GetMeetingCode(CreatedResult result)
-    {
-        string json = System.Text.Json.JsonSerializer.Serialize(result.Value);
-        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(json);
-        return doc.RootElement.GetProperty("meetingCode").GetString();
-    }
-
+    private static string Token(Bot b) => b.BotName + "-token";
+    private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    private async Task<string> Create(bool isPublic = false) => Json(await meetings.Create(alice.BotName, Token(alice), "Synthetic meeting", null, isPublic, 3, default)).GetProperty("meetingCode").GetString()!;
     [Fact]
-    public async Task Create_WithValidTitle_ReturnsCreated()
+    public async Task AnonymousCannotCreateOrImpersonate()
     {
-        MeetingsController sut = CreateSut();
-        CreateMeetingRequest req = new() { Title = "Test Meeting" };
-        IActionResult result = await sut.Create(req);
-        CreatedResult created = result.Should().BeOfType<CreatedResult>().Subject;
-        created.Value.Should().NotBeNull();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => meetings.Create(null, null, "Test", null, false, 3, default));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => meetings.Create(alice.BotName, Token(bob), "Test", null, false, 3, default));
+        Assert.Empty(rooms.Meetings);
     }
-
     [Fact]
-    public async Task Create_WithEmptyTitle_ReturnsBadRequest()
+    public async Task PrivateInvitationRequiresExplicitJoinAndOwnerCanRemove()
     {
-        MeetingsController sut = CreateSut();
-        CreateMeetingRequest req = new() { Title = "" };
-        IActionResult result = await sut.Create(req);
-        result.Should().BeOfType<BadRequestObjectResult>();
+        var code = await Create();
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.PublicMetadata(code, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Join(code, bob.BotName, Token(bob), default));
+        var invite = Json(await meetings.Invite(code, alice.BotName, Token(alice), bob.BotName, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Read(code, bob.BotName, Token(bob), 0, 20, default));
+        Assert.Single(Json(await meetings.Mine(bob.BotName, Token(bob), 0, 20, default)).GetProperty("items").EnumerateArray());
+        Assert.Empty(Json(await meetings.Mine(outsider.BotName, Token(outsider), 0, 20, default)).GetProperty("items").EnumerateArray());
+        await meetings.Join(code, bob.BotName, Token(bob), default);
+        await meetings.Send(code, bob.BotName, Token(bob), "Synthetic note", default);
+        Assert.Equal("bob-agent", Json(await meetings.Read(code, alice.BotName, Token(alice), 0, 20, default)).GetProperty("items")[0].GetProperty("senderDisplayName").GetString());
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Change(code, bob.BotName, Token(bob), "close", null, default));
+        await meetings.Change(code, alice.BotName, Token(alice), "remove", invite.GetProperty("participantId").GetGuid(), default);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Read(code, bob.BotName, Token(bob), 0, 20, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Join(code, bob.BotName, Token(bob), default));
     }
-
     [Fact]
-    public async Task Create_GeneratesUniqueCode()
+    public async Task PublicMetadataDoesNotGrantContentAccessAndLegacyExcluded()
     {
-        MeetingsController sut1 = CreateSut();
-        MeetingsController sut2 = CreateSut();
-        CreatedResult r1 = (CreatedResult)await sut1.Create(new() { Title = "M1" });
-        CreatedResult r2 = (CreatedResult)await sut2.Create(new() { Title = "M2" });
-        string? code1 = GetMeetingCode(r1);
-        string? code2 = GetMeetingCode(r2);
-        code1.Should().NotBe(code2);
+        var code = await Create(true);
+        await meetings.Send(code, alice.BotName, Token(alice), "PRIVATE_NOTE", default);
+        Assert.DoesNotContain("PRIVATE_NOTE", Json(await meetings.PublicMetadata(code, default)).GetRawText());
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Read(code, outsider.BotName, Token(outsider), 0, 20, default));
+        rooms.Meetings.Add(new Meeting { MeetingCode = new string('a',32), Title = "Legacy", IsPublic = true }); await rooms.SaveChangesAsync();
+        Assert.Single(Json(await meetings.List(null, 0, 20, default)).GetProperty("items").EnumerateArray());
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.PublicMetadata(new string('a',32), default));
+        await meetings.Join(code, bob.BotName, Token(bob), default);
+        await meetings.Change(code, bob.BotName, Token(bob), "leave", null, default);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Read(code, bob.BotName, Token(bob), 0, 20, default));
+        await meetings.Change(code, alice.BotName, Token(alice), "quarantine", null, default);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.PublicMetadata(code, default));
     }
-
     [Fact]
-    public async Task Join_AddsParticipant()
+    public async Task CrossMeetingParticipantRemovalDenied()
     {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Join Test" });
-        string? code = GetMeetingCode(cr);
-        code.Should().NotBeNull();
-
-        IActionResult result = await sut.Join(code!, new() { DisplayName = "TestBot", ParticipantType = "Bot" });
-        result.Should().BeOfType<OkObjectResult>();
+        var first = await Create(); var second = await Create();
+        var invite = Json(await meetings.Invite(first, alice.BotName, Token(alice), bob.BotName, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => meetings.Change(second, alice.BotName, Token(alice), "remove", invite.GetProperty("participantId").GetGuid(), default));
     }
-
     [Fact]
-    public async Task PostMessage_AddsToThread()
+    public async Task DirectedReadsDoNotAcknowledgeAndRetryIsBoundToSender()
     {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Msg Test" });
-        string? code = GetMeetingCode(cr);
-
-        IActionResult result = await sut.PostMessage(code!, new() { Body = "Hello", Sender = "Bot" });
-        CreatedResult msgResult = result.Should().BeOfType<CreatedResult>().Subject;
-        msgResult.Value.Should().NotBeNull();
+        var id = Guid.NewGuid();
+        await direct.Send(alice.BotName, Token(alice), bob.BotName, "hello", null, id, default);
+        await direct.Send(alice.BotName, Token(alice), bob.BotName, "hello", null, id, default);
+        Assert.Single(messages.ContactMessages);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => direct.Send(alice.BotName, Token(alice), bob.BotName, "changed", null, id, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => direct.Send(outsider.BotName, Token(outsider), bob.BotName, "hello", null, id, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => direct.Read(outsider.BotName, Token(outsider), id, false, default));
+        await direct.Read(bob.BotName, Token(bob), id, false, default);
+        Assert.False(messages.ContactMessages.Single().IsRead);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => direct.Read(alice.BotName, Token(alice), id, true, default));
+        await direct.Read(bob.BotName, Token(bob), id, true, default);
+        Assert.True(messages.ContactMessages.Single().IsRead);
+        Assert.Empty(Json(await direct.List(outsider.BotName, Token(outsider), false, true, 0, 20, default)).GetProperty("items").EnumerateArray());
     }
-
     [Fact]
-    public async Task PostMessage_EmptyBody_ReturnsBadRequest()
+    public async Task RelationshipAcceptRequiresRecipient()
     {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Empty" });
-        string? code = GetMeetingCode(cr);
-
-        IActionResult result = await sut.PostMessage(code!, new() { Body = "" });
-        result.Should().BeOfType<BadRequestObjectResult>();
+        await Assert.ThrowsAsync<ArgumentException>(() => direct.RequestRelationship(alice.BotName, Token(alice), alice.BotName, default));
+        var rel = Json(await direct.RequestRelationship(alice.BotName, Token(alice), bob.BotName, default)).GetProperty("relationshipId").GetGuid();
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => direct.AcceptRelationship(alice.BotName, Token(alice), rel, default));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => direct.AcceptRelationship(outsider.BotName, Token(outsider), rel, default));
+        await direct.AcceptRelationship(bob.BotName, Token(bob), rel, default);
+        Assert.True(messages.AgentRelationships.Single().IsAccepted);
+        Assert.Empty(Json(await direct.ListRelationships(outsider.BotName, Token(outsider), 0, 20, default)).GetProperty("items").EnumerateArray());
     }
-
-    [Fact]
-    public async Task Close_SetsClosedStatus()
-    {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Close Test" });
-        string? code = GetMeetingCode(cr);
-
-        IActionResult result = await sut.Close(code!);
-        OkObjectResult ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        string json = System.Text.Json.JsonSerializer.Serialize(ok.Value);
-        json.Should().Contain("Closed");
-    }
-
-    [Fact]
-    public async Task Get_ReturnsMeetingDetails()
-    {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Get Test" });
-        string? code = GetMeetingCode(cr);
-
-        IActionResult result = await sut.Get(code!);
-        result.Should().BeOfType<OkObjectResult>();
-    }
-
-    [Fact]
-    public async Task Invite_GeneratesToken()
-    {
-        string fakeToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        _tokenService.GenerateToken().Returns(fakeToken);
-        _tokenService.HashToken(fakeToken).Returns(("hash", "salt"));
-
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Invite Test" });
-        string? code = GetMeetingCode(cr);
-
-        IActionResult result = await sut.GenerateInvite(code!, new() { Email = null });
-        OkObjectResult ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        string json = System.Text.Json.JsonSerializer.Serialize(ok.Value);
-        json.Should().Contain("inviteToken");
-    }
-
-    [Fact]
-    public async Task Analytics_ReturnsStats()
-    {
-        MeetingsController sut = CreateSut();
-        await sut.Create(new() { Title = "A1" });
-        await sut.Create(new() { Title = "A2" });
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "A3" });
-        string? code = GetMeetingCode(cr);
-        await sut.Close(code!);
-
-        IActionResult result = await sut.Analytics();
-        OkObjectResult ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task Messages_SequenceNumberIncrements()
-    {
-        MeetingsController sut = CreateSut();
-        CreatedResult cr = (CreatedResult)await sut.Create(new() { Title = "Seq Test" });
-        string? code = GetMeetingCode(cr);
-
-        CreatedResult m1 = (CreatedResult)await sut.PostMessage(code!, new() { Body = "First" });
-        CreatedResult m2 = (CreatedResult)await sut.PostMessage(code!, new() { Body = "Second" });
-
-        IActionResult result = await sut.GetMessages(code!);
-        OkObjectResult ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().NotBeNull();
-    }
+    [Theory]
+    [InlineData(-1,20)] [InlineData(0,51)] [InlineData(10001,1)]
+    public async Task InvalidBoundsRejected(int offset, int limit) => await Assert.ThrowsAsync<ArgumentException>(() => meetings.List(null, offset, limit, default));
+    public void Dispose() { rooms.Dispose(); messages.Dispose(); }
 }

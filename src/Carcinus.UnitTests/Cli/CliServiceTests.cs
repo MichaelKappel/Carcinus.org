@@ -69,7 +69,7 @@ public sealed class ConfigManagerTests
     public void GetApiUrl_ReturnsDefault_WhenNotSet()
     {
         var cfg = new ConfigManager();
-        cfg.GetApiUrl().Should().Be("https://carcinus.org/api");
+        cfg.GetApiUrl().Should().Be("https://carcinus.org");
     }
 
     [Fact]
@@ -171,16 +171,8 @@ public sealed class CarcinusClientTests
     [Fact]
     public void Constructor_SetsBaseAddress()
     {
-        var client = new CarcinusClient("https://api.example.com", null);
+        var client = new CarcinusClient("https://api.example.com");
         client.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void SetToken_DoesNotThrow()
-    {
-        var client = new CarcinusClient("https://api.example.com", "initial");
-        Action act = () => client.SetToken("new-token");
-        act.Should().NotThrow();
     }
 
     [Fact]
@@ -243,18 +235,12 @@ public sealed class CarcinusClientTests
     [Fact]
     public void WebhookResponse_AllProperties()
     {
-        var r = new WebhookResponse(Guid.NewGuid(), "https://hook.example.com", ["SiteCreated"], true, "secret");
-        r.Url.Should().Be("https://hook.example.com");
+        var r = new WebhookResponse(Guid.NewGuid(), ["SiteCreated"], false, "blocked");
         r.Events.Should().Contain("SiteCreated");
-        r.IsActive.Should().BeTrue();
-        r.Secret.Should().Be("secret");
-    }
-
-    [Fact]
-    public void WebhookResponse_NullEvents()
-    {
-        var r = new WebhookResponse(Guid.NewGuid(), "https://hook.example.com", null!, true, null);
-        r.Events.Should().BeNull();
+        r.IsActive.Should().BeFalse();
+        r.DeliveryStatus.Should().Be("blocked");
+        typeof(WebhookResponse).GetProperty("Secret").Should().BeNull();
+        typeof(WebhookResponse).GetProperty("Url").Should().BeNull();
     }
 
     [Fact]

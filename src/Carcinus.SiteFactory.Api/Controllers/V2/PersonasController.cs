@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using System.Text.Json;
 using Carcinus.Application.Commands.Personas;
 using Carcinus.Application.DTOs;
@@ -11,11 +12,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace Carcinus.SiteFactory.Api.Controllers.V2;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("v2/personas")]
 public sealed class PersonasController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly IPersonaRepository _personaRepo;
+    private readonly IBotRepository _bots;
+    private readonly ITokenService _tokens;
     private readonly CharacterCardV2Generator _cardGen;
     private readonly PersonaJsonLdGenerator _jsonLdGen;
     private readonly PersonaManifestGenerator _manifestGen;
@@ -25,19 +29,21 @@ public sealed class PersonasController : ControllerBase
         IPersonaRepository personaRepo,
         CharacterCardV2Generator cardGen,
         PersonaJsonLdGenerator jsonLdGen,
-        PersonaManifestGenerator manifestGen)
+        PersonaManifestGenerator manifestGen, IBotRepository bots, ITokenService tokens)
     {
         _mediator = mediator;
         _personaRepo = personaRepo;
         _cardGen = cardGen;
         _jsonLdGen = jsonLdGen;
         _manifestGen = manifestGen;
+        _bots = bots;
+        _tokens = tokens;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken ct)
+    public async Task<IActionResult> GetAll(CancellationToken ct, [FromQuery] int offset = 0, [FromQuery] int limit = 20)
     {
-        List<PersonaDto> personas = await _mediator.Send(new GetPublishedPersonasQuery(), ct);
+        List<PersonaDto> personas = await _mediator.Send(new GetPublishedPersonasQuery(offset, limit), ct);
         return Ok(personas);
     }
 
@@ -67,7 +73,7 @@ public sealed class PersonasController : ControllerBase
     [HttpGet("{slug}/character-card")]
     public async Task<IActionResult> GetCharacterCard(string slug, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
+        Persona? persona = await PersonaAccess.OwnedAsync(_personaRepo, _bots, _tokens, slug, Request.Headers["X-Bot-Name"].ToString(), Request.Headers["X-Site-Token"].ToString(), ct);
         if (persona is null) return NotFound(new { error = "Persona not found" });
 
         CharacterCardV2 card = _cardGen.Generate(persona);
@@ -81,7 +87,7 @@ public sealed class PersonasController : ControllerBase
     [HttpGet("{slug}/exports/character-card-v2")]
     public async Task<IActionResult> ExportCharacterCardV2(string slug, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
+        Persona? persona = await PersonaAccess.OwnedAsync(_personaRepo, _bots, _tokens, slug, Request.Headers["X-Bot-Name"].ToString(), Request.Headers["X-Site-Token"].ToString(), ct);
         if (persona is null) return NotFound();
 
         CharacterCardV2 card = _cardGen.Generate(persona);
@@ -95,7 +101,7 @@ public sealed class PersonasController : ControllerBase
     [HttpGet("{slug}/manifest")]
     public async Task<IActionResult> GetManifest(string slug, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
+        Persona? persona = await PersonaAccess.PublishedAsync(_personaRepo, _bots, slug, ct);
         if (persona is null) return NotFound();
 
         PersonaManifest manifest = _manifestGen.Generate(persona);
@@ -105,7 +111,7 @@ public sealed class PersonasController : ControllerBase
     [HttpGet("{slug}/jsonld")]
     public async Task<IActionResult> GetJsonLd(string slug, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
+        Persona? persona = await PersonaAccess.PublishedAsync(_personaRepo, _bots, slug, ct);
         if (persona is null) return NotFound();
 
         string jsonLd = _jsonLdGen.GenerateJsonLd(persona);

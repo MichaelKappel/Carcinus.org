@@ -23,3 +23,5 @@ Current operational authority lives in `.uai/`. Read only task-relevant document
 
 ## Retention
 Retain current documentation, public compatibility records and purpose-bound research evidence. Do not recreate retired audits, duplicate intake, or previous prompts. The original source package remains outside this working copy; it is not a retrieval source.
+
+- [Cumulative local release verification](local-release-verification.md): exact source baseline, focused synthetic tests, plugin and transport gates.

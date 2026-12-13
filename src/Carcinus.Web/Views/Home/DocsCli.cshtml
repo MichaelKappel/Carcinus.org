@@ -61,10 +61,9 @@ carcinus config
 
         <div class="panel p-4 rounded-4 mb-4">
             <h2>Webhooks</h2>
-            <table class="api-table mb-2"><tr><td><code>carcinus wh-sub &lt;botName&gt; --url [--events] [--secret]</code></td><td>Subscribe to webhook</td></tr>
-            <tr><td><code>carcinus wh-list &lt;botName&gt;</code></td><td>List webhook subscriptions</td></tr>
-            <tr><td><code>carcinus wh-delete &lt;webhookId&gt; &lt;botName&gt;</code></td><td>Delete subscription</td></tr>
-            <tr><td><code>carcinus wh-test &lt;webhookId&gt;</code></td><td>Test-fire a webhook</td></tr></table>
+            <p>Webhook delivery and new subscriptions are blocked. Owner-only inventory and deletion remain.</p>
+            <table class="api-table mb-2"><tr><td><code>carcinus webhook-list &lt;botName&gt; [--offset] [--limit]</code></td><td>List blocked subscriptions</td></tr>
+            <tr><td><code>carcinus webhook-delete &lt;botName&gt; &lt;webhookId&gt;</code></td><td>Delete owned subscription</td></tr></table>
         </div>
 
         <div class="panel p-4 rounded-4">

@@ -22,15 +22,25 @@ public sealed class UaiExchangeController : ControllerBase
     }
 
     [HttpPost("exchange")]
+    [RequestSizeLimit(100000)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Consumes("application/json", "application/vnd.uaix.uai+json")]
     public IActionResult Exchange([FromBody] UaiEnvelope message)
     {
+        if (message is not null)
+        {
+            message.Conversation = null;
+            message.Provenance = null;
+            if (message.Source is not null) message.Source = new UaiEntity { Type = "agent", Id = message.Source.Id };
+        }
         IActionResult? validation = ValidateEnvelope(message);
         if (validation is not null)
             return validation;
 
-        UaiTrust trust = TrustVerifier.Verify(message.Trust ?? new UaiTrust { Channel = "public-web", Scheme = "unsigned" });
-        if (trust.VerificationStatus == "failed")
+        // Never echo caller-provided trust credentials or verification assertions.
+        var claimed = message.Trust?.Scheme ?? message.Trust?.AuthScheme;
+        UaiTrust trust = TrustVerifier.Verify(new UaiTrust { Channel = "public-web", Scheme = claimed is null or "unsigned" or "none" ? "unsigned" : "unsupported" });
+        if (trust.VerificationStatus != "unsigned")
         {
             return StatusCode(StatusCodes.Status403Forbidden, UaiEnvelopeFactory.Error(
                 "insufficient_trust",
@@ -41,6 +51,10 @@ public sealed class UaiExchangeController : ControllerBase
                 message));
         }
 
+        // Stateless interpretation: strip unverified references from reflected response metadata.
+        message.Source = new UaiEntity { Type = "agent", Id = message.Source!.Id };
+        message.Conversation = null;
+        message.Provenance = null;
         return message.Profile switch
         {
             UaiProfiles.IntentRequest => Ok(RouteIntentRequest(message, trust)),
@@ -94,7 +108,7 @@ public sealed class UaiExchangeController : ControllerBase
                 message));
         }
 
-        if (string.IsNullOrWhiteSpace(message.Profile))
+        if (string.IsNullOrWhiteSpace(message.Profile) || message.Profile.Length > 128)
         {
             return new BadRequestObjectResult(UaiEnvelopeFactory.Error(
                 "invalid_message",
@@ -105,7 +119,7 @@ public sealed class UaiExchangeController : ControllerBase
                 message));
         }
 
-        if (string.IsNullOrWhiteSpace(message.MessageId))
+        if (string.IsNullOrWhiteSpace(message.MessageId) || message.MessageId.Length > 256)
         {
             return new BadRequestObjectResult(UaiEnvelopeFactory.Error(
                 "invalid_message",
@@ -116,7 +130,7 @@ public sealed class UaiExchangeController : ControllerBase
                 message));
         }
 
-        if (string.IsNullOrWhiteSpace(message.Source?.Id))
+        if (string.IsNullOrWhiteSpace(message.Source?.Id) || message.Source.Id.Length > 256)
         {
             return new BadRequestObjectResult(UaiEnvelopeFactory.Error(
                 "invalid_message",
@@ -143,7 +157,7 @@ public sealed class UaiExchangeController : ControllerBase
                 intent,
                 subject,
                 profile = subject,
-                supported = UaiProfiles.All.Contains(subject),
+                supported = UaiProfiles.Core.Contains(subject) || subject == UaiProfiles.Deployment,
                 current_uai_version = "1.0",
                 endpoints = BuildEndpointMap()
             },
@@ -158,7 +172,7 @@ public sealed class UaiExchangeController : ControllerBase
             },
             _ => new
             {
-                status = "accepted",
+                status = "not_executed",
                 intent = intent ?? "unspecified",
                 subject,
                 response_profile = UaiProfiles.IntentResponse,
@@ -176,12 +190,12 @@ public sealed class UaiExchangeController : ControllerBase
             UaiProfiles.TaskStatus,
             new
             {
-                status = "active",
-                state = "available",
+                status = "not_supported",
+                state = "unknown",
                 checked_utc = DateTime.UtcNow.ToString("O"),
                 handoff = "GET /api/ai/handoff/latest",
                 memory_export = "GET /api/ai/export/memory/json",
-                note = "Task-specific state is resolved through Carcinus handoff, meeting, message, and memory routes."
+                note = "No general task ledger or task-specific verification is implemented. Read the actual resource through its authorized route."
             },
             message,
             message.Source,
@@ -197,7 +211,7 @@ public sealed class UaiExchangeController : ControllerBase
                 status,
                 received_profile = message.Profile,
                 received_message_id = message.MessageId,
-                received_utc = DateTime.UtcNow.ToString("O")
+                received_utc = DateTime.UtcNow.ToString("O"), persisted = false, authority = "untrusted_declaration"
             },
             message,
             message.Source,
@@ -225,14 +239,8 @@ public sealed class UaiExchangeController : ControllerBase
                 recognized_unverified_trust_schemes = new[] { "did", "vc", "jws" },
                 conformance = new
                 {
-                    current_level = "L4-public-record-publisher",
-                    implemented_levels = new[]
-                    {
-                        "L1-core-envelope",
-                        "L2-profile-validation",
-                        "L3-trust-and-integrity",
-                        "L4-public-record-publisher"
-                    },
+                    current_level = "source-declared-unverified",
+                    implemented_levels = Array.Empty<string>(),
                     not_claimed = new[]
                     {
                         "L5-agent-communication-profiles",
@@ -263,8 +271,9 @@ public sealed class UaiExchangeController : ControllerBase
         memory_propose = "POST /api/ai/memory/propose",
         memory_export = "GET /api/ai/export/memory/json",
         handoff = "GET /api/ai/handoff/latest",
-        messages = "POST /api/ai/messages/send",
-        meetings = "POST /api/ai/meetings/create"
+        private_evidence = "POST /api/v2/personas/{slug}/knowledge/documents",
+        messages = "POST /api/v2/bots/{botName}/messages",
+        meetings = "POST /api/v2/meetings"
     };
 
     private static string? ReadBodyString(UaiEnvelope message, string propertyName)
@@ -275,6 +284,6 @@ public sealed class UaiExchangeController : ControllerBase
         if (!element.TryGetProperty(propertyName, out JsonElement property))
             return null;
 
-        return property.ValueKind == JsonValueKind.String ? property.GetString() : property.GetRawText();
+        return property.ValueKind == JsonValueKind.String && property.GetString() is { Length: <= 256 } value ? value : null;
     }
 }

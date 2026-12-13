@@ -19,7 +19,7 @@ public sealed class QueryHandlerEdgeCaseTests
         repo.GetPublishedAsync(default).Returns([
             new Site { SiteId = Guid.NewGuid(), Title = "NoDesc", Description = null, IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetLlmstxtFullQueryHandler(repo);
+        var handler = new GetLlmstxtFullQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
         var result = await handler.Handle(new GetLlmstxtFullQuery(), default);
         result.Content.Should().NotContain("Description: ");
     }
@@ -33,7 +33,7 @@ public sealed class QueryHandlerEdgeCaseTests
             new Site { SiteId = Guid.NewGuid(), BotId = b1, Title = "Alpha", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow },
             new Site { SiteId = Guid.NewGuid(), BotId = b2, Title = "Beta", Description = "Second", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetSitesMarkdownQueryHandler(repo);
+        var handler = new GetSitesMarkdownQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
         var result = await handler.Handle(new GetSitesMarkdownQuery(), default);
         result.Content.Should().Contain("Alpha");
         result.Content.Should().Contain("Beta");

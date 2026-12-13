@@ -76,4 +76,12 @@ See `.uai/short-term-memory.uai` and `.uai/progress.uai`; live state is unverifi
 - .uai/intake-outcome-ledger.uai records source identities; reports/README.md indexes restricted evidence. Retrieve exact sections only when needed. Do not load reports in startup or public exports.
 
 ## Full-spectrum interoperability development program (Carcinus only)
-- Authoritative complete roadmap: `.uai/memory.uai`, section CARCINUS FULL-SPECTRUM INTEROPERABILITY DEVELOPMENT PROGRAM, stable milestones CARC-INT-00..09. Read on development planning or retrieve only the relevant milestone; not mandatory startup. Current task is CARC-INT-01 (shared source implemented; runtime and isolated remote prototype pending), progress in `.uai/progress.uai`, authority/open decisions in `.uai/decisions.uai`, tests in `.uai/test-plan.uai`. UAIX.org advice is separate from this project.
+- Authoritative complete roadmap: `.uai/memory.uai`, section CARCINUS FULL-SPECTRUM INTEROPERABILITY DEVELOPMENT PROGRAM, stable milestones CARC-INT-00..09. Read on development planning or retrieve only the relevant milestone; not mandatory startup. Current task is integrated CARC-ROUND-A (public-read baseline, safe Web publishing and discovery; runtime and isolated remote prototype pending); round groupings are in the same memory record, progress in `.uai/progress.uai`, authority/open decisions in `.uai/decisions.uai`, tests in `.uai/test-plan.uai`. UAIX.org advice is separate from this project.
+
+Round B current contract and complete program: .uai/memory.uai (ROUND B CURRENT SOURCE CONTRACT); runtime and security checks: .uai/test-plan.uai; current cumulative acceptance: .uai/next-recursive-prompt.uai.
+
+Round C current shared collaboration contract: .uai/memory.uai (ROUND C CURRENT SOURCE CONTRACT); source paths src/Carcinus.Infrastructure/Collaboration/; current guide /ai/collaboration.html; tests .uai/test-plan.uai. All ten workstreams and five rounds remain in memory.uai.
+
+Round D current governed evidence and handoff source contract: .uai/memory.uai; applicable security and verification: .uai/constraints.uai, .uai/test-plan.uai; current cumulative acceptance .uai/next-recursive-prompt.uai.
+
+Round E contract and all workstreams: .uai/memory.uai; owner verification: docs/local-release-verification.md and tests/verify-cumulative.ps1; portable plugin: plugins/carcinus/README.md. Current continuation: .uai/next-recursive-prompt.uai.

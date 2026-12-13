@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
@@ -42,8 +43,12 @@ public sealed class CreateSiteCommandHandler
         if (bot is null)
             throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        if (!_tokenService.ValidateToken(command.WriteToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
             throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+
+        // Best-effort preflight; concurrent creation still requires a verified database constraint/transaction.
+        if (await _siteRepo.HasCurrentSiteAsync(bot.BotId, ct))
+            throw new InvalidOperationException("current_site_exists");
 
         var site = new Site
         {

@@ -12,9 +12,13 @@ public sealed record PublicReadResult<T>(string Code, T? Data) where T : class
 
 // Internal read-side projection, not a wire contract. Publication is checked again by the service.
 public sealed record PublicSiteCandidate(string Slug, string Title, string? Description, DateTime UpdatedUtc, bool IsPublished);
+public sealed record PublicSiteContentCandidate(PublicSiteCandidate Metadata, string Html, string? Markdown);
+public sealed record PublishedSiteContent(PublicSiteMetadata Metadata, string Html, string? Markdown);
+
 public interface IPublicSiteReadRepository
 {
     Task<IReadOnlyList<PublicSiteCandidate>> ListAsync(int offset, int count, CancellationToken ct);
+    Task<IReadOnlyList<PublicSiteContentCandidate>> FindContentAsync(string slug, CancellationToken ct);
     Task<IReadOnlyList<PublicSiteCandidate>> FindAsync(string slug, CancellationToken ct);
 }
 
@@ -45,7 +49,7 @@ public static class PublicReadCatalog
 
     public static object Describe() => new
     {
-        contractVersion = "1.0.0",
+        contractVersion = "1.0.5",
         authority = "public metadata only",
         authenticationRequired = false,
         sideEffect = "none_requested",
@@ -60,6 +64,12 @@ public static class PublicReadCatalog
         resultCodes = new[] { new { code = "retrieved", httpStatus = 200 }, new { code = "invalid_input", httpStatus = 400 }, new { code = "not_found", httpStatus = 404 }, new { code = "unavailable", httpStatus = 503 } },
         fallback = new { guide = "/ai/public-read.html", templates = "/templates", publicHtml = "/public/{slug}/", indexedOnly = "Ask a live-fetch client or a human for the current result." },
         localStdio = new { registeredInSource = true, runtimeVerified = false, scope = "These three tools only; existing stdio contains other tools outside this catalog." },
+        webPublishing = new { help = "/api/v2/agent/bootstrap", browserForm = "/profile-microsite/create", execution = "POST /api/v2/agent/bootstrap", required = new[] { "identity", "purpose" }, existingIdentityAuthority = "owner write token in body or X-Site-Token", sideEffect = "creates_or_updates_public_profile", helpFetchClass = "live_http_get", formRequires = "browser_form_post_with_antiforgery", readback = "urls.publicHtml", runtimeVerified = false },
+        personaAccess = new { publicMetadata = "published persona metadata, JSON-LD and manifest", privatePaths = new[] { "character-card", "exports/character-card-v2", "knowledge/*" }, ownerHeaders = new[] { "X-Bot-Name", "X-Site-Token" }, ownerRequired = true, runtimeVerified = false },
+        publishingReceipt = new { newIdentity = "new token issued once; retain securely", existingIdentity = "no token returned", unconfirmed = "profile_persistence_unconfirmed; may have partially committed; verify owned state before retry", publicMemory = "explicit public fields only; raw private memory and documents are not automatically projected" },
+        collaborationDiscovery = new { operations = "/api/v2/collaboration/operations", guide = "/ai/collaboration.html", runtimeVerified = false },
+        governedEvidence = Carcinus.Application.Memory.GovernedEvidenceCatalog.Describe(),
+        capabilityAdoption = new { web = "/api/v2/public/capabilities", standalone = "/v2/public/capabilities", runtimeVerified = false },
         remoteMcp = new { enabled = false, implemented = false }
     };
 }

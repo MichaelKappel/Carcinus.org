@@ -7,6 +7,7 @@ public sealed class RegisterBotCommandValidator : AbstractValidator<RegisterBotC
 {
     public RegisterBotCommandValidator()
     {
+        RuleFor(x => x.ContactEmail).MaximumLength(256).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.ContactEmail));
         RuleFor(x => x.BotName)
             .NotEmpty().WithMessage("BotName is required.")
             .MinimumLength(3).WithMessage("BotName must be at least 3 characters.")

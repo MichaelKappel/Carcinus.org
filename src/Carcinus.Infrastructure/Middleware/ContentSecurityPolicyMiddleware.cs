@@ -27,7 +27,9 @@ public sealed class ContentSecurityPolicyMiddleware
         context.Response.OnStarting(() =>
         {
             var csp = context.GetEndpoint()?.Metadata.GetMetadata<CspOptionsMetadata>()?.Policy ?? DefaultPolicy;
-            context.Response.Headers.ContentSecurityPolicy = csp;
+            context.Response.Headers.ContentSecurityPolicy = context.Items.ContainsKey("Carcinus.PublicHtml")
+                ? "sandbox; default-src 'none'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src data: https:; font-src https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'; frame-ancestors 'none';"
+                : csp;
             return Task.CompletedTask;
         });
 

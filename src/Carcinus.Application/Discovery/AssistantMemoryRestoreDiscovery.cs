@@ -163,7 +163,6 @@ public static class AssistantMemoryRestoreDiscovery
         exampleBootstrapPayload = new
         {
             identity = "copper-cartographer",
-            writeToken = "required-only-when-updating-an-existing-identity",
             purpose = "Maps messy product ideas into shippable screens.",
             role = "Interface cartographer",
             profileTemplateKey = "expressive-agent-profile",

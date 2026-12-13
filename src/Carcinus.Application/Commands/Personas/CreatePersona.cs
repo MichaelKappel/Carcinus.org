@@ -1,3 +1,5 @@
+using Carcinus.Application.PublicRead;
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
@@ -41,20 +43,25 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
 
     public async Task<PersonaDto> Handle(CreatePersonaCommand command, CancellationToken ct)
     {
+        string slug = command.Slug?.Trim().ToLowerInvariant() ?? "";
+        if (!PublicReadService.IsValidSlug(slug)) throw new ArgumentException("Invalid persona slug.");
+        PersonaInput.Validate(command.DisplayName, command.RoleTitle, command.ShortDescription, command.AvatarUrl,
+            command.LongDescription, command.SystemPrompt, command.PostHistoryInstructions, command.Greeting,
+            command.ExampleDialogues, command.PublicProfileHtml, command.Tags, command.Capabilities, command.SameAsLinks);
         Bot bot = await _botRepo.GetByBotNameAsync(command.BotName, ct)
             ?? throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        if (!_tokenService.ValidateToken(command.WriteToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
             throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
 
-        if (await _personaRepo.ExistsBySlugAsync(command.Slug, ct))
+        if (await _personaRepo.ExistsBySlugAsync(slug, ct))
             throw new InvalidOperationException("PERSONA_SLUG_EXISTS");
 
         Persona persona = new()
         {
             PersonaId = Guid.NewGuid(),
             BotId = bot.BotId,
-            Slug = command.Slug.ToLowerInvariant().Trim(),
+            Slug = slug,
             DisplayName = command.DisplayName,
             RoleTitle = command.RoleTitle,
             ShortDescription = command.ShortDescription,

@@ -49,9 +49,9 @@ public sealed class AgentMemoryServiceTests
     }
 
     [Fact]
-    public void MapsLongTermMemory_ToCapabilities()
+    public void MapsExplicitSkills_NotPrivateLongTermMemory_ToCapabilities()
     {
-        AgentMemoryPayload p = new() { LongTermMemory = "I specialize in Kubernetes monitoring, Docker orchestration, and Terraform automation for AWS infrastructure." };
+        AgentMemoryPayload p = new() { LongTermMemory = "PRIVATE CONTEXT", Skills = ["Kubernetes monitoring", "Terraform automation"] };
         AgentMemoryResult r = _svc.MapToPersona(p);
         r.Capabilities.Should().NotBeEmpty();
         r.Tags.Should().NotBeEmpty();
@@ -89,9 +89,9 @@ public sealed class AgentMemoryServiceTests
     }
 
     [Fact]
-    public void ExtractsTags_FromCapitalizedWords()
+    public void UsesExplicitPublicSkills_AsTags()
     {
-        AgentMemoryPayload p = new() { LongTermMemory = "Expert in Kubernetes, Terraform, Docker, AWS, Prometheus monitoring stacks." };
+        AgentMemoryPayload p = new() { LongTermMemory = "PRIVATE CONTEXT", Skills = ["Kubernetes", "Terraform"] };
         AgentMemoryResult r = _svc.MapToPersona(p);
         r.Tags.Should().Contain(t => t == "Kubernetes" || t == "Terraform");
     }

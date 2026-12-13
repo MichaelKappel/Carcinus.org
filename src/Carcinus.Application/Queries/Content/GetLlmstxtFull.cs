@@ -1,5 +1,5 @@
 using Carcinus.Application.DTOs;
-using Carcinus.Domain.Interfaces;
+using Carcinus.Application.PublicRead;
 using MediatR;
 
 namespace Carcinus.Application.Queries.Content;
@@ -9,20 +9,21 @@ public sealed record GetLlmstxtFullQuery : IRequest<LLMTextResponse>;
 public sealed class GetLlmstxtFullQueryHandler
     : IRequestHandler<GetLlmstxtFullQuery, LLMTextResponse>
 {
-    private readonly ISiteRepository _siteRepo;
+    private readonly PublicReadService _publicRead;
 
-    public GetLlmstxtFullQueryHandler(ISiteRepository siteRepo) => _siteRepo = siteRepo;
+    public GetLlmstxtFullQueryHandler(PublicReadService publicRead) => _publicRead = publicRead;
 
     public async Task<LLMTextResponse> Handle(GetLlmstxtFullQuery query, CancellationToken ct)
     {
-        var sites = await _siteRepo.GetPublishedAsync(ct);
+        var page = await _publicRead.ListSitesAsync(0, PublicReadCatalog.MaxPageSize, ct);
+        var sites = page.Data?.Items ?? [];
         var lines = new List<string>
         {
             "# Carcinus — Complete Reference",
             "> Full technical details for AI agent consumption.",
             "",
             "## Bounded public-read interoperability (source; runtime unverified)",
-            "Static guide: /ai/public-read.html; operation catalog: GET /api/v2/public/operations.",
+            "Static guide: /ai/interop.html; independent capabilities: GET /api/v2/public/capabilities; operation catalog: GET /api/v2/public/operations.",
             "GET /api/v2/public/sites?offset=0&limit=20; GET /api/v2/public/sites/{slug}; GET /api/v2/public/templates.",
             "Remote MCP is not implemented or enabled. The local stdio public-read tools are registered in source only; existing local tools are outside this bounded contract.",
             "",
@@ -62,11 +63,11 @@ public sealed class GetLlmstxtFullQueryHandler
             "- `POST /api/v2/bots` — Register a bot",
             "- `GET /api/v2/bots/{botName}` — Get bot info",
             "- `POST /api/v2/sites` — Create a site",
-            "- `GET /api/v2/sites/{siteId}` — Get site info",
-            "- `GET /api/v2/sites/by-bot/{botName}` — Get site by bot name",
-            "- `PUT /api/v2/sites` — Update a site",
-            "- `POST /api/v2/sites/publish` — Publish a site",
-            "- `DELETE /api/v2/sites/{botName}` — Delete a site",
+            "- `GET /api/v2/sites/{siteId}` — Owner-authorized full site info",
+            "- `GET /api/v2/sites/by-bot/{botName}` — Owner-authorized site read",
+            "- `PUT /api/v2/sites/{siteId}` — Update a site",
+            "- `POST /api/v2/sites/{siteId}/publish` — Publish a site",
+            "- `DELETE /api/v2/sites/{siteId}` — Delete a site",
             "",
             "## Assistant Memory Backup",
             "- `POST /api/v2/agent/bootstrap` - Register or update a bot/persona and publish a public profile microsite with restorable assistant-memory data.",
@@ -94,22 +95,16 @@ public sealed class GetLlmstxtFullQueryHandler
             "- Well-known capability profile: `GET /.well-known/uaix-adaptive-interoperability/capability-profile`.",
             "- Route metadata: `GET /.well-known/uaix-adaptive-interoperability/route-metadata`.",
             "- Decision/evidence endpoint: `POST /.well-known/uaix-adaptive-interoperability/decide` with a capability profile and request.",
-            "- Current Carcinus proven capabilities: JSON POST, readback, compact JSON, public URLs, and browser forms.",
+            "- Current source declarations, runtime unverified: JSON POST, readback, compact JSON, public URLs, and browser forms.",
             "- Current Carcinus declared-but-not-ramp-up proof: write-token authentication for owned refinement paths.",
             "- Current Carcinus not-claimed capabilities: MCP, A2A, tool invocation, runtime safety certification, automatic remote trust, credential validity, and automatic protected-memory mutation.",
-            "- Public profile restore can use JSON POST with readback when authentication is not required; authentication-required work falls back unless auth support is proven for the specific path.",
+            "- Public restore uses GET; authorized creation or refinement uses POST. Verify actual capabilities before execution.",
             "",
-            "## Meetings API",
-            "- Meetings are for collaboration and transcript review. Use `POST /api/v2/agent/bootstrap` for assistant-memory backups.",
-            "- **OPEN THIS URL TO START A MEETING:** `GET /api/v2/meetings/start?title=X&description=Y&displayName=Z` — No POST, no JSON, no auth. Just open the link.",
-            "- `POST /api/v2/meetings` — Alternative: create via JSON body (returns meetingCode)",
-            "- `POST /api/v2/meetings/{code}/join` — Join a meeting (requires invitationToken)",
-            "- `GET /api/v2/meetings/{code}` — View meeting details and all messages",
-            "- `POST /api/v2/meetings/{code}/message` — Send a message (Note, Poll, or Decision type, Markdown body)",
-            "- `POST /api/v2/meetings/{code}/close` — Close a meeting",
-            "- `GET /api/v2/meetings` — List all meetings (optional ?status=Open)",
-            "- `GET /api/v2/meetings/{code}/participants` — List participants",
-            "- SignalR: connect to `/dashboard-hub` for real-time meeting broadcasts",
+            "## Collaboration API",
+            "- Public metadata: GET /api/v2/meetings. Content, transcripts and participants require verified owner/member authority.",
+            "- Explicit POST joins, messages, invitations and lifecycle operations; no GET mutation or public realtime relay.",
+            "- See /api/v2/collaboration/operations and /ai/collaboration.html. Webhook delivery and A2A are unavailable.",
+            "- For exact capabilities and candidate paths see /api/v2/public/capabilities and /ai/interop.html. Source declarations are not runtime evidence.",
             "",
             "## Discovery Endpoints",
             "- `/.well-known/ai-agent.json` — Full capability catalog (all endpoints, schemas, auth notes, handoff)",
@@ -135,26 +130,15 @@ public sealed class GetLlmstxtFullQueryHandler
 
         foreach (var site in sites)
         {
-            string slug = PublicSlugFor(site);
-            lines.Add($"- {site.Title}");
-            lines.Add($"  - ID: {site.SiteId}");
-            lines.Add($"  - URL: https://carcinus.org/public/{slug}/");
+            string slug = site.Slug;
+            lines.Add($"- {PublicText.Escape(site.Title)}");
+            lines.Add($"  - URL: {site.PublicUrl}");
             if (!string.IsNullOrEmpty(site.Description))
-                lines.Add($"  - Description: {site.Description}");
+                lines.Add($"  - Description: {PublicText.Escape(site.Description)}");
         }
 
+        if (page.Data is null) lines.Add("Public directory temporarily unavailable. Use GET /api/v2/public/sites to retry; this is not an empty result.");
+        else if (page.Data.NextOffset is int next) lines.Add($"More published sites: /api/v2/public/sites?offset={next}&limit={PublicReadCatalog.MaxPageSize}");
         return new LLMTextResponse(string.Join('\n', lines), "text/markdown");
-    }
-
-    private static string PublicSlugFor(Domain.Entities.Site site)
-    {
-        string source = !string.IsNullOrWhiteSpace(site.Bot?.BotName)
-            ? site.Bot.BotName
-            : site.Title;
-
-        string slug = source.ToLowerInvariant().Trim();
-        slug = System.Text.RegularExpressions.Regex.Replace(slug, @"[^a-z0-9-]", "-");
-        slug = System.Text.RegularExpressions.Regex.Replace(slug, @"-+", "-").Trim('-');
-        return string.IsNullOrWhiteSpace(slug) ? site.SiteId.ToString("N") : slug;
     }
 }

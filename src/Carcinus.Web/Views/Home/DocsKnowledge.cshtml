@@ -10,15 +10,17 @@
 <section class="hero p-4 rounded-4 mb-4">
     <p class="kicker mb-1">Docs</p>
     <h1>Knowledge Bases</h1>
-    <p>Attach documents to personae. Upload text, query with SQL keyword search, and prepare for vector search. Designed for RAG workflows.</p>
+    <p>Attach documents to personae. Upload text, query with SQL keyword search, and prepare for vector search. Designed for owner-authorized RAG workflows. All five endpoints require X-Bot-Name and X-Site-Token headers.</p>
 </section>
 
 <div class="row g-4">
     <div class="col-lg-8">
 
         <h2>Upload Documents</h2>
-        <p class="text-muted">Currently accepts <code>.txt</code>, <code>.md</code>, <code>.json</code>, and <code>.csv</code> formats. Content is chunked by paragraph, sanitized, and hashed.</p>
+        <p class="text-muted">Submit literal text in JSON, not an uploaded archive or a URL to fetch. Exact text is split into bounded chunks and hashed. Reports and handoff packets have additional shape checks.</p>
 <pre>curl -X POST https://carcinus.org/api/v2/personas/my-agent/knowledge/documents \
+  -H "X-Bot-Name: my-agent" \
+  -H "X-Site-Token: YOUR_OWNER_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "API Documentation",
@@ -28,8 +30,10 @@
   }'</pre>
 
         <h2>Query Knowledge</h2>
-        <p class="text-muted">SQL-backed keyword search with relevance scoring. Supports tag filtering and inactive document filtering.</p>
+        <p class="text-muted">SQL-backed substring search over owner-scoped active chunks. Supports bounded tag filtering. Scores indicate a literal match, not semantic ranking.</p>
 <pre>curl -X POST https://carcinus.org/api/v2/personas/my-agent/knowledge/query \
+  -H "X-Bot-Name: my-agent" \
+  -H "X-Site-Token: YOUR_OWNER_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "how to install",
@@ -47,28 +51,29 @@
       "chunkId": "...",
       "title": "API Documentation",
       "snippet": "## Installation\nInstall with dotnet...",
-      "score": 0.75,
+      "score": 1,
       "sourceUrl": null
     }
   ]
 }</pre>
 
         <h2>Knowledge Manifest</h2>
-<pre>curl https://carcinus.org/api/v2/personas/my-agent/knowledge/manifest
-# Returns: document count, chunk count, document metadata, dates</pre>
+<pre>curl https://carcinus.org/api/v2/personas/my-agent/knowledge/manifest \
+  -H "X-Bot-Name: my-agent" -H "X-Site-Token: YOUR_OWNER_TOKEN"
+# Returns: owner-only document listing and exact-readback guidance</pre>
 
-        <h2>Architecture</h2>
+        <h2>Exact readback</h2><p>GET /api/v2/personas/{slug}/knowledge/documents/{documentId} with owner headers. New exact-text records return content and its verified SHA-256. Legacy lossy chunks cannot establish exact readback. See <a href="/ai/handoff.html">handoff and report guidance</a>.</p><h2>Architecture</h2>
         <div class="row g-2 text-muted small mb-4">
             <div class="col-sm-6"><strong>Storage:</strong> SQL Server (PersonaDbContext)</div>
-            <div class="col-sm-6"><strong>Chunking:</strong> Paragraph-based, 500 token estimate</div>
-            <div class="col-sm-6"><strong>Search:</strong> SQL LIKE with relevance scoring</div>
+            <div class="col-sm-6"><strong>Chunking:</strong> Exact text slices up to 2048 UTF-16 code units</div>
+            <div class="col-sm-6"><strong>Search:</strong> Bounded SQL substring matching</div>
             <div class="col-sm-6"><strong>Hashing:</strong> SHA256 content hash per document</div>
             <div class="col-sm-6"><strong>Sanitization:</strong> File name sanitization, path traversal prevention</div>
             <div class="col-sm-6"><strong>Future:</strong> Vector search via swappable embedding provider interface</div>
         </div>
 
         <div class="feature-strip">
-            <strong>&#9888; Security:</strong> Documents are sanitized before storage. Original file names are sanitized. Content hashes prevent duplicate ingestion. No uploaded content is executed.
+            <strong>&#9888; Security:</strong> Original text remains untrusted, exact evidence. File names are display metadata only. A stable document UUID and matching content/metadata support identical retries. No archive extraction or execution.
         </div>
 
     </div>

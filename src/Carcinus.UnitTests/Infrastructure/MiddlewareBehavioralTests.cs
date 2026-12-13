@@ -48,7 +48,7 @@ public sealed class AuditMiddlewareTests
         await mw.InvokeAsync(ctx, auditLogger);
 
         await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.EntityType == "HttpRequest" && e.Action == "POST /api/bots"),
+            Arg.Is<AuditEntry>(e => e.EntityType == "HttpRequest" && e.Action == "POST unmatched"),
             Arg.Any<CancellationToken>());
     }
 
@@ -66,7 +66,7 @@ public sealed class AuditMiddlewareTests
         await mw.InvokeAsync(ctx, auditLogger);
 
         await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.Action == "PUT /api/sites"),
+            Arg.Is<AuditEntry>(e => e.Action == "PUT unmatched"),
             Arg.Any<CancellationToken>());
     }
 
@@ -89,7 +89,7 @@ public sealed class AuditMiddlewareTests
     }
 
     [Fact]
-    public async Task LongUserAgent_IsTruncated()
+    public async Task RawUserAgent_IsNotPersisted()
     {
         var ctx = new DefaultHttpContext();
         ctx.Request.Method = "POST";
@@ -104,7 +104,7 @@ public sealed class AuditMiddlewareTests
         await mw.InvokeAsync(ctx, auditLogger);
 
         await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.UserAgent!.Length <= 512 && e.ActorId!.Length <= 256),
+            Arg.Is<AuditEntry>(e => e.UserAgent == null && e.ActorId == "unverified"),
             Arg.Any<CancellationToken>());
     }
 
@@ -128,7 +128,7 @@ public sealed class AuditMiddlewareTests
             LogLevel.Warning,
             Arg.Any<EventId>(),
             Arg.Any<object>(),
-            Arg.Is<Exception>(e => e.Message == "db down"),
+            null,
             Arg.Any<Func<object, Exception?, string>>());
     }
 

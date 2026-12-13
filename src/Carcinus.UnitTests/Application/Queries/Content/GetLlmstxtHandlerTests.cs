@@ -11,7 +11,7 @@ public sealed class GetLlmstxtHandlerTests
     private readonly ISiteRepository _siteRepo = Substitute.For<ISiteRepository>();
 
     private GetLlmstxtQueryHandler CreateSut()
-        => new(_siteRepo);
+        => new(PublicTextTestFixture.FromSites(_siteRepo));
 
     [Fact]
     public async Task Handle_WhenSitesExist_ShouldReturnMarkdownWithSiteNames()

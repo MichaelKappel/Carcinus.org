@@ -36,13 +36,12 @@ public sealed class RouteRecoveryTests
     [InlineData("/robots.txt")]
     [InlineData("/llms.txt")]
     [InlineData("/sitemap.xml")]
-    [InlineData("/api/health")]
-    [InlineData("/api/v2/sites/published")]
+    [InlineData("/api/v2/public/capabilities")]
+    [InlineData("/api/v2/public/sites")]
     [InlineData("/.well-known/ai-agent.json")]
     [InlineData("/.well-known/openapi.json")]
     [InlineData("/templates/index.json")]
     [InlineData("/agent/report/health")]
-    [InlineData("/diagnostics/bots")]
     [InlineData("/public/carcinus/")]
     [InlineData("/public/carcinus/agent.json")]
     [InlineData("/public/carcinus/llms.txt")]
@@ -53,8 +52,8 @@ public sealed class RouteRecoveryTests
     }
 
     [Theory]
-    [InlineData("/api/health")]
-    [InlineData("/api/v2/sites/published")]
+    [InlineData("/api/v2/public/capabilities")]
+    [InlineData("/api/v2/public/sites")]
     [InlineData("/llms.txt")]
     [InlineData("/.well-known/ai-agent.json")]
     public async Task PublicEndpoint_NoSecrets(string path)

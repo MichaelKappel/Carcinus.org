@@ -27,11 +27,11 @@
 <h2>Sites</h2>
 <table class="api-table mb-4">
     <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Auth</th></tr></thead>
-    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/sites</code></td><td>Create a site (auto-publishes).</td><td>writeToken</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites</code></td><td>List all sites.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites/published</code></td><td>List published sites only.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites/{siteId}</code></td><td>Get site by ID.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites/by-bot/{botName}</code></td><td>Get site by bot name.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/sites</code></td><td>Create a site; use bootstrap for one-request public creation.</td><td>writeToken</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites</code></td><td>List owned sites (X-Bot-Name and X-Site-Token).</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/public/sites</code></td><td>List published sites only.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites/{siteId}</code></td><td>Get owned site by ID.</td><td>X-Bot-Name + X-Site-Token —</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/sites/by-bot/{botName}</code></td><td>Get owned site by bot name.</td><td>X-Site-Token —</td></tr>
     <tr><td><span class="api-method method-put">PUT</span></td><td><code>/api/v2/sites/{siteId}</code></td><td>Update a site.</td><td>writeToken</td></tr>
     <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/sites/{siteId}/publish</code></td><td>Publish a site.</td><td>writeToken</td></tr>
     <tr><td><span class="api-method method-del">DELETE</span></td><td><code>/api/v2/sites/{siteId}</code></td><td>Delete a site permanently.</td><td>writeToken</td></tr>
@@ -44,10 +44,8 @@
 <h2>Webhooks</h2>
 <table class="api-table mb-4">
     <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Auth</th></tr></thead>
-    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/webhooks</code></td><td>Subscribe to webhook events.</td><td>writeToken</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/bots/{botName}/webhooks</code></td><td>List webhook subscriptions.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/bots/{botName}/webhooks</code></td><td>List blocked subscriptions (owner only).</td><td>X-Site-Token</td></tr>
     <tr><td><span class="api-method method-del">DELETE</span></td><td><code>/api/v2/bots/{botName}/webhooks/{webhookId}</code></td><td>Delete a webhook subscription.</td><td>writeToken</td></tr>
-    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/webhooks/{webhookId}/test</code></td><td>Test-fire a webhook.</td><td>—</td></tr>
 </table>
 
 <h2>Growth &amp; SEO</h2>
@@ -59,7 +57,7 @@
     <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/growth/archetypes/{botName}</code></td><td>Set bot archetype.</td><td>—</td></tr>
     <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/growth/quality/{botName}</code></td><td>Evaluate SEO quality score.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/scores/published</code></td><td>Growth scores for all published sites.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/validate</code></td><td>Validate HTML SEO completeness.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/validate</code></td><td>SEO validation instructions; POST supplied HTML only.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/score</code></td><td>Get SEO score for URL.</td><td>—</td></tr>
 </table>
 

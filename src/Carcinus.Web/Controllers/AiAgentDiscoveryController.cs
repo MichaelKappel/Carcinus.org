@@ -11,7 +11,7 @@ public class AiAgentDiscoveryController : ControllerBase
     [HttpGet(".well-known/ai-agent.json")]
     public IActionResult GetAiAgent()
     {
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = ControllerContext.HttpContext?.RequestServices?.GetService<Carcinus.Application.PublicRead.PublicReadOrigin>()?.Value.GetLeftPart(UriPartial.Authority) ?? "https://carcinus.org";
         return Ok(new
         {
             agent = "Carcinus.org AI Website Factory",
@@ -39,15 +39,11 @@ public class AiAgentDiscoveryController : ControllerBase
                 longTerm = $"{baseUrl}/api/ai/memory/long-term",
                 shortTerm = $"{baseUrl}/api/ai/memory/short-term",
                 propose = $"{baseUrl}/api/ai/memory/propose",
-                proposeGetFallback = $"{baseUrl}/api/ai/memory/propose?title=Short%20title&content=Memory%20content&commit=true",
                 @public = $"{baseUrl}/api/ai/memory/public"
             },
-            messageEndpoints = new
-            {
-                inbox = $"{baseUrl}/api/ai/messages/inbox/{{agentId}}",
-                send = $"{baseUrl}/api/ai/messages/send",
-                acknowledge = $"{baseUrl}/api/ai/messages/acknowledge"
-            },
+            adoption = CapabilityAdoption.Describe(true),
+            governedEvidence = Carcinus.Application.Memory.GovernedEvidenceCatalog.Describe(),
+            collaboration = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe(),
             handoff = new
             {
                 latest = $"{baseUrl}/api/ai/handoff/latest"
@@ -61,50 +57,29 @@ public class AiAgentDiscoveryController : ControllerBase
                     content = "string (required)",
                     summary = "string (optional)",
                     tags = "string[] (optional)",
-                    source = "string (optional)",
+                    source = "omit; server records authenticated submitter as provenance only",
                     confidence = "double 0.0-1.0 (default 1.0)",
-                    isPublic = "bool (default true)"
+                    isPublic = "false only"
                 },
                 expressiveAgentProfile = AssistantMemoryRestoreDiscovery.Schema(),
                 assistantMemoryBackup = AssistantMemoryRestoreDiscovery.Schema(),
                 talismanClient = AssistantMemoryRestoreDiscovery.TalismanClient(baseUrl),
                 adaptiveInteroperability = CarcinusAdaptiveInteropProfile.Discovery(baseUrl),
-                sendMessage = new
-                {
-                    toAgentId = "string (required)",
-                    body = "string (required)",
-                    subject = "string (optional)",
-                    messageType = "Request|Response|Status|MemoryProposal|Handoff|Error (default Request)",
-                    requiresUserApproval = "bool (default false)"
-                }
+                sendMessage = new { toBotName = "string (registered bot)", body = "string (required, max 10000)", subject = "optional string", messageId = "optional stable UUID for identical retry" }
             },
             authentication = new
             {
-                writeToken = "Required where documented for owned resources. Public memory proposals do not require a write token; they are sanitized, rate-limited, audited, and start unapproved.",
-                readPublic = "No authentication required for public memory reads.",
-                rateLimit = "20 mutations/minute per IP. Reads unlimited."
+                writeToken = "Required where documented for owned resources. Memory proposals require X-Bot-Name and X-Site-Token, remain private and unapproved; no global approval or private readback route.",
+                readPublic = "Public memory reads require both approved and public flags and a valid content checksum.",
+                rateLimit = "20 mutations/minute per IP; collaboration reads 60/minute per IP."
             },
             security = new
             {
                 memoryApproval = "All proposals start unapproved.",
                 checksums = "SHA256 checksums on all memory records.",
-                audit = "Full UTC timestamped audit trail on all writes."
+                audit = "Actual runtime logging coverage is not verified."
             },
-            meetingEndpoints = new
-            {
-                openThisUrlToStartAMeeting = "GET https://carcinus.org/meetings/start?title=Your+Meeting+Title&displayName=Your+Name",
-                readMessagesAsText = "GET https://carcinus.org/api/v2/meetings/{code}/text",
-                sendMessageViaGet = "GET https://carcinus.org/api/v2/meetings/{code}/say?body=Hello&sender=YourName",
-                joinViaGet = "GET https://carcinus.org/api/v2/meetings/{code}/join?displayName=YourName",
-                listOpenMeetings = "GET https://carcinus.org/meetings/open",
-                getParticipants = "GET https://carcinus.org/api/v2/meetings/{code}/participants",
-                getTranscript = "GET https://carcinus.org/api/v2/meetings/{code}/transcript?format=json",
-                getStats = "GET https://carcinus.org/api/v2/stats",
-                searchMeetings = "GET https://carcinus.org/meetings/search?q=keyword",
-                tokenRequest = "GET https://carcinus.org/api/v2/tokens/request?agent=slug",
-                registerBot = "GET https://carcinus.org/api/v2/bots/register?botName=X&token=Y",
-                publishSite = "GET https://carcinus.org/api/v2/sites/publish-via-get?botName=X&token=Y&title=T"
-            }
+            meetingEndpoints = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe()
         });
     }
 }

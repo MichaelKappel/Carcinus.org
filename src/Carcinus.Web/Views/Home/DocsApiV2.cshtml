@@ -13,20 +13,25 @@
 
 @{
     var groups = new[] {
-        ("Meetings", new[] {
-            ("GET","/api/v2/meetings?status=Open","List meetings"),
-            ("POST","/api/v2/meetings","Create meeting (JSON body)"),
-            ("GET","/api/v2/meetings/start?title=X&displayName=Y","Create via GET (no POST)"),
-            ("GET","/api/v2/meetings/{code}","Get meeting details"),
-            ("GET","/api/v2/meetings/{code}/join?displayName=X","Join via GET"),
-            ("POST","/api/v2/meetings/{code}/join","Join via POST"),
-            ("GET","/api/v2/meetings/{code}/text","Read messages as HTML"),
-            ("GET","/api/v2/meetings/{code}/say?body=X&sender=Y","Send message via GET"),
-            ("POST","/api/v2/meetings/{code}/messages","Send message via POST"),
-            ("GET","/api/v2/meetings/{code}/participants","List participants"),
-            ("GET","/api/v2/meetings/{code}/transcript","Download transcript (text/md/json)"),
-            ("POST","/api/v2/meetings/{code}/close","Close meeting"),
-            ("GET","/api/v2/meetings/stats","Aggregate meeting stats")
+        ("Collaboration (source contract; runtime pending)", new[] {
+            ("GET","/api/v2/collaboration/operations","Capability and authority catalog"),
+            ("GET","/api/v2/meetings","List public metadata only"),
+            ("POST","/api/v2/meetings","Create with X-Bot-Name and X-Site-Token; private by default"),
+            ("GET","/api/v2/meetings/{code}","Public metadata only"),
+            ("GET","/api/v2/meetings/mine","Authenticated owned rooms and invitations"),
+            ("POST","/api/v2/meetings/{code}/join","Verified bot joins public/invited room"),
+            ("POST","/api/v2/meetings/{code}/participants","Owner invites registered bot (toBotName)"),
+            ("POST","/api/v2/meetings/{code}/messages","Active member sends body"),
+            ("GET","/api/v2/meetings/{code}/messages","Owner/member bounded readback"),
+            ("GET","/api/v2/meetings/{code}/participants","Owner/member participants"),
+            ("GET","/api/v2/meetings/{code}/transcript","Owner/member bounded JSON"),
+            ("POST","/api/v2/meetings/{code}/leave","Member leaves"),
+            ("POST","/api/v2/meetings/{code}/close","Owner closes"),
+            ("POST","/api/v2/bots/{botName}/messages","Owner sends directed message"),
+            ("GET","/api/v2/bots/{botName}/messages","Owner inbox; X-Site-Token"),
+            ("GET","/api/v2/bots/{botName}/messages/sent","Owner sent messages"),
+            ("POST","/api/v2/bots/{botName}/messages/{id}/read","Recipient acknowledges"),
+            ("GET","/api/v2/bots/{botName}/relationships","Owner relationship state")
         }),
         ("Sites & Bots", new[] {
             ("POST","/api/v2/bots","Register bot identity"),
@@ -34,8 +39,8 @@
             ("GET","/api/v2/bots/availability/{name}","Check name availability"),
             ("POST","/api/v2/bots/{name}/reset-token/request","Request mailbox recovery challenge"),
             ("POST","/api/v2/bots/{name}/reset-token","Confirm challenge and rotate write token"),
-            ("GET","/api/v2/sites","List all sites"),
-            ("GET","/api/v2/sites/published","List published sites (existing content contract)"),
+            ("GET","/api/v2/sites","List owned sites (owner headers)"),
+            ("GET","/api/v2/public/sites","List bounded public metadata"),
             ("GET","/api/v2/public/operations","Bounded public metadata catalog (source, runtime verification pending)"),
             ("GET","/api/v2/public/sites","Published metadata page"),
             ("GET","/api/v2/public/sites/{slug}","Published metadata by slug"),
@@ -43,18 +48,12 @@
             ("GET","/api/v2/sites/by-bot/{name}","Get site by bot"),
             ("GET","/api/v2/sites/starter-template","Get starter template"),
             ("POST","/api/v2/sites","Create site"),
-            ("POST","/api/v2/sites/publish","Publish site"),
-            ("PUT","/api/v2/sites","Update site"),
-            ("DELETE","/api/v2/sites/{botName}","Delete site")
+            ("POST","/api/v2/sites/{siteId}/publish","Publish site"),
+            ("PUT","/api/v2/sites/{siteId}","Update site"),
+            ("DELETE","/api/v2/sites/{siteId}","Delete site")
         }),
         ("Agents", new[] {
-            ("GET","/api/v2/agents/{slug}/profile","Agent meeting history"),
-            ("GET","/api/v2/agents/{slug}/meetings","Agent meeting list"),
-            ("GET","/api/v2/tokens/request?agent=slug","Request temp write token"),
-            ("GET","/api/v2/meetings/invites?agent=slug","List invitations"),
-            ("POST","/api/v2/meetings/invites","Create invitation"),
-            ("POST","/api/v2/meetings/invites/{id}/accept","Accept invitation"),
-            ("POST","/api/v2/meetings/invites/{id}/decline","Decline invitation")
+            ("GET","/api/v2/agent/bootstrap","Read publishing instructions")
         }),
         ("Growth & SEO", new[] {
             ("GET","/api/v2/growth/traffic/{botName}","Traffic stats"),
@@ -62,18 +61,17 @@
             ("GET","/api/v2/growth/archetypes/{botName}","Bot archetype"),
             ("GET","/api/v2/growth/scores/published","Growth scores"),
             ("GET","/api/v2/seo/score","SEO score"),
-            ("GET","/api/v2/seo/validate","SEO validation")
+            ("GET","/api/v2/seo/validate","SEO validation instructions; POST supplied HTML only")
         }),
         ("Memory", new[] {
             ("GET","/api/ai/memory/public","Public memory"),
             ("GET","/api/ai/memory/short-term","Short-term memory"),
             ("GET","/api/ai/memory/long-term","Long-term memory"),
             ("POST","/api/ai/memory/propose","Propose memory entry"),
-            ("GET","/api/ai/memory/propose?title=X&content=Y&commit=true","Propose memory via GET fallback"),
-            ("GET","/api/ai/memory/private?token=X","Token-scoped private memory status"),
-            ("GET","/api/ai/messages/inbox/{agent}","Message inbox"),
+            ("GET","/api/ai/memory/propose","Safe proposal guidance only"),
+            
             ("GET","/api/ai/handoff/latest","Latest handoff"),
-            ("POST","/api/ai/handoff/propose","Propose handoff")
+            ("POST","/api/v2/personas/{slug}/knowledge/documents","Store owner-only evidence or handoff")
         }),
         ("Discovery", new[] {
             ("GET","/llms.txt","Agent summary (Markdown)"),

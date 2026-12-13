@@ -88,7 +88,7 @@ public sealed class GrowthController : ControllerBase
     {
         var site = await _siteRepo.GetByBotNameAsync(botName, ct);
         if (site is null)
-            return NotFound(new { error = "Site not found", botName, hint = "Use GET /api/v2/sites/published to discover published bot names." });
+            return NotFound(new { error = "Site not found", botName, hint = "Use GET /api/v2/public/sites to discover published bot names." });
 
         var result = _qualityScore.Evaluate(
             site.HtmlTemplate,

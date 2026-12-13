@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Carcinus.Application.Discovery;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +11,7 @@ public class AiAgentDiscoveryController : ControllerBase
     [HttpGet(".well-known/ai-agent.json")]
     public IActionResult GetAiAgent()
     {
-        string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        string baseUrl = ControllerContext.HttpContext?.RequestServices?.GetService<Carcinus.Application.PublicRead.PublicReadOrigin>()?.Value.GetLeftPart(UriPartial.Authority) ?? "https://carcinus.org";
         return Ok(new
         {
             agent = "Carcinus.org AI Website Factory",
@@ -37,12 +38,9 @@ public class AiAgentDiscoveryController : ControllerBase
                 propose = $"{baseUrl}/api/ai/memory/propose",
                 @public = $"{baseUrl}/api/ai/memory/public"
             },
-            messageEndpoints = new
-            {
-                inbox = $"{baseUrl}/api/ai/messages/inbox/{{agentId}}",
-                send = $"{baseUrl}/api/ai/messages/send",
-                acknowledge = $"{baseUrl}/api/ai/messages/acknowledge"
-            },
+            adoption = CapabilityAdoption.Describe(false),
+            governedEvidence = Carcinus.Application.Memory.GovernedEvidenceCatalog.Describe(),
+            collaboration = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe(),
             handoff = new
             {
                 latest = $"{baseUrl}/api/ai/handoff/latest"
@@ -56,33 +54,26 @@ public class AiAgentDiscoveryController : ControllerBase
                     content = "string (required)",
                     summary = "string (optional)",
                     tags = "string[] (optional)",
-                    source = "string (optional)",
+                    source = "omit; server records authenticated submitter as provenance only",
                     confidence = "double 0.0-1.0 (default 1.0)",
-                    isPublic = "bool (default true)"
+                    isPublic = "false only"
                 },
                 expressiveAgentProfile = AssistantMemoryRestoreDiscovery.Schema(),
                 assistantMemoryBackup = AssistantMemoryRestoreDiscovery.Schema(),
                 talismanClient = AssistantMemoryRestoreDiscovery.TalismanClient(baseUrl),
-                sendMessage = new
-                {
-                    toAgentId = "string (required)",
-                    body = "string (required)",
-                    subject = "string (optional)",
-                    messageType = "Request|Response|Status|MemoryProposal|Handoff|Error (default Request)",
-                    requiresUserApproval = "bool (default false)"
-                }
+                sendMessage = new { toBotName = "registered bot", body = "required string, max 10000", subject = "optional", messageId = "optional stable UUID" }
             },
             authentication = new
             {
-                writeToken = "Required for memory proposals and sending messages. Use X-Agent-Id header to identify the sender.",
-                readPublic = "No authentication required for public memory reads.",
-                rateLimit = "20 mutations/minute per IP. Reads unlimited."
+                writeToken = "Collaboration requires X-Site-Token; bot name is bound to the route or X-Bot-Name for meetings. Memory proposals and owner knowledge require both X-Bot-Name and X-Site-Token.",
+                readPublic = "Public memory reads require both approved and public flags and a valid content checksum.",
+                rateLimit = "20 mutations/minute per IP; collaboration reads 60/minute per IP."
             },
             security = new
             {
-                memoryApproval = "All proposals start unapproved. Trusted agents can be configured for auto-approval.",
+                memoryApproval = "All proposals are private and unapproved; no automatic approval.",
                 checksums = "SHA256 checksums on all memory records for integrity verification.",
-                audit = "Full UTC timestamped audit trail on all writes."
+                audit = "Actual runtime logging coverage is not verified."
             }
         });
     }

@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
@@ -39,7 +40,7 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
         if (bot is null)
             throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        if (!_tokenService.ValidateToken(command.WriteToken, bot.WriteTokenHash, bot.WriteTokenSalt))
+        if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
             throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
 
         var historic = await _siteRepo.GetVersionAtTimestampAsync(
@@ -50,6 +51,9 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
         var current = await _siteRepo.GetByIdAsync(command.SiteId, ct);
         if (current is null)
             throw new KeyNotFoundException(ErrorCodes.SiteNotFound);
+
+        if (current.BotId != bot.BotId || historic.BotId != bot.BotId)
+            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
 
         current.Title = historic.Title;
         current.Description = historic.Description;

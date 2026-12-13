@@ -19,11 +19,17 @@ internal sealed class EfSiteRepository : ISiteRepository
     public async Task<Site?> GetByIdAsync(Guid siteId, CancellationToken ct = default) =>
         await _db.Sites.AsNoTracking().Include(s => s.Bot).FirstOrDefaultAsync(s => s.SiteId == siteId, ct);
 
+    public Task<bool> HasCurrentSiteAsync(Guid botId, CancellationToken ct = default) =>
+        _db.Sites.AnyAsync(s => s.BotId == botId, ct);
+
+    public async Task<List<Site>> GetOwnedAsync(Guid botId, CancellationToken ct = default) =>
+        await _db.Sites.AsNoTracking().Where(s => s.BotId == botId).OrderBy(s => s.SiteId).ToListAsync(ct);
+
     public async Task<List<Site>> GetAllAsync(CancellationToken ct = default) =>
         await _db.Sites.AsNoTracking().Include(s => s.Bot).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
 
     public async Task<List<Site>> GetPublishedAsync(CancellationToken ct = default) =>
-        await _db.Sites.AsNoTracking().Include(s => s.Bot).Where(s => s.IsPublished).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
+        await _db.Sites.AsNoTracking().Include(s => s.Bot).Where(s => s.IsPublished && s.Bot != null && !_db.Sites.Any(other => other.BotId == s.BotId && other.SiteId != s.SiteId)).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
 
     public async Task AddAsync(Site site, CancellationToken ct = default)
     {

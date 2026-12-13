@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Infrastructure.Middleware;
@@ -21,14 +22,14 @@ public sealed class AuditMiddleware
     {
         var sw = Stopwatch.StartNew();
         var method = context.Request.Method;
-        var path = context.Request.Path.ToString();
-        var userAgent = context.Request.Headers.UserAgent.ToString();
+
 
         await _next(context);
 
         sw.Stop();
+        var path = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched";
 
-        if (method != "GET")
+        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
         {
             try
             {
@@ -38,10 +39,10 @@ public sealed class AuditMiddleware
                     EntityType = "HttpRequest",
                     EntityId = $"{method}:{path}",
                     Action = $"{method} {path}",
-                    ActorId = userAgent.Length > 256 ? userAgent[..256] : userAgent,
-                    ActorType = "UserAgent",
+                    ActorId = "unverified",
+                    ActorType = "UnverifiedHttp",
                     IpAddress = context.Connection.RemoteIpAddress?.ToString(),
-                    UserAgent = userAgent.Length > 512 ? userAgent[..512] : userAgent,
+                    UserAgent = null,
                     Timestamp = DateTime.UtcNow
                 });
             }
@@ -51,9 +52,9 @@ public sealed class AuditMiddleware
             catch (OperationCanceledException)
             {
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                _logger.LogWarning(ex, "Audit logging failed for {Method} {Path}", method, path);
+                _logger.LogWarning( "Audit logging failed for {Method} {Path}", method, path);
             }
         }
 

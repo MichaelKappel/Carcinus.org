@@ -1,8 +1,6 @@
 using Carcinus.Application;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure;
-using Carcinus.SiteFactory.Api.Hubs;
-using Carcinus.SiteFactory.Api.Services;
 using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Infrastructure.Services;
@@ -24,14 +22,12 @@ builder.Services.AddControllers(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
 }).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
-builder.Services.AddSignalR();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPersonaServices(builder.Configuration);
 builder.Services.AddGrowthServices(builder.Configuration);
-builder.Services.AddScoped<IDashboardNotifier, SignalRDashboardNotifier>();
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
@@ -57,7 +53,6 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
-    app.UseHangfireDashboard();
 }
 
 using (var scope = app.Services.CreateScope())
@@ -82,8 +77,6 @@ app.UseMiddleware<SiteVisitRecordingMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
-app.MapHangfireDashboard();
-app.MapHub<DashboardHub>("/dashboard-hub");
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = Carcinus.Infrastructure.Services.PublicHealthResponse.WriteAsync });
 
 app.Run();

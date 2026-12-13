@@ -68,6 +68,28 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         }
     }
 
+    // Content is intentionally not part of the metadata/MCP result contract.
+    public async Task<PublicReadResult<PublishedSiteContent>> GetContentAsync(string? slug, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (slug is null || slug.Length > 128) return PublicReadResult<PublishedSiteContent>.Failure("invalid_input");
+        string normalized = slug.Trim().ToLowerInvariant();
+        if (!IsValidSlug(normalized)) return PublicReadResult<PublishedSiteContent>.Failure("invalid_input");
+        try
+        {
+            var rows = await sites.FindContentAsync(normalized, ct);
+            ct.ThrowIfCancellationRequested();
+            if (rows.Count != 1 || !IsPublic(rows[0].Metadata) || !string.Equals(rows[0].Metadata.Slug, normalized, StringComparison.Ordinal))
+                return PublicReadResult<PublishedSiteContent>.Failure("not_found");
+            return PublicReadResult<PublishedSiteContent>.Retrieved(new(Project(rows[0].Metadata), rows[0].Html, rows[0].Markdown));
+        }
+        catch (PublicReadUnavailableException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return PublicReadResult<PublishedSiteContent>.Failure("unavailable");
+        }
+    }
+
     public async Task<PublicReadResult<PublicTemplateMetadata[]>> ListTemplatesAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -76,7 +98,7 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
             using var stream = templates.Open();
             if (stream is null) return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
             byte[] buffer = new byte[MaxIndexBytes + 1];
-            int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwIfEndOfStream: false, cancellationToken: ct);
+            int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
             if (length > MaxIndexBytes) return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
             using var json = JsonDocument.Parse(buffer.AsMemory(0, length), new JsonDocumentOptions { MaxDepth = 16 });
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("templates", out var entries) ||

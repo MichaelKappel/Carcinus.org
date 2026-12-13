@@ -31,11 +31,44 @@ public sealed class StructuredErrorResponseMiddleware
         _logger = logger;
     }
 
+    internal static bool IsCollaborationPath(PathString path)
+    {
+        var value = path.Value ?? "";
+        if (value.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) value = value[4..];
+        return value.StartsWith("/v2/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/collaboration", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/collaboration", StringComparison.OrdinalIgnoreCase) || (value.StartsWith("/v2/bots/", StringComparison.OrdinalIgnoreCase) && new[] { "/messages", "/relationships", "/webhooks" }.Any(x => value.Contains(x, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static bool IsEvidencePath(PathString path)
+    {
+        string value = path.ToString();
+        if (value.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) value = value[4..];
+        return value.StartsWith("/ai/memory", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("/ai/export", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/ai/handoff", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("/memory/submit", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/uai/v1", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("/v2/uai", StringComparison.OrdinalIgnoreCase) ||
+            (value.StartsWith("/v2/personas/", StringComparison.OrdinalIgnoreCase) && value.Contains("/knowledge", StringComparison.OrdinalIgnoreCase));
+    }
+
     public async Task InvokeAsync(HttpContext context)
     {
+        bool collaboration = IsCollaborationPath(context.Request.Path) || IsEvidencePath(context.Request.Path);
+        if (collaboration) context.Response.OnStarting(() => { context.Response.Headers.CacheControl = "no-store"; return Task.CompletedTask; });
         try
         {
             await _next(context);
+        }
+        catch (OperationCanceledException) when (collaboration && context.RequestAborted.IsCancellationRequested)
+        {
+            // No success or automatic retry on caller cancellation.
+            throw;
+        }
+        catch (Exception ex) when (collaboration && !context.Response.HasStarted)
+        {
+            // Never log exception text, request bodies or tokens on this boundary.
+            int status = ex switch { KeyNotFoundException => 404, UnauthorizedAccessException => 401, ArgumentException => 400, Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException => 503, InvalidOperationException => 409, _ => 500 };
+            string code = status switch { 404 => "not_found", 401 => "unauthorized", 400 => "invalid_input", 409 => "conflict", 503 => "persistence_unconfirmed", _ => "server_error" };
+            _logger.LogWarning("Collaboration operation failed with status {Status}", status);
+            await WriteErrorResponse(context, code, status);
         }
         catch (KeyNotFoundException ex)
         {
@@ -69,7 +102,7 @@ public sealed class StructuredErrorResponseMiddleware
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/problem+json";
 
-        var (_, title, recovery) = ErrorCatalog.GetValueOrDefault(errorCode, (statusCode, "Server Error", "An unexpected error occurred. Please try again later."));
+        var (_, title, recovery) = ErrorCatalog.GetValueOrDefault(errorCode, (statusCode, statusCode switch { 400 => "Invalid Input", 401 => "Unauthorized", 404 => "Not Found", 409 => "Conflict", 503 => "Service Unavailable", _ => "Server Error" }, "Review the operation contract and current state before retrying."));
 
         var response = new ErrorResponse(
             errorCode,

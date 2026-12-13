@@ -18,51 +18,6 @@ public sealed class SiteToolsTests
     private readonly JsonSerializerOptions _opts = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     [Fact]
-    public async Task ListPublishedSites_ReturnsJson()
-    {
-        var sites = new List<SiteDto> { MakeSite() };
-        _mediator.Send(Arg.Any<GetPublishedSitesQuery>(), Arg.Any<CancellationToken>()).Returns(sites);
-
-        var json = await SiteTools.ListPublishedSites(_mediator);
-
-        json.Should().Contain("testbot");
-        json.Should().Contain("My Site");
-    }
-
-    [Fact]
-    public async Task ListAllSites_ReturnsJson()
-    {
-        var sites = new List<SiteDto> { MakeSite() };
-        _mediator.Send(Arg.Any<GetAllSitesQuery>(), Arg.Any<CancellationToken>()).Returns(sites);
-
-        var json = await SiteTools.ListAllSites(_mediator);
-
-        json.Should().Contain("testbot");
-    }
-
-    [Fact]
-    public async Task GetSiteById_ReturnsJson()
-    {
-        var site = MakeSite();
-        _mediator.Send(Arg.Any<GetSiteByIdQuery>(), Arg.Any<CancellationToken>()).Returns(site);
-
-        var json = await SiteTools.GetSiteById(_mediator, site.SiteId.ToString());
-
-        json.Should().Contain(site.SiteId.ToString());
-    }
-
-    [Fact]
-    public async Task GetSiteByBotName_ReturnsJson()
-    {
-        var site = MakeSite();
-        _mediator.Send(Arg.Any<GetSiteByBotNameQuery>(), Arg.Any<CancellationToken>()).Returns(site);
-
-        var json = await SiteTools.GetSiteByBotName(_mediator, "testbot");
-
-        json.Should().Contain("testbot");
-    }
-
-    [Fact]
     public async Task CreateSite_ReturnsJson()
     {
         var site = new SiteDto(
@@ -106,17 +61,6 @@ public sealed class SiteToolsTests
         json.Should().Contain("deleted");
         json.Should().Contain("true");
         json.Should().Contain(siteId);
-    }
-
-    [Fact]
-    public async Task GetSiteVersionAtTimestamp_ReturnsJson()
-    {
-        var site = MakeSite();
-        _mediator.Send(Arg.Any<GetSiteVersionQuery>(), Arg.Any<CancellationToken>()).Returns(site);
-
-        var json = await SiteTools.GetSiteVersionAtTimestamp(_mediator, site.SiteId.ToString(), "2026-05-25T12:00:00Z");
-
-        json.Should().Contain(site.SiteId.ToString());
     }
 
     private static SiteDto MakeSite() => new(

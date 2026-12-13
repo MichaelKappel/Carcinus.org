@@ -7,7 +7,7 @@ namespace Carcinus.Web.Uai;
 public static class UaixPackageEnvelopeValidator
 {
     public const string PackageId = "UAIX.UAI";
-    public const string PackageVersion = "1.0.4";
+    public const string PackageVersion = "1.0.5";
 
     public static UaixPackageEnvelopeValidation ValidateEnvelopeShape(UaiEnvelope envelope)
     {

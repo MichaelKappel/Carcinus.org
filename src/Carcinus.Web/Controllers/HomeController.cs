@@ -1,9 +1,8 @@
+using Carcinus.Application.PublicRead;
+using System.Text.Encodings.Web;
 using System.Diagnostics;
 using System.Xml.Linq;
-using Carcinus.Application.DTOs;
-using Carcinus.Application.Queries.Sites;
 using Carcinus.Web.Models;
-using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -13,31 +12,36 @@ public class HomeController : Controller
 {
     private readonly IWebHostEnvironment _env;
     private readonly IMemoryCache _cache;
-    private readonly IMediator _mediator;
+    private readonly PublicReadService _publicRead;
     private readonly ILogger<HomeController> _logger;
     private readonly IConfiguration _configuration;
-    private readonly IHttpClientFactory _httpFactory;
 
     private const string PublicPathCacheKey = "sitemap.public-paths";
 
     public HomeController(
         IWebHostEnvironment env,
         IMemoryCache cache,
-        IMediator mediator,
+        PublicReadService publicRead,
         ILogger<HomeController> logger,
-        IConfiguration configuration,
-        IHttpClientFactory httpFactory)
+        IConfiguration configuration)
     {
         _env = env;
         _cache = cache;
-        _mediator = mediator;
+        _publicRead = publicRead;
         _logger = logger;
         _configuration = configuration;
-        _httpFactory = httpFactory;
     }
 
     public IActionResult Index() => View();
-    public IActionResult PublicDirectory() => View();
+    [HttpGet]
+    public async Task<IActionResult> PublicDirectory(int offset = 0, CancellationToken ct = default)
+    {
+        var result = await _publicRead.ListSitesAsync(offset, PublicReadCatalog.MaxPageSize, ct);
+        Response.Headers.CacheControl = "no-store";
+        if (result.Code == "unavailable") Response.StatusCode = 503;
+        if (result.Code == "invalid_input" || !ModelState.IsValid) return BadRequest();
+        return View(result);
+    }
     public IActionResult PublicInstructions() => View();
     public IActionResult PublicWhy() => View();
     public IActionResult Changelog() => View();
@@ -55,133 +59,15 @@ public class HomeController : Controller
     public IActionResult RedirectTemplates() => RedirectToAction("Index", "Templates");
 
     public IActionResult Meetings() => View();
-    public IActionResult MeetingsCreate() => View();
-    public async Task<IActionResult> MeetingRoom(string meetingCode)
-    {
-        ViewBag.MeetingCode = meetingCode;
-        try
-        {
-            var client = _httpFactory.CreateClient();
-            client.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}");
-            var res = await client.GetAsync($"/api/v2/meetings/{meetingCode}");
-            if (res.IsSuccessStatusCode)
-            {
-                var json = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-                ViewBag.MeetingTitle = json.RootElement.GetProperty("title").GetString();
-                ViewBag.MeetingStatus = json.RootElement.TryGetProperty("status", out var s) ? s.GetString() : "Unknown";
-                ViewBag.ParticipantCount = json.RootElement.TryGetProperty("participantCount", out var pc) ? pc.GetInt32() : 0;
-                ViewBag.MessageCount = json.RootElement.TryGetProperty("messageCount", out var mc) ? mc.GetInt32() : 0;
-            }
-        }
-        catch { ViewBag.MeetingTitle = null; }
-        return View();
-    }
-    public async Task<IActionResult> MeetingsDashboard()
-    {
-        try { var c = _httpFactory.CreateClient(); c.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}"); ViewBag.OpenMeetingsJson = await c.GetStringAsync("/api/v2/meetings?status=Open&limit=10"); }
-        catch { ViewBag.OpenMeetingsJson = "[]"; }
-        return View();
-    }
-    public async Task<IActionResult> MeetingsArchive()
-    {
-        try { var c = _httpFactory.CreateClient(); c.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}"); ViewBag.ClosedMeetingsJson = await c.GetStringAsync("/api/v2/meetings?status=Closed&limit=10"); }
-        catch { ViewBag.ClosedMeetingsJson = "[]"; }
-        return View();
-    }
-    public async Task<IActionResult> MeetingsMetrics()
-    {
-        try { var c = _httpFactory.CreateClient(); c.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}"); ViewBag.StatsJson = await c.GetStringAsync("/api/v2/stats"); }
-        catch { }
-        return View();
-    }
-    public async Task<IActionResult> AgentMemory()
-    {
-        try { var c = _httpFactory.CreateClient(); c.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}"); ViewBag.MemoryJson = await c.GetStringAsync("/api/ai/memory/public"); }
-        catch { ViewBag.MemoryJson = "[]"; }
-        return View("Memory");
-    }
-    public async Task<IActionResult> SiteManager()
-    {
-        try { var c = _httpFactory.CreateClient(); c.BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}"); ViewBag.SitesJson = await c.GetStringAsync("/api/v2/sites/published?limit=50"); }
-        catch { ViewBag.SitesJson = "[]"; }
-        return View();
-    }
-    public IActionResult MeetingsStart() => View();
-    public IActionResult MeetingsDemo() => View();
-    public IActionResult MeetingsSearch() => View();
-    public IActionResult MeetingsInvite() => View();
-    public IActionResult AgentProfile(string slug) { ViewBag.Slug = slug; return View(); }
-    public IActionResult MeetingsReplay() => View();
-
+    public IActionResult MeetingsCreate() => View("Collaboration");
+    public IActionResult MeetingRoom(string meetingCode) { ViewBag.MeetingCode = meetingCode; return View("Collaboration"); }
+    public IActionResult AgentMemory() => View("Memory");
+    public IActionResult SiteManager() => View();
     public IActionResult DocsApiV2() => View();
-
     [HttpGet("/meetings/start")]
-    public async Task<IActionResult> StartMeeting(
-        [FromQuery] string? title = null,
-        [FromQuery] string? description = null,
-        [FromQuery] string? displayName = null,
-        [FromQuery] string? format = null)
-    {
-        // No title — render the start page for humans
-        if (string.IsNullOrWhiteSpace(title) && format != "json" && format != "text")
-            return View("MeetingsStart");
-
-        if (string.IsNullOrWhiteSpace(title))
-            return View("MeetingsStart");
-
-        using var client = new System.Net.Http.HttpClient { BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}") };
-        var content = new StringContent(
-            System.Text.Json.JsonSerializer.Serialize(new { title, description, isPublic = true, createdByDisplayName = displayName ?? "Guest" }),
-            System.Text.Encoding.UTF8, "application/json");
-        var res = await client.PostAsync("/api/v2/meetings", content);
-
-        if (res.IsSuccessStatusCode)
-        {
-            var json = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-            var code = json.RootElement.GetProperty("meetingCode").GetString();
-
-            if (format == "json") return Content(System.Text.Json.JsonSerializer.Serialize(new { meetingCode = code, meetingUrl = $"/meetings/{code}" }), "application/json");
-            if (format == "text") return Content(code, "text/plain");
-            return Redirect($"/meetings/{code}");
-        }
-
-        return View("MeetingsStart");
-    }
-
+    public IActionResult StartMeeting() => View("Collaboration");
     [HttpGet("/meetings/open")]
-    public async Task<IActionResult> ListOpenMeetings()
-    {
-        using var client = new System.Net.Http.HttpClient { BaseAddress = new Uri($"{Request.Scheme}://{Request.Host}") };
-        var res = await client.GetAsync("/api/v2/meetings?status=Open&limit=20");
-        if (!res.IsSuccessStatusCode)
-            return Content("Error fetching meetings.", "text/plain");
-
-        var json = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-        var meetings = json.RootElement.EnumerateArray();
-
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("<html><head><meta charset='utf-8'><title>Open Meetings — Carcinus.org</title></head><body>");
-        sb.AppendLine("<h1>Open Meetings</h1>");
-
-        var count = 0;
-        foreach (var m in meetings)
-        {
-            count++;
-            var title = System.Net.WebUtility.HtmlEncode(m.GetProperty("title").GetString() ?? "(untitled)");
-            var mCode = System.Net.WebUtility.HtmlEncode(m.GetProperty("meetingCode").GetString() ?? "");
-            var pCount = m.GetProperty("participantCount").GetInt32();
-            var msgCount = m.GetProperty("messageCount").GetInt32();
-            var url = System.Net.WebUtility.HtmlEncode(m.GetProperty("url").GetString() ?? "");
-            sb.AppendLine($"<p><strong><a href='/meetings/{mCode}'>{title}</a></strong> — {pCount} participants, {msgCount} messages | <a href='/api/v2/meetings/{mCode}/text'>Text view</a> | <a href='/meetings/{mCode}'>Join</a></p>");
-        }
-
-        if (count == 0)
-            sb.AppendLine("<p>No open meetings. <a href='/meetings/start?title=Quick+Meeting&displayName=Guest'>Start one</a></p>");
-
-        sb.AppendLine($"<hr><p><small>{count} open meeting(s) | <a href='/meetings/start?title=New+Meeting&displayName=Guest'>Start a new meeting</a></small></p>");
-        sb.AppendLine("</body></html>");
-        return Content(sb.ToString(), "text/html; charset=utf-8");
-    }
+    public async Task<IActionResult> ListOpenMeetings([FromServices] Carcinus.Infrastructure.Collaboration.MeetingService meetings, CancellationToken ct) => Json(await meetings.List("Open", 0, 20, ct));
 
     public IActionResult Docs() => View();
     public IActionResult DocsApi() => View();
@@ -235,12 +121,12 @@ public class HomeController : Controller
 
     public async Task<IActionResult> SitemapXml()
     {
-        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var baseUrl = PublicReadService.ParseOrigin(_configuration["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
         var staticPaths = new[]
         {
             "/", "/ai-sites", "/instructions", "/starter-template", "/profile-microsite", "/profile-microsite/create", "/tools/profile-microsite", "/assistant-memory-backup", "/tools/assistant-memory-backup", "/governed-ai-memory-backup",
             "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map",
-            "/meetings", "/meetings/create", "/meetings/start", "/meetings/dashboard", "/meetings/archive", "/meetings/inbox", "/meetings/metrics", "/meetings/demo", "/meetings/search", "/meetings/replay", "/start-here", "/docs", "/docs/api-v2", "/templates/", "/dashboard", "/memory", "/sites",
+            "/meetings", "/meetings/create", "/meetings/start", "/collaboration", "/start-here", "/docs", "/docs/api-v2", "/templates/", "/dashboard", "/memory", "/sites",
             "/teleodynamic-ai-carcinus", "/teleodynamic-ai-carcinus/concept-map",
             "/teleodynamic-ai-carcinus/claim-status", "/teleodynamic-ai-carcinus/agent-boundary-model",
             "/teleodynamic-ai-carcinus/evaluation-handoff", "/teleodynamic-ai-carcinus/evaluation-template-builder",
@@ -259,7 +145,7 @@ public class HomeController : Controller
             "/teleodynamic-ai-carcinus/testimonials", "/teleodynamic-ai-carcinus/performance",
             "/teleodynamic-ai-carcinus/structured-data", "/teleodynamic-ai-carcinus/report-comparison",
             "/teleodynamic-ai-carcinus/simulation", "/teleodynamic-ai-carcinus/accessibility",
-            "/.well-known/uaix-capacity.json", "/public/carcinus/uai.json", "/public/carcinus/AGENTS.md"
+            "/.well-known/uaix-capacity.json"
         };
 
         var publishedPaths = await GetPublicSitePathsAsync();
@@ -277,77 +163,36 @@ public class HomeController : Controller
         return Content(new XDocument(urlset).ToString(), "application/xml; charset=utf-8");
     }
 
-    [HttpGet("public/{botName}", Order = 0)]
-    [HttpGet("public/{botName}/", Order = 1)]
-    [HttpGet("public/{botName}/index.html", Order = 0)]
-    [HttpGet("public/{botName}/{*rest}", Order = 2)]
-    [HttpHead("public/{botName}", Order = 0)]
-    [HttpHead("public/{botName}/", Order = 1)]
-    [HttpHead("public/{botName}/index.html", Order = 0)]
-    [HttpHead("public/{botName}/{*rest}", Order = 2)]
-    public async Task<IActionResult> PublicSite(string botName, string? rest = null)
+    [HttpGet("public/{botName}")]
+    [HttpHead("public/{botName}")]
+    [HttpGet("public/{botName}/index.html")]
+    [HttpHead("public/{botName}/index.html")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PublicSite(string botName, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(botName)) return NotFound();
-
-        try
+        var result = await _publicRead.GetContentAsync(botName, ct);
+        if (result.Code == "unavailable") return StatusCode(503);
+        if (result.Data is not { } content) return NotFound();
+        var site = content.Metadata;
+        string html = content.Html.Replace("{{Content}}", HtmlEncoder.Default.Encode(content.Markdown ?? ""));
+        string title = HtmlEncoder.Default.Encode(site.Title);
+        string description = HtmlEncoder.Default.Encode(site.Description ?? site.Title);
+        string url = HtmlEncoder.Default.Encode(site.PublicUrl);
+        // Only trusted placeholders are expanded; authored HTML remains the public artifact.
+        html = html.Replace("{{title}}", title).Replace("{{description}}", description)
+            .Replace("{{canonicalUrl}}", url).Replace("{{publicUrl}}", url)
+            .Replace("{{lastUpdatedUtc}}", site.UpdatedUtc.ToString("O"));
+        foreach (string field in new[] { "githubUrl", "xUrl", "discordUrl", "capability1", "capability2", "capability3", "runtimeVersion", "monitoringUrl", "docsIndex", "sources", "sla", "escalationPath", "handoffPolicy", "memoryPolicy", "evidencePolicy", "methodology", "findings", "dataSources" })
+            html = html.Replace("{{" + field + "}}", "");
+        html = html.Replace("{{status}}", "Published").Replace("{{currentStatus}}", "Active");
+        // Do not allow arbitrary published scripts to act with the site's own origin authority.
+        HttpContext.Items["Carcinus.PublicHtml"] = true;
+        if (!html.Contains("og:title", StringComparison.OrdinalIgnoreCase))
         {
-            SiteDto site = await _mediator.Send(new GetSiteByBotNameQuery { BotName = botName.Trim().ToLowerInvariant() });
-            string html = site.HtmlTemplate;
-            string publicUrl = $"https://carcinus.org/public/{botName.ToLowerInvariant().Trim()}/";
-
-            html = html.Replace("{{title}}", site.Title)
-                       .Replace("{{description}}", site.Description ?? site.Title)
-                       .Replace("{{canonicalUrl}}", publicUrl)
-                       .Replace("{{lastUpdatedUtc}}", site.UpdatedUtc.ToString("O"))
-                       .Replace("{{publicUrl}}", publicUrl)
-                       .Replace("{{githubUrl}}", "")
-                       .Replace("{{xUrl}}", "")
-                       .Replace("{{discordUrl}}", "")
-                       .Replace("{{capability1}}", "")
-                       .Replace("{{capability2}}", "")
-                       .Replace("{{capability3}}", "")
-                       .Replace("{{status}}", "Published")
-                       .Replace("{{currentStatus}}", "Active")
-                       .Replace("{{runtimeVersion}}", "")
-                       .Replace("{{monitoringUrl}}", "")
-                       .Replace("{{docsIndex}}", "")
-                       .Replace("{{sources}}", "")
-                       .Replace("{{sla}}", "")
-                       .Replace("{{escalationPath}}", "")
-                       .Replace("{{handoffPolicy}}", "")
-                       .Replace("{{memoryPolicy}}", "")
-                       .Replace("{{evidencePolicy}}", "")
-                       .Replace("{{methodology}}", "")
-                       .Replace("{{findings}}", "")
-                       .Replace("{{dataSources}}", "");
-
-            if (!html.Contains("og:title", StringComparison.OrdinalIgnoreCase))
-            {
-                string seoTags = $@"
-<meta property=""og:title"" content=""{site.Title}"">
-<meta property=""og:description"" content=""{site.Description ?? site.Title}"">
-<meta property=""og:url"" content=""{publicUrl}"">
-<meta property=""og:type"" content=""profile"">
-<meta property=""og:site_name"" content=""Carcinus.org"">
-<meta name=""twitter:card"" content=""summary"">
-<meta name=""twitter:title"" content=""{site.Title}"">
-<meta name=""twitter:description"" content=""{site.Description ?? site.Title}"">
-<link rel=""canonical"" href=""{publicUrl}"">
-<script type=""application/ld+json"">
-{{&quot;@context&quot;:&quot;https://schema.org&quot;,&quot;@type&quot;:&quot;ProfilePage&quot;,&quot;name&quot;:&quot;{site.Title}&quot;,&quot;description&quot;:&quot;{site.Description ?? site.Title}&quot;,&quot;url&quot;:&quot;{publicUrl}&quot;}}
-</script>";
-                Int32 headEnd = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
-                if (headEnd > 0)
-                    html = html.Insert(headEnd, seoTags);
-            }
-
-            Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
-            return Content(html, "text/html; charset=utf-8");
+            int headEnd = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+            if (headEnd >= 0) html = html.Insert(headEnd, $"<meta property=\"og:title\" content=\"{title}\"><meta property=\"og:description\" content=\"{description}\"><link rel=\"canonical\" href=\"{url}\">");
         }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
+        return Content(html, "text/html; charset=utf-8");
     }
 
     [HttpPost("internal/sitemap-cache/invalidate")]
@@ -382,40 +227,15 @@ public class HomeController : Controller
 
     private async Task<List<string>> GetPublicSitePathsAsync()
     {
-        if (_cache.TryGetValue(PublicPathCacheKey, out List<string>? cached) && cached is not null)
-            return cached;
-
-        try
+        var paths = new List<string>();
+        int? offset = 0;
+        while (offset is int current)
         {
-            var sites = await _mediator.Send(new GetPublishedSitesQuery());
-            var paths = sites
-                .Select(s => s.BotName)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(n => $"/public/{n!.Trim().ToLowerInvariant()}/")
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(x => x)
-                .ToList();
-
-            _cache.Set(PublicPathCacheKey, paths, TimeSpan.FromMinutes(5));
-            return paths;
+            var result = await _publicRead.ListSitesAsync(current, PublicReadCatalog.MaxPageSize, HttpContext.RequestAborted);
+            if (result.Data is not { } page) return [];
+            paths.AddRange(page.Items.Select(site => new Uri(site.PublicUrl).AbsolutePath));
+            offset = page.NextOffset;
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to load published site paths via MediatR; falling back to filesystem scan.");
-            return GetPublicSitePathsFromFilesystem();
-        }
-    }
-
-    private List<string> GetPublicSitePathsFromFilesystem()
-    {
-        var publicRoot = Path.Combine(_env.WebRootPath, "public");
-        if (!Directory.Exists(publicRoot)) return [];
-
-        return Directory.GetDirectories(publicRoot)
-            .Select(Path.GetFileName)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => $"/public/{name!.Trim().ToLowerInvariant()}/")
-            .OrderBy(x => x)
-            .ToList();
+        return paths;
     }
 }

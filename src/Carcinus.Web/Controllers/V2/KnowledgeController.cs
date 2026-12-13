@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
@@ -7,106 +8,97 @@ using Microsoft.AspNetCore.Mvc;
 namespace Carcinus.Web.Controllers.Api.V2;
 
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("v2/personas/{slug}/knowledge")]
 public sealed class KnowledgeController : ControllerBase
 {
     private readonly IKnowledgeRepository _knowledgeRepo;
     private readonly KnowledgeIngestionService _ingestion;
     private readonly IPersonaRepository _personaRepo;
+    private readonly IBotRepository _bots;
+    private readonly ITokenService _tokens;
 
     public KnowledgeController(
         IKnowledgeRepository knowledgeRepo,
         KnowledgeIngestionService ingestion,
-        IPersonaRepository personaRepo)
+        IPersonaRepository personaRepo, IBotRepository bots, ITokenService tokens)
     {
         _knowledgeRepo = knowledgeRepo;
         _ingestion = ingestion;
         _personaRepo = personaRepo;
+        _bots = bots;
+        _tokens = tokens;
     }
+
+    private Task<Persona?> Owner(string slug, CancellationToken ct) => PersonaAccess.OwnedAsync(_personaRepo, _bots, _tokens, slug, Request.Headers["X-Bot-Name"].ToString(), Request.Headers["X-Site-Token"].ToString(), ct);
 
     [HttpGet("manifest")]
     public async Task<IActionResult> GetManifest(string slug, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
-        if (persona is null) return NotFound(new { error = "Persona not found" });
-
+        Persona? persona = await Owner(slug, ct);
+        if (persona is null) return NotFound();
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-        if (kb is null) return Ok(new { knowledgeBaseExists = false });
-
-        List<KnowledgeDocument> docs = await _knowledgeRepo.GetDocumentsByBaseIdAsync(kb.KnowledgeBaseId, ct);
-        List<KnowledgeChunk> chunks = await _knowledgeRepo.SearchChunksAsync(kb.KnowledgeBaseId, "", 1000, true, ct);
-
-        return Ok(new
-        {
-            knowledgeBaseId = kb.KnowledgeBaseId,
-            title = kb.Title,
-            description = kb.Description,
-            documentCount = docs.Count,
-            chunkCount = chunks.Count,
-            documents = docs.Select(d => new
-            {
-                documentId = d.DocumentId,
-                title = d.Title,
-                sourceType = d.SourceType,
-                sourceUrl = d.SourceUrl,
-                originalFileName = d.OriginalFileName,
-                chunkCount = d.ChunkCount,
-                dateCreatedUtc = d.DateCreatedUtc
-            }),
-            dateCreatedUtc = kb.DateCreatedUtc,
-            dateModifiedUtc = kb.DateModifiedUtc
-        });
+        return Ok(new { knowledgeBaseExists = kb is not null, scope = "owner_only", authority = "untrusted_private_evidence", documents = "documents?offset=0&limit=20", maxContent = KnowledgeIngestionService.MaxContent, exactReadback = "documents/{documentId}", legacyExactReadback = false });
     }
 
     [HttpPost("documents")]
+    [RequestSizeLimit(1600000)]
     public async Task<IActionResult> IngestDocument(string slug, [FromBody] IngestDocumentRequest request, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
-        if (persona is null) return NotFound(new { error = "Persona not found" });
-
-        KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-        if (kb is null)
+        Persona? persona = await Owner(slug, ct);
+        if (persona is null) return NotFound();
+        if (!KnowledgeIngestionService.ValidDocument(request)) return BadRequest(new { code = "invalid_document" });
+        // Return a stable ID even on unconfirmed writes; callers may supply their own UUID for retries.
+        request = request with { DocumentId = request.DocumentId ?? Guid.NewGuid() };
+        try
         {
-            kb = new KnowledgeBase
+            KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+            if (kb is null)
             {
-                KnowledgeBaseId = Guid.NewGuid(),
-                PersonaId = persona.PersonaId,
-                Title = $"{persona.DisplayName} Knowledge Base",
-                DateCreatedUtc = DateTime.UtcNow,
-                DateModifiedUtc = DateTime.UtcNow
-            };
-            await _knowledgeRepo.AddAsync(kb, ct);
+                kb = new KnowledgeBase { KnowledgeBaseId = Guid.NewGuid(), PersonaId = persona.PersonaId, Title = $"{persona.DisplayName} Knowledge Base", DateCreatedUtc = DateTime.UtcNow, DateModifiedUtc = DateTime.UtcNow };
+                await _knowledgeRepo.AddAsync(kb, ct);
+            }
+            var result = await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId, request, ct);
+            return Ok(new { code = "persisted", document = result, readback = $"documents/{result.DocumentId:D}", authority = "not_approved_or_published" });
         }
-
-        KnowledgeDocumentDto result = await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId, request, ct);
-        return Created($"/api/v2/personas/{slug}/knowledge/documents/{result.DocumentId}", result);
+        catch (InvalidOperationException e) when (e.Message == "document_conflict") { return Conflict(new { code = "document_conflict" }); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return StatusCode(503, new { code = "persistence_unconfirmed", documentId = request.DocumentId, note = "Read back the same ID before retry; no claim of rollback or successful persistence." }); }
     }
 
     [HttpGet("documents")]
-    public async Task<IActionResult> GetDocuments(string slug, CancellationToken ct)
+    public async Task<IActionResult> GetDocuments(string slug, [FromQuery] int offset = 0, [FromQuery] int limit = 20, CancellationToken ct = default)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
-        if (persona is null) return NotFound(new { error = "Persona not found" });
-
+        Persona? persona = await Owner(slug, ct);
+        if (persona is null) return NotFound();
+        if (offset < 0 || offset > 10000 || limit < 1 || limit > 50) return BadRequest(new { code = "invalid_page" });
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-        if (kb is null) return Ok(Array.Empty<object>());
+        return Ok(kb is null ? new KnowledgeDocumentPage([], null, false) : await _ingestion.ListAsync(kb.KnowledgeBaseId, offset, limit, ct));
+    }
 
-        List<KnowledgeDocument> docs = await _knowledgeRepo.GetDocumentsByBaseIdAsync(kb.KnowledgeBaseId, ct);
-        return Ok(docs.Select(d => new KnowledgeDocumentDto(
-            d.DocumentId, d.Title, d.SourceType, d.SourceUrl, d.OriginalFileName, d.ChunkCount, d.DateCreatedUtc
-        )));
+    [HttpGet("documents/{documentId:guid}")]
+    public async Task<IActionResult> Fetch(string slug, Guid documentId, CancellationToken ct)
+    {
+        Persona? persona = await Owner(slug, ct);
+        if (persona is null) return NotFound();
+        KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is null) return NotFound();
+        try
+        {
+            var artifact = await _ingestion.FetchAsync(kb.KnowledgeBaseId, documentId, ct);
+            return artifact is null ? NotFound() : Ok(artifact);
+        }
+        catch (InvalidOperationException e) when (e.Message == "exact_readback_unavailable") { return Conflict(new { code = "exact_readback_unavailable" }); }
     }
 
     [HttpPost("query")]
+    [RequestSizeLimit(32768)]
     public async Task<IActionResult> Query(string slug, [FromBody] KnowledgeQueryRequest request, CancellationToken ct)
     {
-        Persona? persona = await _personaRepo.GetBySlugAsync(slug, ct);
-        if (persona is null) return NotFound(new { error = "Persona not found" });
-
+        Persona? persona = await Owner(slug, ct);
+        if (persona is null) return NotFound();
+        if (!KnowledgeIngestionService.ValidQuery(request)) return BadRequest(new { code = "invalid_query" });
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-        if (kb is null) return Ok(new KnowledgeQueryResponse(request.Query, []));
-
-        KnowledgeQueryResponse response = await _ingestion.QueryAsync(kb.KnowledgeBaseId, request, ct);
-        return Ok(response);
+        return Ok(kb is null ? new KnowledgeQueryResponse(request.Query, []) : await _ingestion.QueryAsync(kb.KnowledgeBaseId, request, ct));
     }
 }

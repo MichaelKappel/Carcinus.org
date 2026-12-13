@@ -128,9 +128,23 @@ public sealed class PersonaCommandHandlerTests
         result.VersionNumber.Should().Be(4);
     }
 
+    [Fact]
+    public async Task UpdatePersona_OtherOwner_DoesNotPersist()
+    {
+        SetupValidBot(); SetupValidToken();
+        var other = MakePersona(); other.BotId = Guid.NewGuid();
+        _personaRepo.GetBySlugAsync("test-agent", Arg.Any<CancellationToken>()).Returns(other);
+        var handler = new UpdatePersonaCommandHandler(_personaRepo, _botRepo, _tokenService);
+        Func<Task> act = () => handler.Handle(new() { BotName = "testbot", WriteToken = "valid", Slug = "test-agent", DisplayName = "Denied" }, default);
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+        other.DisplayName.Should().Be("Test Agent");
+        await _personaRepo.DidNotReceive().UpdateAsync(Arg.Any<Persona>(), Arg.Any<CancellationToken>());
+    }
+
+    private static readonly Guid OwnerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private void SetupValidBot()
     {
-        Bot bot = new() { BotId = Guid.NewGuid(), BotName = "testbot", WriteTokenHash = "hash", WriteTokenSalt = "salt" };
+        Bot bot = new() { BotId = OwnerId, BotName = "testbot", WriteTokenHash = "hash", WriteTokenSalt = "salt" };
         _botRepo.GetByBotNameAsync("testbot", Arg.Any<CancellationToken>()).Returns(bot);
     }
 
@@ -154,7 +168,7 @@ public sealed class PersonaCommandHandlerTests
     private static Persona MakePersona() => new()
     {
         PersonaId = Guid.NewGuid(),
-        BotId = Guid.NewGuid(),
+        BotId = OwnerId,
         Slug = "test-agent",
         DisplayName = "Test Agent",
         IsPublished = true,

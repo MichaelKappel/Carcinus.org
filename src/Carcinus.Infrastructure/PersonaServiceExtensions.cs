@@ -9,15 +9,17 @@ namespace Carcinus.Infrastructure;
 
 public static class PersonaServiceExtensions
 {
-    public static IServiceCollection AddPersonaServices(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPersonaServices(this IServiceCollection services, IConfiguration configuration, bool initializeTables = true)
     {
         services.AddDbContext<PersonaDbContext>(options =>
             options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
 
+        services.AddScoped<Carcinus.Infrastructure.Collaboration.DirectedCollaborationService>();
         services.AddScoped<IPersonaRepository, EfPersonaRepository>();
         services.AddScoped<IKnowledgeRepository, EfKnowledgeRepository>();
         services.AddScoped<IContactMessageRepository, EfContactMessageRepository>();
         services.AddScoped<IMemoryRecordRepository, EfMemoryRecordRepository>();
+        services.AddScoped<Carcinus.Application.Memory.GovernedMemory>();
         services.AddScoped<IAgentMessageRepository, EfAgentMessageRepository>();
         services.AddScoped<IAgentRelationshipRepository, EfAgentRelationshipRepository>();
         services.AddScoped<AgentMemoryService>();
@@ -26,7 +28,7 @@ public static class PersonaServiceExtensions
         services.AddScoped<PersonaManifestGenerator>();
         services.AddScoped<KnowledgeIngestionService>();
 
-        services.AddHostedService<PersonaDbInitializerService>();
+        if (initializeTables) services.AddHostedService<PersonaDbInitializerService>();
 
         return services;
     }

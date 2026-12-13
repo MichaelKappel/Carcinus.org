@@ -32,7 +32,8 @@ for (const host of ['Web', 'SiteFactory.Api']) check(host + ' request and confir
   const ctl = read('src/Carcinus.' + host + '/Controllers/V2/BotsController.cs');
   assert.match(ctl, /HttpPost\("\{botName\}\/reset-token\/request"\)/);
   assert.match(ctl, /HttpPost\("\{botName\}\/reset-token"\)/);
-  assert.equal((ctl.match(/ResponseCache\(NoStore = true/g) || []).length, 2);
+  for (const route of ['HttpPost("{botName}/reset-token/request")', 'HttpPost("{botName}/reset-token")']) assert.match(ctl.slice(ctl.indexOf(route), ctl.indexOf(route) + 180), /ResponseCache\(NoStore = true/);
+  assert.match(ctl, /\[HttpPost\]\s*\[ResponseCache\(NoStore = true/);
   assert.match(ctl, /return Accepted\(new \{ message/);
   assert.match(ctl, /catch \(UnauthorizedAccessException\)/);
 });

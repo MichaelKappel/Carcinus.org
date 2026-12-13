@@ -22,6 +22,7 @@ public sealed class BotsController : ControllerBase
     }
 
     [HttpPost]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Register([FromBody] RegisterBotCommand command, CancellationToken ct)
     {
         try
@@ -33,18 +34,15 @@ public sealed class BotsController : ControllerBase
         {
             return Conflict(new { error = ex.Message });
         }
-        catch (Exception ex)
+        catch (FluentValidation.ValidationException)
         {
-            return StatusCode(500, new { error = ex.GetType().Name, detail = ex.Message, innerDetail = ex.InnerException?.Message });
+            return BadRequest(new { error = "Invalid registration input." });
         }
     }
 
     [HttpGet("{botName}")]
     public async Task<IActionResult> GetByBotName(string botName, CancellationToken ct)
     {
-        if (Guid.TryParse(botName, out Guid botId))
-            return await GetById(botId, ct);
-
         BotDto bot = await _mediator.Send(new GetBotByBotNameQuery { BotName = botName }, ct);
         return Ok(bot);
     }
