@@ -3,7 +3,7 @@
 ## Workspace
 - Root: `E:\Source\GH\Carcinus\`
 - Solution: `src/Carcinus.slnx`
-- Memory package version: `1.0.0-pre` (independent of website release; see .uai/operations.uai)
+- Project memory handoff / website source version: `1.0.1` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -40,3 +40,6 @@ dotnet test .\src\Carcinus.slnx --no-restore
 node tests/agent-self-discovery-test.js
 node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
 ```
+
+## Current planning status
+See .uai/progress.uai and .uai/decisions.uai for integration planning and unresolved gates. No remote MCP or new plugin capability is asserted to be deployed. Current site/database version and runtime verification remain separate.

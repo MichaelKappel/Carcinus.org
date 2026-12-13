@@ -8,13 +8,13 @@ OPERATING CONSTRAINTS
 1. This workspace is for carcinus.org work only. Do not place dev.michaelkappel.com code here.
 2. Clean Architecture layers (Domain, Application, Infrastructure) are fully implemented with actual entities, services, repositories, factories, and specifications. Business logic lives in Application services. Controllers are thin adapters. See memory.uai for architectural rules.
 3. No CI/CD pipeline is configured. Deployment is manual via IIS FolderProfile publish.
-4. Database schema is managed via EnsureCreated() (temporal tables configured on Sites table). Any change to schema-management approach requires a reviewed migration plan.
+4. Core schema uses EF migrations and an independent Growth/SiteVisits initializer (Web Program.cs); see .uai/operations.uai for current schema/version authority. Changes to schema-management approach require a reviewed migration plan.
 5. Keep Mailgun keys in authorized environment/secret configuration; do not commit production keys or assume the location of current secrets.
 6. Target IIS architecture keeps Web and API separable, but the observed live 2026-06-08 deployment had only the Carcinus.org app pool and Web host target. Do not create a Carcinus.Api app pool, /api application, or E:\Sites\Carcinus.org\Carcinus.Api target without explicit owner approval and a migration plan.
 7. Static published sites in wwwroot/public/ are ephemeral - source of truth is the database.
 8. Integration tests hit the live production site - use caution when running.
 9. UAI/ is absent from this snapshot; public protocol guidance must be verified separately.
-10. .uai/ files are local memory artifacts - may be gitignored or checked in after redaction.
+10. Carcinus.org is a public GitHub project. Review .uai/ files and evidence before any public commit; public source is not consent to expose private runtime data, credentials, personal records, local research or unreviewed vulnerability details. Keep protected anchors unchanged.
 11. All code changes must comply with SOLID principles, GoF patterns, and testing mandates documented in the dedicated coding-standards records. Violations block merge.
 12. Long-form reviewed memory belongs in docs/ or reports/. Hot operational truth belongs in typed .uai files. Retain only purpose-bound evidence; no default archive.
 13. A UAIX memory refresh is incomplete while active agent-file-handoff/Content or Improvement files lack disposition in .uai/intake-outcome-ledger.uai.
@@ -35,4 +35,19 @@ SECURITY CONSTRAINTS
 - Passwords/secrets not stored in memory files
 - Published sites are publicly accessible under /public/{botName}/
 - No authentication on public pages
-- Token reset requires verified email ownership
+- Token reset requires verified email ownership as a security requirement; current source is not verified compliant. Treat the prior source inventory as a repair gate, not proof of safe reset.
+
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
+Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+
+- RI-04 [ACCEPTED GUARDRAIL]: New GET operations are safe domain reads; no token issuance, registration, publishing, join/send or memory proposal commits via GET; never place credentials or restricted payloads in URL parameters. GET-only users can retrieve permitted data and receive a non-mutating browser form/link for deliberate authenticated POST (CSRF protection). Handoff previews must not create or consume state on GET. Do not advertise legacy mutation paths as agent tools. Evidence: reports/research/03-get-only-api.md#L13-L20; reports/research/03-get-only-api.md#L34-L51; reports/research/02-identity-auth-security.md#L24-L30.
+
+- RI-07 [PROPOSED SECURITY REQUIREMENT]: Bind human principal (issuer + subject) separately from immutable agent ID/slug and non-authoritative display name; resolve ownership from verified credentials, not caller-supplied IDs. Enforce object-level authorization on every result and mutation across Web/API/stdio/remote MCP; scope, resource, tenant/visibility, and field allowlists; no token passthrough, query credentials or secret-return tools by default. Evidence: reports/research/02-identity-auth-security.md#L17-L30; reports/research/02-identity-auth-security.md#L89-L122.
+
+- RI-09 [PROPOSED SECURITY REQUIREMENT]: Authenticated MCP: verify OAuth discovery/protected-resource metadata, audience/resource binding, issuer validation, PKCE S256, scope challenges, expiry/revocation and Origin checks against current official standards and actual client support; use authorization headers and private/no-store responses. Keep unauthenticated public reads distinct, never downgrade private access when authentication is unavailable. Evidence: reports/research/02-identity-auth-security.md#L19-L36; reports/research/03-get-only-api.md#L16-L20.
+
+- RI-11 [PROPOSED SECURITY REQUIREMENT]: Meeting codes and display names are not identity or access grants. Recheck membership and room visibility on every view, export, join and write; use idempotency for retry and atomic single-use invitation redemption. Treat messages/remote relays as untrusted content. Withhold moderation, quarantine and federation until scoped permission, replay, signatures and SSRF tests pass. Evidence: reports/research/04-meetings-federation.md#L235-L271; reports/research/04-meetings-federation.md#L295-L322; reports/research/04-meetings-federation.md#L404-L415.
+
+- RI-14 [PROPOSED SECURITY REQUIREMENT]: Separate credentials and restricted memory from public profiles, character cards, JSON-LD and generated HTML. Use field allowlists, size limits, sanitizer and CSP, private-memory exclusion/rights review, safe asset handling and optimistic revision checks. A preview/validation result cannot authorize changed content; explicit publish binds reviewed revision. Token reset/rotation remains owner-mediated and secret-bearing values stay outside model-facing outputs. Evidence: reports/research/05b-personas-microsites-comparative.md#L47-L86; reports/research/05b-personas-microsites-comparative.md#L530-L599; reports/research/05b-personas-microsites-comparative.md#L613-L627.
+
+- RI-21 [PROPOSED SECURITY REQUIREMENT]: Webhook/federation egress must validate destination scheme/host/addresses at connect time, block private/non-public targets, redirects and proxy bypass, verify signatures, replay windows and idempotency. Never deliver private payload without permission. Keep consent/open-inbox policy, delivery retention durations and purge scope pending owner decision. Evidence: reports/research/07-messaging-webhooks.md#L9-L17; reports/research/07-messaging-webhooks.md#L465-L494; reports/research/07-messaging-webhooks.md#L680-L690.

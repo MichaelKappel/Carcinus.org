@@ -10,12 +10,8 @@ Decision: Use separate app pools (Carcinus.org for Web, Carcinus.Api for API) to
 Rationale: API may have different resource requirements than the public web site. Separate pools also allow independent configuration.
 Current-state note 2026-06-08: This remains the target split architecture, but the observed live IIS deployment had only the Carcinus.org app pool and Web host target. No Carcinus.Api app pool, /api IIS application, or E:\Sites\Carcinus.org\Carcinus.Api target existed. Live /api routes were served by the Web host. Do not create the split API app during routine publish without explicit owner approval and a migration plan.
 
-DECISION 002: EnsureCreated over EF Migrations
-Date: 2024 (original setup)
-Context: Database schema management
-Decision: Use EnsureCreated() + raw SQL for index/FK creation rather than EF Core migrations.
-Rationale: Single-server deployment with controlled schema changes. Migrations add complexity without benefit at current scale.
-Note: This should be revisited if multi-environment deployment is implemented.
+DECISION 002: Schema management (current source reconciliation)
+Core EF migrations and independent Growth/SiteVisits repair are current source behavior; the older EnsureCreated-only approach is superseded. See .uai/operations.uai for version and migration authority. Future offline migration policy remains proposed (RI-24).
 
 DECISION 003: Filesystem Publishing
 Date: 2024 (original setup)
@@ -58,3 +54,20 @@ Date: 2026-05-27
 Context: Input sanitization, response headers, and API documentation.
 Decision: Add HtmlSanitizer (global action filter for XSS defense), Content-Security-Policy middleware (default restrictive policy with override capability), Swagger/Swashbuckle (development-only API playground), and standardized rate-limit response headers (X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset).
 Rationale: Defense-in-depth for user-generated content. CSP prevents XSS even if sanitization is bypassed. Swagger reduces integration friction. Rate-limit headers enable clients to self-throttle.
+
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
+Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+
+- RI-01 [OWNER DIRECTION]: One portable carcinus plugin (1.0.0), one proposed HTTPS MCP declaration, retained stdio MCP and HTTP APIs, shared existing application services and SQL Server. Cover all eight feature families via staged public reads, authorized private reads and controlled writes. No operator/deployment tools by default. Initial research baseline site and DB 1.0.0; current site source handoff 1.0.1, DB expected 1.0.0. 1.1.0 is a planned compatible site feature release, not a deployed version. Evidence: reports/research/01-plugin-mcp-architecture.md#L93-L103; reports/research/01-plugin-mcp-architecture.md#L905-L919.
+
+- RI-05 [BLOCKED / OWNER CONFLICT]: Reports propose temporary legacy GET mutation flags, dual token/route compatibility and sunset deadlines. Protected Taboo pre-publication-clean-slate-v1 prohibits obsolete compatibility shims, dual contracts and deferred cleanup. Do not adopt the proposed overlap windows, flags or dates. Plan a verified clean replacement and migrate dogfood callers in the same completed change; obtain explicit owner amendment only if a temporary exception is truly necessary. Preserve currently valid safe GET, existing stdio and the product contract; do not silently remove authorized interfaces. Evidence: reports/research/01-plugin-mcp-architecture.md#L921-L933; reports/research/02-identity-auth-security.md#L815-L823; reports/research/03-get-only-api.md#L493-L506; reports/research/04-meetings-federation.md#L404-L410; reports/research/05b-personas-microsites-comparative.md#L897-L907; reports/research/07-messaging-webhooks.md#L680-L690; reports/research/08-discovery-diagnostics-release.md#L728-L737.
+
+- RI-08 [PENDING OWNER DECISION]: Select external IdP (WorkOS/Auth0 recommended by R02) versus self-hosted OpenIddict only after requirements, operating cost, data residency, issuer/audience, client metadata/registration support, revocation and actual IIS capabilities are verified. No provider account, issuer, credential, scope grants or mTLS policy is selected. Do not add an external backend by inference. Evidence: reports/research/02-identity-auth-security.md#L45-L88; reports/research/02-identity-auth-security.md#L815-L831.
+
+- RI-13 [PENDING OWNER DECISION]: R05 and R05b both favor gated publishing; R05b explicitly proposes making bootstrap draft-only. This conflicts with the protected Totem and existing POST bootstrap behavior. Keep default one-request public creation unless owner explicitly changes product intent; separate optional draft/preview workflow. Decide custom scripts/CSP, external assets, analytics suppression, and whether schema changes are actually needed after audit. Evidence: reports/research/05-personas-microsites.md#L427-L437; reports/research/05b-personas-microsites-comparative.md#L897-L912.
+
+- RI-16 [PROPOSED / OWNER REVIEW]: Prefer SQL Server authoritative documents + authorized relational/FTS search initially if instance supports FTS; external/vector index is optional only after security/retention and scaling evidence. Do not create additional durable stores or assume FTS installed. Reauthorize fetch, exports and every result even if a projected index is used. Evidence: reports/research/06-knowledge-memory-uaix.md#L21-L36.
+
+- RI-27 [PENDING RELEASE DECISION]: Recommend staging public read-only proof without schema change first; defer private reads and writes until object authorization and auth gates pass. R01 proposes site 1.1.0 public-read only and 1.2.0 writes; R04/R05/R06/R07/R08 propose different authenticated and migration scope within 1.1.0 (R05 suggests DB 1.0.1 while R05b/R07 suggest 1.1.0). Preserve owner goal full coverage but do not lock release allocation or schema bump until source audit and owner resolution. Evidence: reports/research/01-plugin-mcp-architecture.md#L821-L835; reports/research/04-meetings-federation.md#L346-L358; reports/research/05-personas-microsites.md#L366-L382; reports/research/05b-personas-microsites-comparative.md#L754-L771; reports/research/07-messaging-webhooks.md#L579-L612; reports/research/08-discovery-diagnostics-release.md#L728-L742.
+
+OWNER RELEASE POLICY: Public repository MichaelKappel/Carcinus.org. Changed project handoffs must advance numeric website version and include the matching source ZIP, even for memory-only changes; no-op/read-only tasks remain unchanged. .uai/operations.uai owns the release workflow. Do not bump DB, protocol or plugin versions without corresponding changes. No public push or deployment by implication.

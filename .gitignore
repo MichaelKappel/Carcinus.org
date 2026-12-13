@@ -42,3 +42,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Local research originals pending publication review (does not untrack existing files)
+/reports/research/
+# Local Visual Studio publish credentials/settings
+*.pubxml.user

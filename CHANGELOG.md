@@ -1,5 +1,13 @@
 # Carcinus.org Changelog
 
+## v1.0.1 — Versioned engineering handoff and release controls
+
+- Record the completed source-level integration inventory and the public-repository security review boundary in current UAIX memory.
+- Require a unique numeric website version for each changed project handoff; keep source version, changelog, memory export and ZIP filename synchronized.
+- Add offline release-consistency checks, including an optional previous-version and archive-name gate.
+- Preserve the independent expected database schema 1.0.0 and plugin draft 1.0.0; no schema change, remote MCP implementation, security repair or deployment in this release.
+- Keep local research evidence out of new Git additions until reviewed; require a fresh build before deployment.
+
 ## v1.0.0 -- 2026-12-12 -- Versioned Database Status
 
 - Begin major.minor.revision website numbering at 1.0.0; set the Web assembly release from `src/Directory.Build.props` and display the running release in the shared footer and `/health/version`.

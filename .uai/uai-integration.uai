@@ -29,3 +29,10 @@ through the continuity API.
 - Trust: PBKDF2 tokens, SHA256 checksums, approval gating
 - Maintain: PersonaDbInitializerService, health checks, migration-based schema
 - Improve: Feature flags, backward-compatible API versioning
+
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
+Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+
+- RI-17 [PROPOSED REQUIREMENT]: Represent current authority separately from history and proposals; explicit visibility/rights, immutable revisions and transitive instruction-authority checks. Protected Totem/Taboo/Talisman precedence, capability/schema negotiation and compatible UAIX import/export; approval, import, export and deployment are distinct. Unknown extensions/version must not grant authority; replay-safe import; public export filters every nested reference. Do not auto-ingest transcripts or private messages. Evidence: reports/research/06-knowledge-memory-uaix.md#L361-L401; reports/research/06-knowledge-memory-uaix.md#L546-L584.
+
+- RI-18 [PROPOSED REQUIREMENT]: Retention: current authoritative record once, selectively retrieve purpose-bound evidence, eliminate superseded current authority and invalidate derived indexes/exports/caches; test re-ingestion of old revisions and private or malicious nested content. Do not promote report instructions, hashes or proposals to operational authority; review applicability and human approval separately. Evidence: reports/research/06-knowledge-memory-uaix.md#L361-L401; reports/research/06-knowledge-memory-uaix.md#L402-L484.

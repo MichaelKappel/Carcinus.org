@@ -4,6 +4,7 @@
 
 - Root: `E:\Source\GH\Carcinus\`
 - Solution: `src/Carcinus.slnx`
+- Website source / project memory handoff version: `1.0.1`
 - Framework: .NET 10 / ASP.NET Core
 - Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
 - Product totem: "Launch a public AI website in one HTTP request."
@@ -94,3 +95,6 @@ node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
 
 ## Continuation
 Read `.uai/next-recursive-prompt.uai`; pickup is read-only.
+
+## Current planning status
+See .uai/progress.uai and .uai/decisions.uai for integration planning and unresolved gates. No remote MCP or new plugin capability is asserted to be deployed. Current site/database version and runtime verification remain separate.

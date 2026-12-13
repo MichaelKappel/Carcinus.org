@@ -64,3 +64,14 @@ TECHNOLOGY STACK
 - xUnit 2.9.2 (integration tests)
 - IIS 10 hosting
 - Mailgun (email delivery)
+
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
+Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+
+- RI-10 [PROPOSED DOMAIN MODEL]: Meeting room lifecycle, participant ownership/membership, explicit invitation redemption, ordered messages, public/unlisted/private visibility, transcripts and export/UAIX references form one service boundary. Public discovery is not access to private transcript. Create/join/send/close/invite are separate controlled writes; invitation secrets are not query strings. Meeting Hub remains coordination, not automatic durable memory ingestion. Evidence: reports/research/04-meetings-federation.md#L12-L22; reports/research/04-meetings-federation.md#L56-L117.
+
+- RI-15 [PROPOSED DOMAIN MODEL]: Knowledge, document revisions, authorized search/fetch, immutable evidence references and memory proposals/approval/export/handoff are separate operations. Search and fetch use the current object visibility and revision, and canonical citation URLs when allowed. Use separate richer search/list APIs rather than overloading the small OpenAI search/fetch contract; verify the current official tool schema before adoption. Evidence: reports/research/06-knowledge-memory-uaix.md#L7-L19; reports/research/06-knowledge-memory-uaix.md#L38-L113.
+
+- RI-19 [PROPOSED DOMAIN MODEL]: Directed messages, inbox/outbox, relationships, subscriptions and events use shared transport-neutral policy. Read/list never acknowledges or changes read state; acknowledge is a distinct authorized command. Bind sender to verified identity; use cursor-based paging, stable IDs and deduplication. ChatGPT/Codex are pull clients when invoked, not autonomous listener processes. Evidence: reports/research/07-messaging-webhooks.md#L4-L17; reports/research/07-messaging-webhooks.md#L102-L133.
+
+- RI-22 [PROPOSED DOMAIN MODEL]: Public documentation/research, discovery, templates and prompt catalogs, sanitized health/version/statistics and privileged diagnostics are distinct public/authorized views. Research responses preserve epistemic tier, provenance, canonical citations and explicit locale fallback; unclassified content must not become validated finding. Keep Teleodynamic AI scientific claim boundaries; no private memory in public search. Evidence: reports/research/08-discovery-diagnostics-release.md#L14-L22; reports/research/08-discovery-diagnostics-release.md#L533-L536.

@@ -8,6 +8,22 @@ const exists = p => fs.existsSync(path.join(root,p));
 const assert = (ok,msg) => { if (!ok) throw Error(msg); };
 const includes = (p,s) => assert(read(p).includes(s), `${p}: missing ${s}`);
 const files = p => fs.readdirSync(path.join(root,p), {withFileTypes:true}).flatMap(e => e.isDirectory() ? files(`${p}/${e.name}`) : [`${p}/${e.name}`]);
+const args = process.argv.slice(2);
+const publicCheckout = args.includes('--public-checkout');
+const option = name => {
+  const matches = args.filter(a => a.startsWith(name + '='));
+  assert(matches.length <= 1, `duplicate option ${name}`);
+  return matches[0]?.slice(name.length + 1);
+};
+const previousVersion = option('--previous-version');
+const archiveName = option('--archive-name');
+const numericVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const greaterVersion = (a,b) => {
+  const x=a.split('.').map(BigInt), y=b.split('.').map(BigInt);
+  for(let i=0;i<3;i++){ if(x[i]!==y[i]) return x[i]>y[i]; }
+  return false;
+};
+const omittedResearch = new Set();
 let pass=0, fail=0;
 function test(name,fn){try{fn();pass++;console.log(`[PASS] ${name}`);}catch(e){fail++;console.error(`[FAIL] ${name}: ${e.message}`);}}
 const manifest=JSON.parse(read('.uai/exports/manifest.json'));
@@ -20,7 +36,24 @@ test('current state and bounded continuation',()=>{
 test('manifest points to existing current owners',()=>{
   for(const [k,p] of Object.entries(manifest.files)) assert(exists(p),`${k}: missing ${p}`);
   for(const k of ['totem','taboo','talismanRouting','startupPacket','configurationOwner','continuation','testPlan','progress']) assert(manifest.files[k],`missing owner ${k}`);
-  assert(manifest.version==='1.0.0-pre','unexpected package version');
+  assert(numericVersion.test(manifest.version),'expected numeric project memory handoff version');
+});
+test('website source and versioned handoff agree',()=>{
+  const versions=[...read('src/Directory.Build.props').matchAll(/<CarcinusSiteVersion>([^<]+)<\/CarcinusSiteVersion>/g)];
+  assert(versions.length===1,'expected exactly one CarcinusSiteVersion');
+  const current=versions[0][1];
+  assert(numericVersion.test(current),'website version must be major.minor.revision');
+  assert(manifest.version===current,'project memory handoff version differs from website');
+  assert(read('README.md').split(/\r?\n/)[0].endsWith('v'+current),'README release mismatch');
+  assert(read('CHANGELOG.md').match(/^## v([^\s]+) /m)?.[1]===current,'latest changelog version mismatch');
+  includes('.uai/short-term-memory.uai','Web release version: '+current+';');
+  includes('.uai/exports/llms.txt','version: `'+current+'`');
+  includes('.uai/exports/llms-full.txt','version: `'+current+'`');
+  if(previousVersion!==undefined){
+    assert(numericVersion.test(previousVersion),'invalid previous version');
+    assert(greaterVersion(current,previousVersion),'changed handoff must advance website version');
+  }
+  if(archiveName!==undefined) assert(archiveName==='Carcinus.org-'+current+'.zip','archive name/version mismatch');
 });
 test('graph paths resolve; historical fallback claims qualified',()=>{
   for(const n of graph['@graph']) for(const [k,v] of Object.entries(n)) {
@@ -49,7 +82,10 @@ test('no stale report paths in current memory or index',()=>{
   const paths=[...files('.uai'),'AGENTS.md','docs/README.md','reports/README.md'];
   for(const p of paths) if(/\.(uai|md|txt|json|jsonld)$/.test(p)) {
     const s=read(p);
-    for(const hit of s.matchAll(/(?:reports\/|\.uai\/archives\/|agent-file-handoff\/Archive\/)[\w./-]+\.(?:md|uai|png|json|docx)/g)) assert(exists(hit[0]),`${p}: missing ${hit[0]}`);
+    for(const hit of s.matchAll(/(?:reports\/|\.uai\/archives\/|agent-file-handoff\/Archive\/)[\w./-]+\.(?:md|uai|png|json|docx)/g)) {
+      if(publicCheckout && hit[0].startsWith('reports/research/') && !exists(hit[0])) { omittedResearch.add(hit[0]); continue; }
+      assert(exists(hit[0]),`${p}: missing ${hit[0]}`);
+    }
     assert(!s.includes('COMPLETED UAIX WIZARD MEMORY SWEEP 2026-06-10'),`${p}: obsolete historical startup marker`);
     assert(!s.includes('DECISION 006: Clean Architecture Scaffold'),`${p}: retired decision`);
   }
@@ -69,5 +105,6 @@ test('current memory has no exact duplicate nonempty files',()=>{
     assert(!seen.has(h),`duplicate ${p} and ${seen.get(h)}`);seen.set(h,p);
   }
 });
+if(omittedResearch.size) console.log(`[LIMITED] Public checkout: ${omittedResearch.size} restricted report paths absent; full evidence verification not performed.`);
 console.log(`=== UAI MEMORY RESULTS: ${pass} passed, ${fail} failed ===`);
 process.exitCode=fail?1:0;

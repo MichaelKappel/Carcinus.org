@@ -70,3 +70,7 @@ src/
 ## Current Source/Live Caution
 
 See `.uai/short-term-memory.uai` and `.uai/progress.uai`; live state is unverified.
+
+## Focused plugin/MCP/GET research pickup
+- Read .uai/decisions.uai for owner decisions and unresolved scope, .uai/memory.uai and .uai/context.uai for proposed shared services/domain contracts, .uai/constraints.uai for security, .uai/uai-integration.uai for governed exchange, .uai/operations.uai for rollout, .uai/test-plan.uai for acceptance and .uai/progress.uai for source findings.
+- .uai/intake-outcome-ledger.uai records source identities; reports/README.md indexes restricted evidence. Retrieve exact sections only when needed. Do not load reports in startup or public exports.

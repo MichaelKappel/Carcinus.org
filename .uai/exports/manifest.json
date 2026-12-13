@@ -4,7 +4,7 @@
   "workspace": "carcinus.org",
   "generated": "2026-12-12",
   "package": "carcinus-ai-memory",
-  "version": "1.0.0-pre",
+  "version": "1.0.1",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -88,7 +88,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "historical; no fresh application tests",
+    "status": "source inventory and versioned handoff; no fresh application or live tests",
     "owner": ".uai/progress.uai"
   }
 }

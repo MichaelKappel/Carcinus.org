@@ -34,4 +34,6 @@ Follow `.uai/startup-packet.uai` for the required order. Use `.uai/index.uai` fo
 
 ## Packaging
 
-Do not build or deploy packages unless explicitly asked. Record any source-only changes and test results in `.uai/short-term-memory.uai`.
+For every accepted changed project handoff (including memory, documentation, tests, or source changes), use the release workflow in `.uai/operations.uai`: increment the actual website version, update changelog and current memory/export, verify the package version/name, and return a versioned source ZIP. A genuinely unchanged inspection is not a new release. Rebuild before an authorized publish; never deploy, push or publish by implication. Record source versus runtime verification truthfully.
+
+The repository is public: https://github.com/MichaelKappel/Carcinus.org. Public source is not authorization to expose private runtime data, credentials, local research or unresolved security evidence. Review changes and tracked artifacts before any public commit.
