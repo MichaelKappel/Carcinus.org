@@ -1,181 +1,118 @@
 using Carcinus.Application.Commands.Bots;
-using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using NSubstitute;
 using MediatR;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Carcinus.UnitTests.Application.Commands.Bots;
 
 public sealed class ResetBotTokenHandlerTests
 {
-    private readonly IBotRepository _botRepo = Substitute.For<IBotRepository>();
-    private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
-    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+    private readonly Clock _clock = new();
+    private readonly IBotRepository _bots = Substitute.For<IBotRepository>();
+    private readonly ITokenService _tokens = Substitute.For<ITokenService>();
+    private readonly IBotResetEmailSender _email = Substitute.For<IBotResetEmailSender>();
+    private readonly IRateLimiter _limiter = Substitute.For<IRateLimiter>();
+    private readonly BotResetProofService _proofs;
+    private readonly Bot _bot = new() { BotId = Guid.NewGuid(), BotName = "test-bot", ContactEmail = "owner@example.test", WriteTokenHash = "old-hash", WriteTokenSalt = "old-salt" };
 
-    private ResetBotTokenCommandHandler CreateSut()
-        => new(_botRepo, _tokenService, _emailSender, Substitute.For<IMediator>());
+    public ResetBotTokenHandlerTests()
+    {
+        _proofs = new(_clock);
+        _bots.GetByBotNameAsync(_bot.BotName, default).Returns(_bot);
+        _limiter.IsAllowed(Arg.Any<string>(), 1, Arg.Any<TimeSpan>()).Returns(true);
+        _tokens.GenerateToken().Returns("synthetic-new-token");
+        _tokens.HashToken("synthetic-new-token").Returns(("new-hash", "new-salt"));
+    }
+    private RequestBotTokenResetCommandHandler RequestHandler() => new(_bots, _proofs, _email, _limiter, NullLogger<RequestBotTokenResetCommandHandler>.Instance);
+    private ResetBotTokenCommandHandler ConfirmHandler() => new(_bots, _tokens, _proofs, Substitute.For<IMediator>());
+    private ResetBotTokenCommand Confirm(string proof) => new() { BotName = _bot.BotName, Challenge = proof };
+    private RequestBotTokenResetCommand Request(string email) => new() { BotName = _bot.BotName, Email = email };
 
     [Fact]
-    public async Task Handle_WhenValidRequest_ShouldResetTokenAndReturnNewToken()
+    public async Task MailboxChallengeThenConfirmRotatesOnce()
     {
-        var bot = new Bot
-        {
-            BotId = Guid.NewGuid(),
-            BotName = "test-bot",
-            WriteTokenHash = "old-hash",
-            WriteTokenSalt = "old-salt",
-            ContactEmail = "test@example.com"
-        };
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = "test@example.com"
-        };
-        var rawToken = "new-token-456";
-        var hash = "new-hash";
-        var salt = "new-salt";
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>()).Returns(bot);
-        _tokenService.GenerateToken().Returns(rawToken);
-        _tokenService.HashToken(rawToken).Returns((hash, salt));
+        string? delivered = null;
+        _email.SendResetChallengeAsync(_bot.ContactEmail!, _bot.BotName, Arg.Do<string>(p => delivered = p), default).Returns(Task.CompletedTask);
+        (await RequestHandler().Handle(Request("OWNER@example.test"), default)).Should().BeTrue();
+        delivered.Should().NotBeNullOrWhiteSpace();
+        _tokens.DidNotReceive().GenerateToken();
+        await _bots.DidNotReceiveWithAnyArgs().TryRotateTokenAsync(default!, default!, default!, default);
+        _bots.TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default).Returns(_ => { _bot.WriteTokenHash = "new-hash"; _bot.WriteTokenSalt = "new-salt"; return true; });
+        (await ConfirmHandler().Handle(Confirm(delivered!), default)).Should().Be("synthetic-new-token");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(delivered!), default));
+        await _bots.Received(1).TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default);
+    }
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
-
-        result.Should().Be(rawToken);
-        bot.WriteTokenHash.Should().Be(hash);
-        bot.WriteTokenSalt.Should().Be(salt);
-        bot.UpdatedUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(1));
-        await _botRepo.Received(1).UpdateAsync(bot, Arg.Any<CancellationToken>());
-        await _emailSender.Received(1).SendWriteTokenAsync(
-            "test@example.com", "test-bot", rawToken, Arg.Any<CancellationToken>());
+    [Theory]
+    [InlineData("")]
+    [InlineData("owner@example.test")]
+    [InlineData("not-a-proof")]
+    public async Task MissingOrForgedProofNeverRotates(string proof)
+    {
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        _tokens.DidNotReceive().GenerateToken();
+        await _bots.DidNotReceiveWithAnyArgs().TryRotateTokenAsync(default!, default!, default!, default);
     }
 
     [Fact]
-    public async Task Handle_WhenBotNotFound_ShouldThrowKeyNotFoundException()
+    public async Task ExpiredProofDoesNotRotate()
     {
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "nonexistent-bot",
-            Email = "test@example.com"
-        };
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>())
-            .Returns((Bot?)null);
-
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
-
-        await act.Should().ThrowAsync<KeyNotFoundException>()
-            .WithMessage(ErrorCodes.BotNotFound);
+        var proof = _proofs.Issue(_bot);
+        _clock.Now += BotResetProofService.Lifetime;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        _tokens.DidNotReceive().GenerateToken();
     }
 
     [Fact]
-    public async Task Handle_WhenEmailIsEmpty_ShouldThrowArgumentException()
+    public async Task CrossBotChangedMailboxAndChangedCredentialProofsFail()
     {
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = ""
-        };
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>())
-            .Returns(new Bot { BotName = "test-bot", ContactEmail = "test@example.com" });
-
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
-
-        await act.Should().ThrowAsync<ArgumentException>()
-            .WithMessage("Email is required.*");
+        var other = new Bot { BotId = Guid.NewGuid(), ContactEmail = _bot.ContactEmail, WriteTokenHash = _bot.WriteTokenHash, WriteTokenSalt = _bot.WriteTokenSalt };
+        var proof = _proofs.Issue(_bot);
+        _proofs.Verify(other, proof).Should().BeFalse();
+        _bot.ContactEmail = "different@example.test";
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        _bot.ContactEmail = "owner@example.test";
+        _bot.WriteTokenSalt = "different";
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        _tokens.DidNotReceive().GenerateToken();
     }
 
     [Fact]
-    public async Task Handle_WhenEmailIsWhitespace_ShouldThrowArgumentException()
+    public async Task ConcurrentLoserDoesNotReturnToken()
     {
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = "   "
-        };
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>())
-            .Returns(new Bot { BotName = "test-bot", ContactEmail = "test@example.com" });
-
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
-
-        await act.Should().ThrowAsync<ArgumentException>()
-            .WithMessage("Email is required.*");
+        var proof = _proofs.Issue(_bot);
+        _bots.TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default).Returns(false);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
     }
 
     [Fact]
-    public async Task Handle_WhenEmailDoesNotMatch_ShouldThrowUnauthorizedAccessException()
+    public async Task UnknownBotMismatchNoMailboxAndRateLimitHaveSameAcknowledgementWithoutEmail()
     {
-        var bot = new Bot
-        {
-            BotId = Guid.NewGuid(),
-            BotName = "test-bot",
-            ContactEmail = "registered@example.com"
-        };
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = "wrong@example.com"
-        };
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>()).Returns(bot);
-
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
-
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        (await RequestHandler().Handle(Request("other@example.test"), default)).Should().BeTrue();
+        (await RequestHandler().Handle(new RequestBotTokenResetCommand { BotName = "unknown", Email = "owner@example.test" }, default)).Should().BeTrue();
+        _bot.ContactEmail = null;
+        (await RequestHandler().Handle(Request("owner@example.test"), default)).Should().BeTrue();
+        _bot.ContactEmail = "owner@example.test";
+        _limiter.IsAllowed(Arg.Any<string>(), 1, Arg.Any<TimeSpan>()).Returns(false);
+        (await RequestHandler().Handle(Request("owner@example.test"), default)).Should().BeTrue();
+        await _email.DidNotReceiveWithAnyArgs().SendResetChallengeAsync(default!, default!, default!);
+        _tokens.DidNotReceive().GenerateToken();
     }
 
     [Fact]
-    public async Task Handle_WhenBotHasNoContactEmail_ShouldThrowUnauthorizedAccessException()
+    public async Task DeliveryFailureDoesNotRotateOrDiscloseToken()
     {
-        var bot = new Bot
-        {
-            BotId = Guid.NewGuid(),
-            BotName = "test-bot",
-            ContactEmail = null
-        };
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = "test@example.com"
-        };
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>()).Returns(bot);
-
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
-
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
-    }
-
-    [Fact]
-    public async Task Handle_WhenEmailCaseDiffers_ShouldSucceed()
-    {
-        var bot = new Bot
-        {
-            BotId = Guid.NewGuid(),
-            BotName = "test-bot",
-            WriteTokenHash = "old-hash",
-            WriteTokenSalt = "old-salt",
-            ContactEmail = "Test@Example.com"
-        };
-        var command = new ResetBotTokenCommand
-        {
-            BotName = "test-bot",
-            Email = "test@example.com"
-        };
-        var rawToken = "new-token-789";
-        var hash = "new-hash";
-        var salt = "new-salt";
-        _botRepo.GetByBotNameAsync(command.BotName, Arg.Any<CancellationToken>()).Returns(bot);
-        _tokenService.GenerateToken().Returns(rawToken);
-        _tokenService.HashToken(rawToken).Returns((hash, salt));
-
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
-
-        result.Should().Be(rawToken);
+        _email.SendResetChallengeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), default).Returns(Task.FromException(new InvalidOperationException("synthetic provider failure")));
+        (await RequestHandler().Handle(Request("owner@example.test"), default)).Should().BeTrue();
+        _tokens.DidNotReceive().GenerateToken();
+        await _bots.DidNotReceiveWithAnyArgs().TryRotateTokenAsync(default!, default!, default!, default);
     }
 }

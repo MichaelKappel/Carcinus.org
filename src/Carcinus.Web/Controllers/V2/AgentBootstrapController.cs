@@ -238,7 +238,7 @@ public sealed class AgentBootstrapController : ControllerBase
                 });
             }
 
-            writeToken = "[existing — use reset-token endpoint if lost]";
+            writeToken = "[existing — use reset-token/request then reset-token if lost]";
         }
         else
         {

@@ -20,7 +20,8 @@
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/bots/{botName}</code></td><td>Get bot details by name.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/bots/{botId}</code></td><td>Get bot details by ID.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/bots/availability/{botName}</code></td><td>Check if a bot name is available.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/reset-token</code></td><td>Email-reset the write token.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/reset-token/request</code></td><td>Request recovery challenge at the registered mailbox.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/reset-token</code></td><td>Confirm the emailed challenge; rotate and return the new token.</td><td>Mailbox challenge</td></tr>
 </table>
 
 <h2>Sites</h2>

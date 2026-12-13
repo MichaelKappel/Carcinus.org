@@ -5,13 +5,13 @@ Workspace: carcinus.org
 
 SOURCE AND PLESK
 
-- The sole active source is E:\Source\GH\Carcinus. Its src/Carcinus.Web project serves the website and its API.
-- Publish the Web host for Windows x64 as a self-contained .NET application. IIS uses ASP.NET Core Module V2 out of process. ASP.NET Core handles public-site redirects.
-- Configure ConnectionStrings__DefaultConnection in the destination environment before starting the app. The website archive excludes server-specific settings and live SQL data. Existing generated public-site files belong to the separate data migration.
+- Latest user-supplied Windows runtime log identifies C:\GitHub\Carcinus.org as the checkout; verify the actual authorized root before edits. Its src/Carcinus.Web project serves the website and its API.
+- Owner-selected Plesk publishing is framework-dependent, portable .NET 10; Web FolderProfile SelfContained=false. IIS uses ASP.NET Core Module V2 out of process. Verify installed target runtime before any authorized publish. ASP.NET Core handles public-site redirects.
+- Configure ConnectionStrings__DefaultConnection and other required staging/publishing secrets in the authorized destination environment before starting the app. The delivered staging JSON files are redacted templates, not working deployment configuration. The website archive excludes server-specific settings and live SQL data. Existing generated public-site files belong to the separate data migration.
 
 BUILD COMMANDS
 
-- Build all: dotnet build src/Carcinus.slnx
+- Build all ten projects from the verified root: dotnet build Carcinus.sln (src/Carcinus.slnx is the seven-project automation subset).
 - Build Web: dotnet build src/Carcinus.Web
 - Build API: dotnet build src/Carcinus.SiteFactory.Api
 - Build tests: dotnet build src/Carcinus.IntegrationTests
@@ -87,7 +87,7 @@ DEPLOYMENT CHECKLIST
 - [ ] Publish API app to IIS /api path only when the separate IIS app target exists or owner approves creating it
 - [ ] Verify live IIS topology before changing app pools or creating /api
 - [ ] Verify database connectivity
-- [ ] Verify Mailgun configuration
+- [ ] Verify Mailgun configuration and two-step recovery against synthetic staging accounts; check process affinity/recycle behavior and no sensitive logging. Review any historical queued credential emails without exposing secrets; no automatic purge.
 - [ ] Test public site access
 - [ ] Test API endpoints
 - [ ] Invalidate sitemap cache if needed
@@ -102,3 +102,9 @@ Evidence links are repository-root-relative exact line locators into byte-preser
 - RI-25 [PROPOSED]: Preserve current cached 60-second healthy / 15-second retry and per-public-path counting; research proposes 30-second refresh and stale counts, neither adopted. Evaluate single-flight, bounded timeout, last-known-good marked stale, accessible text alongside green/red, no SQL leakage, distinct liveness/readiness and privileged diagnostics. Preserve real applied schema version, never infer from expected version. Evidence: reports/research/08-discovery-diagnostics-release.md#L69-L78; reports/research/08-discovery-diagnostics-release.md#L549-L554.
 
 - RI-26 [PROPOSED]: Keep website, DB schema and plugin numeric versions independent; validate the existing CarcinusSchemaVersions owner before proposing another table. The prior intake was delivered at 1.0.0; owner policy now requires a new numeric revision for changed memory handoffs (see RELEASE AND HANDOFF GATE). Plugin review requires verified actual endpoint, privacy/terms/support, identity, applicable residency/auth/review criteria and sandbox tests; no actual registered ID or submission yet. Verify current official requirements, not third-party assertions. Evidence: reports/research/08-discovery-diagnostics-release.md#L494-L497; reports/research/08-discovery-diagnostics-release.md#L590-L642; reports/research/01-plugin-mcp-architecture.md#L821-L835.
+
+DEVELOPMENT AND RELEASE PREREQUISITES
+Owner correction: local SQL Server can be added but is intentionally deferred. Continue bounded source work, compilation and isolated mock/fixture tests without SQL. Use a local disposable database only after authorization; do not target Plesk production, invent credentials, assume a missing schema, or silently substitute an in-memory persistence architecture. Preserve automatic initialization/repair, independent schema stamping and red failure indicator; static content should remain available. Database-dependent verification and actual mail delivery remain release gates, not a blanket stop on development. Avoid repeated SQL retry troubleshooting until the owner provisions access. Verify actual checkout, SDK, project version and test isolation before running commands. No live mutation tests by implication. A later real SQL failure must be diagnosed from its SQL error and configuration; retries do not repair login/access errors.
+
+CURRENT OWNER RELEASE HOLD
+Owner is waiting to deploy and check in until CARC-INT-01 is done. Continue local source/fixture work and numeric ZIP handoffs; no commit/push, publish, deployment or plugin registration. Reconcile remote main and local version before changes (remote version observed 1.0.1; full parity not established). Verify root Carcinus.sln and actual running version, not inferred source version. .NET missing here, SQL locally intentionally deferred. Matching MCP ASP.NET Core 2.4.1 exists (https://www.nuget.org/packages/ModelContextProtocol.AspNetCore/2.4.1); C# SDK official docs https://csharp.sdk.modelcontextprotocol.io/v2/concepts/stateless/stateless.html and https://csharp.sdk.modelcontextprotocol.io/v2/api/ModelContextProtocol.Server.McpServerToolAttribute.html describe stateless 2026-07-28 lifecycle and tool APIs. This is documentation evidence, not package restore or transport test. Do not add remote host until isolated execution can be verified.

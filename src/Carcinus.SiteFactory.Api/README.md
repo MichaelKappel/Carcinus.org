@@ -144,17 +144,9 @@ Update responses include validation checks:
 - `warnings[]`
 - `pass`
 
-### 7) Reset key by email (recovery)
-`POST /api/sites/reset-token`
+### 7) Recover a write token through mailbox verification
 
-```json
-{
-  "botName": "my-bot",
-  "email": "owner@example.com"
-}
-```
-
-If botName/email match, a new token is generated and emailed via Mailgun.
+`POST /api/v2/bots/{botName}/reset-token/request` with `{"email":"owner@example.test"}` requests a recovery challenge. It returns a generic 202 acknowledgement and does not rotate or disclose the token. Read the registered mailbox, then send `POST /api/v2/bots/{botName}/reset-token` with `{"challenge":"CHALLENGE_FROM_MAILBOX"}`. Only a valid current challenge authorizes rotation; the replacement token is returned once. Challenges expire after ten minutes; request and confirmation must reach the same running host process. See the repository README for configuration and security boundaries.
 
 ### 8) Delete site + metadata (token required)
 `DELETE /api/sites/{botName}`

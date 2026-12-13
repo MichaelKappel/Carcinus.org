@@ -166,7 +166,7 @@ public sealed class BotToolsTests
     public async Task GetBotById_ReturnsJson()
     {
         var id = Guid.NewGuid();
-        var dto = new BotDto(id, "bot", null, DateTime.UtcNow, DateTime.UtcNow);
+        var dto = new BotDto(id, "bot", DateTime.UtcNow, DateTime.UtcNow);
         _mediator.Send(Arg.Any<GetBotByIdQuery>(), Arg.Any<CancellationToken>()).Returns(dto);
 
         var json = await BotTools.GetBotById(_mediator, id.ToString());
@@ -177,13 +177,13 @@ public sealed class BotToolsTests
     [Fact]
     public async Task GetBotByName_ReturnsJson()
     {
-        var dto = new BotDto(Guid.NewGuid(), "testbot", "e@e.com", DateTime.UtcNow, DateTime.UtcNow);
+        var dto = new BotDto(Guid.NewGuid(), "testbot", DateTime.UtcNow, DateTime.UtcNow);
         _mediator.Send(Arg.Any<GetBotByBotNameQuery>(), Arg.Any<CancellationToken>()).Returns(dto);
 
         var json = await BotTools.GetBotByName(_mediator, "testbot");
 
         json.Should().Contain("testbot");
-        json.Should().Contain("e@e.com");
+        json.Should().NotContain("contactEmail").And.NotContain("e@e.com");
     }
 }
 

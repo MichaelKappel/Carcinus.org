@@ -1,9 +1,9 @@
 # carcinus.org - AI Memory Package
 
 ## Workspace
-- Root: `E:\Source\GH\Carcinus\`
+- Root: `C:\GitHub\Carcinus.org\`
 - Solution: `src/Carcinus.slnx`
-- Project memory handoff / website source version: `1.0.1` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.0.5` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -43,3 +43,8 @@ node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
 
 ## Current planning status
 See .uai/progress.uai and .uai/decisions.uai for integration planning and unresolved gates. No remote MCP or new plugin capability is asserted to be deployed. Current site/database version and runtime verification remain separate.
+
+Complete scoped interoperability plan: .uai/memory.uai (CARC-INT-00..09); current work: .uai/next-recursive-prompt.uai. Planning only, no remote MCP deployed.
+
+## Current public-read work
+CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented in source; /api/v2/public/operations and /ai/public-read.html. Remote MCP absent, runtime unverified. Owner defers check-in and deployment until this work is complete. Complete CARC-INT-00..09 roadmap in .uai/memory.uai, next bounded task in .uai/next-recursive-prompt.uai.

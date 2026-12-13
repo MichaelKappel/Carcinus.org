@@ -1,0 +1,35 @@
+using System.Text.Json;
+using Carcinus.Application.PublicRead;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Carcinus.Infrastructure.PublicRead;
+
+[ApiController]
+[Route(PublicReadCatalog.Route)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class PublicReadController(PublicReadService service) : ControllerBase
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [HttpGet("operations")]
+    [HttpHead("operations")]
+    public IActionResult Operations() => new JsonResult(PublicReadCatalog.Describe(), Json);
+
+    [HttpGet(PublicReadCatalog.SitesPath)]
+    [HttpHead(PublicReadCatalog.SitesPath)]
+    public async Task<IActionResult> ListSites(CancellationToken ct, [FromQuery] int offset = 0, [FromQuery] int limit = PublicReadCatalog.DefaultPageSize) =>
+        Respond(await service.ListSitesAsync(offset, limit, ct));
+
+    [HttpGet(PublicReadCatalog.SitePath)]
+    [HttpHead(PublicReadCatalog.SitePath)]
+    public async Task<IActionResult> GetSite(string slug, CancellationToken ct) => Respond(await service.GetSiteAsync(slug, ct));
+
+    [HttpGet(PublicReadCatalog.TemplatesPath)]
+    [HttpHead(PublicReadCatalog.TemplatesPath)]
+    public async Task<IActionResult> ListTemplates(CancellationToken ct) => Respond(await service.ListTemplatesAsync(ct));
+
+    private static JsonResult Respond<T>(PublicReadResult<T> result) where T : class => new(result, Json)
+    {
+        StatusCode = result.Code switch { "retrieved" => 200, "invalid_input" => 400, "not_found" => 404, "unavailable" => 503, _ => 500 }
+    };
+}

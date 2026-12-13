@@ -22,11 +22,11 @@ OPERATING CONSTRAINTS
 TECHNICAL CONSTRAINTS
 
 - .NET 10; verify API compatibility before adding dependencies
-- SQL Server required - no other database providers configured
+- SQL Server is the configured persistence provider; the owner has deliberately postponed local database provisioning, not rejected SQL Server. Do not introduce a permanent database-free mode or alternate provider for this temporary condition. See .uai/operations.uai for development and release gates.
 - IIS with ASP.NET Core Hosting Bundle required for deployment
 - Static file publishing requires filesystem write access to Web wwwroot
 - Sitemap cache has 5-minute TTL
-- Write tokens are 24-byte random hex, irrecoverable if lost (reset via email only)
+- Canonical write tokens are 24 random bytes encoded base64url and stored as PBKDF2-SHA256 hash plus salt; lost existing tokens are replaced only through mailbox proof. Legacy GET token flows remain a separate pending repair, not the canonical contract.
 
 SECURITY CONSTRAINTS
 
@@ -35,7 +35,7 @@ SECURITY CONSTRAINTS
 - Passwords/secrets not stored in memory files
 - Published sites are publicly accessible under /public/{botName}/
 - No authentication on public pages
-- Token reset requires verified email ownership as a security requirement; current source is not verified compliant. Treat the prior source inventory as a repair gate, not proof of safe reset.
+- Existing bot reset requires independently verified mailbox possession, never email equality alone. Recovery proof is issued only to the stored single mailbox, expires, binds bot/credential state, and is redeemed via atomic conditional rotation. Do not place proof or token in URLs, logs, public memory, or agent-facing remote tools. Public bot reads exclude contact email. Source repair in 1.0.2; runtime acceptance pending (.uai/test-plan.uai).
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
 Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
@@ -51,3 +51,5 @@ Evidence links are repository-root-relative exact line locators into byte-preser
 - RI-14 [PROPOSED SECURITY REQUIREMENT]: Separate credentials and restricted memory from public profiles, character cards, JSON-LD and generated HTML. Use field allowlists, size limits, sanitizer and CSP, private-memory exclusion/rights review, safe asset handling and optimistic revision checks. A preview/validation result cannot authorize changed content; explicit publish binds reviewed revision. Token reset/rotation remains owner-mediated and secret-bearing values stay outside model-facing outputs. Evidence: reports/research/05b-personas-microsites-comparative.md#L47-L86; reports/research/05b-personas-microsites-comparative.md#L530-L599; reports/research/05b-personas-microsites-comparative.md#L613-L627.
 
 - RI-21 [PROPOSED SECURITY REQUIREMENT]: Webhook/federation egress must validate destination scheme/host/addresses at connect time, block private/non-public targets, redirects and proxy bypass, verify signatures, replay windows and idempotency. Never deliver private payload without permission. Keep consent/open-inbox policy, delivery retention durations and purge scope pending owner decision. Evidence: reports/research/07-messaging-webhooks.md#L9-L17; reports/research/07-messaging-webhooks.md#L465-L494; reports/research/07-messaging-webhooks.md#L680-L690.
+
+Transfer safety: staging settings in the 1.0.3 handoff are templates with sensitive values removed; supply authorized local environment configuration, never transfer or commit real connection strings or tokens. If credentials were previously tracked, removing them from a new archive is not revocation or history cleanup. Public repo visibility does not authorize publication of restricted evidence. Review and rotate actual affected credentials separately if needed.

@@ -37,7 +37,7 @@ public sealed class GetBotByBotNameHandlerTests
         result.Should().NotBeNull();
         result.BotId.Should().Be(botId);
         result.BotName.Should().Be("test-bot");
-        result.ContactEmail.Should().Be("test@example.com");
+        System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain("test@example.com").And.NotContain("ContactEmail");
         result.CreatedUtc.Should().Be(createdUtc);
         result.UpdatedUtc.Should().Be(updatedUtc);
     }

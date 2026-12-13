@@ -1,0 +1,65 @@
+namespace Carcinus.Application.PublicRead;
+
+// This narrow read contract intentionally excludes domain IDs, content bodies and credentials.
+public sealed record PublicSiteMetadata(string Slug, string Title, string? Description, string PublicUrl, DateTime UpdatedUtc);
+public sealed record PublicSitePage(IReadOnlyList<PublicSiteMetadata> Items, int? NextOffset, bool LimitReached);
+public sealed record PublicTemplateMetadata(string Key, string DisplayName, string Description, string AgentType, string Version, string PublicUrl);
+public sealed record PublicReadResult<T>(string Code, T? Data) where T : class
+{
+    public static PublicReadResult<T> Retrieved(T data) => new("retrieved", data);
+    public static PublicReadResult<T> Failure(string code) => new(code, null);
+}
+
+// Internal read-side projection, not a wire contract. Publication is checked again by the service.
+public sealed record PublicSiteCandidate(string Slug, string Title, string? Description, DateTime UpdatedUtc, bool IsPublished);
+public interface IPublicSiteReadRepository
+{
+    Task<IReadOnlyList<PublicSiteCandidate>> ListAsync(int offset, int count, CancellationToken ct);
+    Task<IReadOnlyList<PublicSiteCandidate>> FindAsync(string slug, CancellationToken ct);
+}
+
+public interface IPublicTemplateIndex
+{
+    Stream? Open();
+}
+
+public sealed class PublicReadUnavailableException : Exception
+{
+    public PublicReadUnavailableException() : base("Public data is temporarily unavailable.") { }
+}
+
+public sealed record PublicReadOrigin(Uri Value);
+
+public static class PublicReadCatalog
+{
+    public const string ListSites = "list_public_sites";
+    public const string GetSite = "get_public_site";
+    public const string ListTemplates = "list_templates";
+    public const int DefaultPageSize = 20;
+    public const int MaxPageSize = 50;
+    public const int MaxOffset = 10000;
+    public const string Route = "v2/public";
+    public const string SitesPath = "sites";
+    public const string SitePath = "sites/{slug}";
+    public const string TemplatesPath = "templates";
+
+    public static object Describe() => new
+    {
+        contractVersion = "1.0.0",
+        authority = "public metadata only",
+        authenticationRequired = false,
+        sideEffect = "none_requested",
+        http = new { webPrefix = "/api/" + Route, standaloneApiPrefix = "/" + Route, method = "GET", head = true, contentType = "application/json" },
+        requiredCapabilities = new { http = new[] { "live_http_get", "json_read" }, localStdio = new[] { "local_mcp", "tool_invocation" } },
+        operations = new[]
+        {
+            new { id = ListSites, path = SitesPath, purpose = "List published microsite metadata", inputs = new object[] { new { name = "offset", type = "integer", minimum = 0, maximum = MaxOffset, defaultValue = 0 }, new { name = "limit", type = "integer", minimum = 1, maximum = MaxPageSize, defaultValue = DefaultPageSize } }, output = "PublicSitePage", readback = "data.items[].publicUrl" },
+            new { id = GetSite, path = SitePath, purpose = "Retrieve one published microsite's metadata", inputs = new object[] { new { name = "slug", type = "string", required = true, maxInputLength = 128, normalizedMinLength = 3, normalizedMaxLength = 60, normalizedPattern = "^[a-z0-9]+(?:-[a-z0-9]+)*$", normalization = "trim, lowercase invariant" } }, output = "PublicSiteMetadata", readback = "data.publicUrl" },
+            new { id = ListTemplates, path = TemplatesPath, purpose = "List public template metadata", inputs = Array.Empty<object>(), output = "PublicTemplateMetadata[]", readback = "data[].publicUrl" }
+        },
+        resultCodes = new[] { new { code = "retrieved", httpStatus = 200 }, new { code = "invalid_input", httpStatus = 400 }, new { code = "not_found", httpStatus = 404 }, new { code = "unavailable", httpStatus = 503 } },
+        fallback = new { guide = "/ai/public-read.html", templates = "/templates", publicHtml = "/public/{slug}/", indexedOnly = "Ask a live-fetch client or a human for the current result." },
+        localStdio = new { registeredInSource = true, runtimeVerified = false, scope = "These three tools only; existing stdio contains other tools outside this catalog." },
+        remoteMcp = new { enabled = false, implemented = false }
+    };
+}

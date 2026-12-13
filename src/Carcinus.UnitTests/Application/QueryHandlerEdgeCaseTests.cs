@@ -71,7 +71,7 @@ public sealed class QueryHandlerEdgeCaseTests
     }
 
     [Fact]
-    public async Task GetBotById_ReturnsCorrectContactEmail()
+    public async Task GetBotById_OmitsContactEmail()
     {
         var repo = Substitute.For<IBotRepository>();
         repo.GetByIdAsync(Arg.Any<Guid>(), default).Returns(new Bot
@@ -82,7 +82,7 @@ public sealed class QueryHandlerEdgeCaseTests
         });
         var handler = new GetBotByIdQueryHandler(repo);
         var result = await handler.Handle(new GetBotByIdQuery { BotId = Guid.NewGuid() }, default);
-        result.ContactEmail.Should().Be("bot@example.com");
+        System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain("bot@example.com").And.NotContain("ContactEmail");
     }
 
     [Fact]

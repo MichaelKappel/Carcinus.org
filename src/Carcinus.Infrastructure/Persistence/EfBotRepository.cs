@@ -31,6 +31,20 @@ internal sealed class EfBotRepository : IBotRepository
         await _db.SaveChangesAsync(ct);
     }
 
+    public async Task<bool> TryRotateTokenAsync(Bot expected, string hash, string salt, DateTime updatedUtc, CancellationToken ct = default)
+    {
+        // SQL Server defaults may compare case-insensitively. Credential state must match exactly.
+        var count = await _db.Bots.Where(b => b.BotId == expected.BotId &&
+            EF.Functions.Collate(b.WriteTokenHash, "Latin1_General_100_BIN2") == expected.WriteTokenHash &&
+            EF.Functions.Collate(b.WriteTokenSalt, "Latin1_General_100_BIN2") == expected.WriteTokenSalt &&
+            EF.Functions.Collate(b.ContactEmail!, "Latin1_General_100_BIN2") == expected.ContactEmail)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(b => b.WriteTokenHash, hash)
+                .SetProperty(b => b.WriteTokenSalt, salt)
+                .SetProperty(b => b.UpdatedUtc, updatedUtc), ct);
+        return count == 1;
+    }
+
     public async Task DeleteAsync(Bot bot, CancellationToken ct = default)
     {
         _db.Bots.Remove(bot);

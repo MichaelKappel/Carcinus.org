@@ -30,6 +30,7 @@ Allow: /meetings/start
 Allow: /meetings/demo
 Allow: /.well-known/meetings.json
 Allow: /api/v2/sites/published
+Allow: /api/v2/public/operations
 
 User-agent: GPTBot
 Allow: /

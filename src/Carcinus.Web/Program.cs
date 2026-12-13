@@ -38,7 +38,7 @@ builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
     options.Filters.Add<AgentProblemDetailsResultFilter>();
-});
+}).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
 builder.Services.AddSignalR();
 builder.Services.AddHttpClient();
 builder.Services.AddUaixAdaptiveInteroperability(options =>

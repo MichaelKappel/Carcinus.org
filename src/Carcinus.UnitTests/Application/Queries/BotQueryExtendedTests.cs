@@ -9,23 +9,23 @@ namespace Carcinus.UnitTests.Application.Queries.Bots;
 public sealed class BotQueryExtendedTests
 {
     [Fact]
-    public async Task GetBotByBotName_WithEmail_ReturnsEmail()
+    public async Task GetBotByBotName_WithEmail_OmitsEmail()
     {
         var r = Substitute.For<IBotRepository>();
         r.GetByBotNameAsync("b", default).Returns(new Bot { BotId = Guid.NewGuid(), BotName = "b", ContactEmail = "e@e.com", CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow });
         var h = new GetBotByBotNameQueryHandler(r);
         var result = await h.Handle(new GetBotByBotNameQuery { BotName = "b" }, default);
-        result.ContactEmail.Should().Be("e@e.com");
+        System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain("e@e.com").And.NotContain("ContactEmail");
     }
 
     [Fact]
-    public async Task GetBotById_WithNoEmail_ReturnsNull()
+    public async Task GetBotById_WithNoEmail_OmitsEmailProperty()
     {
         var r = Substitute.For<IBotRepository>();
         r.GetByIdAsync(Arg.Any<Guid>(), default).Returns(new Bot { BotId = Guid.NewGuid(), BotName = "b", ContactEmail = null, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow });
         var h = new GetBotByIdQueryHandler(r);
         var result = await h.Handle(new GetBotByIdQuery { BotId = Guid.NewGuid() }, default);
-        result.ContactEmail.Should().BeNull();
+        System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain("ContactEmail");
     }
 
     [Fact]

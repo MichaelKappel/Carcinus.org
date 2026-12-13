@@ -19,9 +19,9 @@ public sealed class DTOTests
     [Fact]
     public void BotDto_AllProperties_AreCorrectlyMapped()
     {
-        var dto = new BotDto(Guid.NewGuid(), "bot", "e@e.com", DateTime.UtcNow, DateTime.UtcNow);
+        var dto = new BotDto(Guid.NewGuid(), "bot", DateTime.UtcNow, DateTime.UtcNow);
         dto.BotName.Should().Be("bot");
-        dto.ContactEmail.Should().Be("e@e.com");
+        typeof(BotDto).GetProperty("ContactEmail").Should().BeNull();
     }
 
     [Fact]

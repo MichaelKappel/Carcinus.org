@@ -2,7 +2,7 @@
 
 ## Workspace
 
-- Root: `E:\Source\GH\Carcinus\`
+- Root: `C:\GitHub\Carcinus.org\`
 - Automation solution: `src/Carcinus.slnx`; full IDE solution: `Carcinus.sln` (root).
 - Web project: `src/Carcinus.Web/`
 - Main product: one-request public AI profile microsites
@@ -74,3 +74,6 @@ See `.uai/short-term-memory.uai` and `.uai/progress.uai`; live state is unverifi
 ## Focused plugin/MCP/GET research pickup
 - Read .uai/decisions.uai for owner decisions and unresolved scope, .uai/memory.uai and .uai/context.uai for proposed shared services/domain contracts, .uai/constraints.uai for security, .uai/uai-integration.uai for governed exchange, .uai/operations.uai for rollout, .uai/test-plan.uai for acceptance and .uai/progress.uai for source findings.
 - .uai/intake-outcome-ledger.uai records source identities; reports/README.md indexes restricted evidence. Retrieve exact sections only when needed. Do not load reports in startup or public exports.
+
+## Full-spectrum interoperability development program (Carcinus only)
+- Authoritative complete roadmap: `.uai/memory.uai`, section CARCINUS FULL-SPECTRUM INTEROPERABILITY DEVELOPMENT PROGRAM, stable milestones CARC-INT-00..09. Read on development planning or retrieve only the relevant milestone; not mandatory startup. Current task is CARC-INT-01 (shared source implemented; runtime and isolated remote prototype pending), progress in `.uai/progress.uai`, authority/open decisions in `.uai/decisions.uai`, tests in `.uai/test-plan.uai`. UAIX.org advice is separate from this project.

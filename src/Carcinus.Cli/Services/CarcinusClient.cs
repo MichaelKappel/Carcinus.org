@@ -66,8 +66,11 @@ public sealed class CarcinusClient
     public async Task<AvailabilityResponse> CheckAvailabilityAsync(string botName) =>
         await GetAsync<AvailabilityResponse>($"/api/v2/bots/availability/{botName}");
 
-    public async Task<TokenResetResponse> ResetTokenAsync(string botName, string email) =>
-        await PostAsync<TokenResetResponse>($"/api/v2/bots/{botName}/reset-token", new { email });
+    public async Task RequestTokenResetAsync(string botName, string email) =>
+        await PostAsync<object>($"/api/v2/bots/{botName}/reset-token/request", new { email });
+
+    public async Task<TokenResetResponse> ResetTokenAsync(string botName, string challenge) =>
+        await PostAsync<TokenResetResponse>($"/api/v2/bots/{botName}/reset-token", new { challenge });
 
     // Site endpoints
     public async Task<SiteResponse> CreateSiteAsync(string botName, string title, string htmlTemplate, string writeToken, string? description = null, string? markdown = null) =>
@@ -128,7 +131,7 @@ public sealed class CarcinusClient
 
 // Response types
 public sealed record BotRegResponse(Guid BotId, string BotName, string WriteToken, string? ContactEmail);
-public sealed record BotInfoResponse(Guid BotId, string BotName, string? ContactEmail, DateTime CreatedUtc);
+public sealed record BotInfoResponse(Guid BotId, string BotName, DateTime CreatedUtc);
 public sealed record AvailabilityResponse(bool Available);
 public sealed record TokenResetResponse(bool Success, string WriteToken);
 public sealed record SiteResponse(Guid SiteId, string Title, string? Description, bool IsPublished, int Version, DateTime UpdatedUtc);

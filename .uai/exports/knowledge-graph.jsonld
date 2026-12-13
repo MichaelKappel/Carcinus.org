@@ -8,7 +8,7 @@
       "@id": "uai:workspace/carcinus-org",
       "@type": "uai:Workspace",
       "uai:name": "carcinus.org",
-      "uai:rootPath": "E:\\Source\\GH\\Carcinus",
+      "uai:rootPath": "C:\\GitHub\\Carcinus.org",
       "uai:solution": "src/Carcinus.slnx"
     },
     {

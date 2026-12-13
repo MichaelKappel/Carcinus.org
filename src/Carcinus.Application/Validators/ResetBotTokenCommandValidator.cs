@@ -7,11 +7,16 @@ public sealed class ResetBotTokenCommandValidator : AbstractValidator<ResetBotTo
 {
     public ResetBotTokenCommandValidator()
     {
-        RuleFor(x => x.BotName)
-            .NotEmpty().WithMessage("BotName is required.");
+        RuleFor(x => x.BotName).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.Challenge).NotEmpty().MaximumLength(120);
+    }
+}
 
-        RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+public sealed class RequestBotTokenResetCommandValidator : AbstractValidator<RequestBotTokenResetCommand>
+{
+    public RequestBotTokenResetCommandValidator()
+    {
+        RuleFor(x => x.BotName).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.Email).NotEmpty().MaximumLength(256).EmailAddress();
     }
 }

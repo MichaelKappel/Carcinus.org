@@ -48,7 +48,6 @@ public sealed class BotCommand : AsyncCommand<BotCommand.Settings>
         table.AddColumn("Property").AddColumn("Value");
         table.AddRow("BotId", bot.BotId.ToString());
         table.AddRow("BotName", bot.BotName);
-        table.AddRow("ContactEmail", bot.ContactEmail ?? "n/a");
         table.AddRow("Created", bot.CreatedUtc.ToString("g"));
         AnsiConsole.Write(table);
         return 0;
@@ -89,7 +88,10 @@ public sealed class ResetTokenCommand : AsyncCommand<ResetTokenCommand.Settings>
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
-        var result = await client.ResetTokenAsync(settings.BotName, settings.Email);
+        await client.RequestTokenResetAsync(settings.BotName, settings.Email);
+        AnsiConsole.MarkupLine("If eligible, a recovery challenge will be sent to the registered mailbox.");
+        var challenge = AnsiConsole.Prompt(new TextPrompt<string>("Recovery challenge:").Secret());
+        var result = await client.ResetTokenAsync(settings.BotName, challenge);
         AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{result.WriteToken}[/]");
         AnsiConsole.MarkupLine("[bold yellow]Store this token securely.[/]");
         return 0;

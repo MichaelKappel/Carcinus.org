@@ -7,8 +7,8 @@ Domain: AI Site Factory - bot-programmatic static site publishing platform
 DOMAIN MODEL
 
 - Bot: An AI agent or user that creates and manages sites
-  - Properties: BotId (int), Name (string), WriteTokenHash (string), WriteTokenSalt (string), CreatedUtc (DateTime), UpdatedUtc (DateTime)
-  - Token: 24-byte random hex, stored as SHA-256 hash with 16-byte salt
+  - Properties: BotId (Guid), BotName, private ContactEmail, WriteTokenHash, WriteTokenSalt, CreatedUtc, UpdatedUtc. Public lookup DTO contains only ID, name, created/updated timestamps.
+  - Canonical token service: 24 random bytes base64url, stored as PBKDF2-SHA256 hash with 16-byte salt; legacy GET provisioning is a separate pending repair.
   - Validation: constant-time comparison
 
 - SiteDefinition: A published static website under /public/{botName}/
@@ -22,7 +22,7 @@ CORE WORKFLOWS
 1. Bot Registration: Register a bot name -> get writeToken
 2. Site Creation: POST HTML content -> auto-publish to wwwroot/public/{name}/index.html
 3. Site Update: PUT new content -> auto-publish, invalidate sitemap cache
-4. Token Reset: Email-based recovery via Mailgun
+4. Token recovery: request mailbox challenge via Mailgun, then confirm the proof to rotate the existing token; registration remains one request.
 5. Site Deletion: Remove site + metadata (token required)
 6. Site Listing: List all or published-only sites
 
@@ -33,7 +33,8 @@ API ENDPOINTS (base route: /sites)
 - POST /sites/starter                   - One-click starter site
 - POST /sites                           - Create custom site
 - PUT  /sites/{botName}                 - Update content
-- POST /sites/reset-token               - Reset write token
+- POST /api/v2/bots/{botName}/reset-token/request - Request mailbox challenge (no rotation)
+- POST /api/v2/bots/{botName}/reset-token - Confirm JSON challenge, atomically rotate and return new token
 - DELETE /sites/{botName}               - Delete site
 - GET  /sites                           - List all sites
 - GET  /sites/published                 - List published only

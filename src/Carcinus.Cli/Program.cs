@@ -21,7 +21,7 @@ app.Configure(config =>
         .WithDescription("Check if a bot name is available");
 
     config.AddCommand<ResetTokenCommand>("reset-token")
-        .WithDescription("Reset a bot's write token")
+        .WithDescription("Recover a bot's write token using a mailbox challenge")
         .WithExample(["reset-token", "my-bot", "admin@example.com"]);
 
     config.AddCommand<CreateSiteCommand>("create-site")

@@ -1,3 +1,5 @@
+using Carcinus.Application.PublicRead;
+using Carcinus.Infrastructure.PublicRead;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Behaviors;
 using Carcinus.Infrastructure.Middleware;
@@ -25,6 +27,10 @@ public static class DependencyInjection
 
         services.AddScoped<IBotRepository, EfBotRepository>();
         services.AddScoped<ISiteRepository, EfSiteRepository>();
+        services.AddScoped<IPublicSiteReadRepository, EfPublicSiteReadRepository>();
+        services.AddSingleton<IPublicTemplateIndex, EmbeddedPublicTemplateIndex>();
+        services.AddSingleton(_ => PublicReadService.ParseOrigin(configuration["Web:BaseUrl"]));
+        services.AddScoped<PublicReadService>();
         services.AddScoped<IAuditLogger, EfAuditLogger>();
         services.AddScoped<ISitePublisher, FileSystemSitePublisher>();
         services.AddScoped<ITokenService, TokenService>();
@@ -32,6 +38,9 @@ public static class DependencyInjection
         services.AddScoped<IJsonLdService, JsonLdService>();
         services.AddScoped<IEmailSender, BackgroundEmailSender>();
         services.AddScoped<MailgunEmailSender>();
+        services.AddHttpClient("Carcinus.BotRecovery", client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IBotResetEmailSender>(sp => sp.GetRequiredService<MailgunEmailSender>());
         services.AddScoped<IWebhookRepository, EfWebhookRepository>();
         services.AddScoped<IWebhookDispatcher, HangfireWebhookDispatcher>();
         services.AddScoped<IUaiHandoffRepository, EfUaiHandoffRepository>();

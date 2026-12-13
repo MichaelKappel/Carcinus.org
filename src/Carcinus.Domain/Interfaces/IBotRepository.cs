@@ -9,5 +9,6 @@ public interface IBotRepository
     Task<bool> ExistsAsync(string botName, CancellationToken ct = default);
     Task AddAsync(Bot bot, CancellationToken ct = default);
     Task UpdateAsync(Bot bot, CancellationToken ct = default);
+    Task<bool> TryRotateTokenAsync(Bot expected, string hash, string salt, DateTime updatedUtc, CancellationToken ct = default);
     Task DeleteAsync(Bot bot, CancellationToken ct = default);
 }

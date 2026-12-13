@@ -22,6 +22,6 @@ public sealed class GetBotByIdQueryHandler
         if (bot is null)
             throw new KeyNotFoundException(ErrorCodes.BotNotFound);
 
-        return new BotDto(bot.BotId, bot.BotName, bot.ContactEmail, bot.CreatedUtc, bot.UpdatedUtc);
+        return new BotDto(bot.BotId, bot.BotName, bot.CreatedUtc, bot.UpdatedUtc);
     }
 }

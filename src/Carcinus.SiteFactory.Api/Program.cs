@@ -23,7 +23,7 @@ builder.Host.UseSerilog((ctx, cfg) =>
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
-});
+}).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
 builder.Services.AddSignalR();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient();

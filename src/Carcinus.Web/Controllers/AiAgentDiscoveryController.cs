@@ -28,6 +28,7 @@ public class AiAgentDiscoveryController : ControllerBase
                 "handoff_protocols",
                 "meeting_rooms"
             },
+            publicRead = new { guide = "/ai/public-read.html", operations = "/api/v2/public/operations", runtimeVerified = false, remoteMcpEnabled = false },
             profileMicrositeEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             assistantMemoryEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             talismanClient = AssistantMemoryRestoreDiscovery.TalismanClient(baseUrl),

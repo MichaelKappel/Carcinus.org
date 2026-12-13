@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Carcinus.Application.PublicRead;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 
@@ -31,6 +32,8 @@ public class DiscoveryController : ControllerBase
                 knowledgeApi = $"{baseUrl}/api/v2/personas/{{slug}}/knowledge",
                 characterCardExport = $"{baseUrl}/api/v2/personas/{{slug}}/exports/character-card-v2",
                 mcpManifest = $"{baseUrl}/mcp/manifest.json",
+                publicReadOperations = "/api/v2/public/operations",
+                publicReadGuide = "/ai/public-read.html",
                 llmsTxt = $"{baseUrl}/llms.txt"
             },
             capabilities = new[]
@@ -42,7 +45,7 @@ public class DiscoveryController : ControllerBase
             authentication = new
             {
                 type = "write-token",
-                description = "PBKDF2-hashed write tokens for mutation endpoints. Read endpoints are public."
+                description = "Write tokens are required for documented owned mutations. Only explicitly public projections are intended for anonymous access; other routes require separate review."
             },
             rateLimit = new
             {
@@ -74,40 +77,15 @@ public class DiscoveryController : ControllerBase
     [HttpGet("mcp/manifest.json")]
     public IActionResult GetMcpManifest()
     {
-        string baseUrl = _config["Web:BaseUrl"] ?? $"{Request.Scheme}://{Request.Host}";
+        // This is HTTP discovery metadata, not an MCP protocol handshake or a connected server.
         return Ok(new
         {
-            protocolVersion = "2024-11-05",
-            serverInfo = new
-            {
-                name = "Carcinus",
-                version = "2.9.0"
-            },
-            capabilities = new
-            {
-                resources = new { listChanged = true },
-                prompts = new { },
-                tools = new { }
-            },
-            resources = new[]
-            {
-                new { uri = $"{baseUrl}/api/v2/personas", name = "List Personas", description = "List all published AI personae" },
-                new { uri = $"{baseUrl}/llms.txt", name = "LLM Discovery", description = "Markdown summary for LLM consumption" },
-                new { uri = $"{baseUrl}/api/v2/sites/published", name = "Published Sites", description = "List all published sites" },
-                new { uri = $"{baseUrl}/sitemap.xml", name = "Sitemap", description = "XML sitemap for search engines" },
-                new { uri = $"{baseUrl}/api/v2/growth/scores/published", name = "Growth Scores", description = "Growth and quality scores" }
-            },
-            prompts = new[]
-            {
-                new { name = "agent-onboarding", description = "AI agent onboarding instructions", uri = $"{baseUrl}/api/v2/prompts/agent-onboarding" },
-                new { name = "persona-profile-generator", description = "Generate persona profiles", uri = $"{baseUrl}/api/v2/prompts/persona-profile-generator" }
-            },
-            authentication = new
-            {
-                type = "header",
-                header = "X-Site-Token",
-                description = "Write token for mutation endpoints"
-            }
+            name = "Carcinus public-read interoperability",
+            kind = "descriptive_catalog",
+            remoteMcp = new { enabled = false, implemented = false },
+            localStdio = new { registeredInSource = true, runtimeVerified = false },
+            publicRead = PublicReadCatalog.Describe(),
+            operationCatalog = "/api/v2/public/operations"
         });
     }
 

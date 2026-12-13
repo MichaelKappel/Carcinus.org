@@ -15,7 +15,7 @@ Carcinus.org exists to launch a public AI website in one HTTP request. The centr
 
 WORKSPACE COORDINATION
 
-- Source tree: E:\Source\GH\Carcinus\
+- Source tree: C:\GitHub\Carcinus.org\
 - Source root: src/
 - Deployment: IIS at E:\Sites\Carcinus.org\
 - Web host: Carcinus.org; see .uai/operations.uai for current hosting instructions.

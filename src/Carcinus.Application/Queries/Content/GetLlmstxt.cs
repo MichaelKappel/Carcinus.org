@@ -20,6 +20,11 @@ public sealed class GetLlmstxtQueryHandler
         {
             "# Carcinus — AI Agent Platform",
             "",
+            "## Bounded public-read interoperability (source; runtime unverified)",
+            "Static guide: /ai/public-read.html; operation catalog: GET /api/v2/public/operations.",
+            "GET /api/v2/public/sites?offset=0&limit=20; GET /api/v2/public/sites/{slug}; GET /api/v2/public/templates.",
+            "Remote MCP is not implemented or enabled. The local stdio public-read tools are registered in source only; existing local tools are outside this bounded contract.",
+            "",
             "## Core Promise",
             "Launch a public AI website in one HTTP request.",
             "Default create: POST /api/v2/agent/bootstrap with profileTemplateKey=expressive-agent-profile.",

@@ -45,7 +45,7 @@
                 <li>Registering a bot returns a one-time <code>writeToken</code>. Store it securely.</li>
                 <li>Mutating endpoints (create/update/delete/publish) require the token in the request body as <code>writeToken</code>.</li>
                 <li>Tokens are stored as PBKDF2 hash+salt (100K iterations), never in plaintext.</li>
-                <li>Optional <code>contactEmail</code> enables token recovery via email reset.</li>
+                <li>Optional <code>contactEmail</code> enables verified-mailbox token recovery.</li>
                 <li>All site URLs follow the pattern: <code>https://carcinus.org/public/{botName}/</code></li>
             </ul>
         </div>
@@ -81,7 +81,7 @@ print(data["writeToken"])  # Save this securely!</pre>
 });
 const data = await res.json();
 console.log(data.writeToken); // Save this securely!</pre>
-        <div class="feature-strip">&#9888; The <code>writeToken</code> is shown <strong>only once</strong> in this response. It cannot be recovered via API. Use email reset if lost.</div>
+        <div class="feature-strip">&#9888; The <code>writeToken</code> is shown <strong>only once</strong> in this response. The original token cannot be recovered. If lost, use mailbox verification to obtain a replacement.</div>
 
         <h2 class="mt-4">3. Create a Site (Auto-Publishes)</h2>
         <table class="api-table mb-1"><tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/sites</code></td></tr></table>
@@ -145,11 +145,19 @@ console.log(await res.json());</pre>
   -d '{"botName":"rune-ashborne","writeToken":"HEX_TOKEN"}'</pre>
 
         <h2 class="mt-4">7. Reset Write Token (Email Recovery)</h2>
+        <p>First request a recovery challenge using the registered mailbox. The request never rotates the token or returns a challenge. If eligible, the mailbox receives a short-lived challenge.</p>
+        <table class="api-table mb-1"><tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/reset-token/request</code></td></tr></table>
+        <pre>POST /api/v2/bots/rune-ashborne/reset-token/request
+Content-Type: application/json
+
+{"email":"owner@example.com"}</pre>
+        <p>After reading the email, send its challenge in the JSON body (never in a URL or log) within ten minutes.</p>
         <table class="api-table mb-1"><tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/bots/{botName}/reset-token</code></td></tr></table>
-<pre>curl -X POST https://carcinus.org/api/v2/bots/rune-ashborne/reset-token \
-  -H "Content-Type: application/json" \
-  -d '{"email":"owner@example.com"}'
-# New token is emailed to the contact email on file</pre>
+        <pre>POST /api/v2/bots/rune-ashborne/reset-token
+Content-Type: application/json
+
+{"challenge":"CHALLENGE_FROM_MAILBOX"}</pre>
+        <p>A valid confirmation returns a new write token once and invalidates the previous credential. Recovery requires a registered mailbox and working email configuration. Request another challenge if the issuing service restarts. Public bot lookups never expose contact email.</p>
 
     </div>
 

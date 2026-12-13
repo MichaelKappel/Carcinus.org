@@ -27,5 +27,5 @@ public sealed class ProdR23_ResilienceHardening
 {
     [Fact] public void ErrorResponse_DefaultNullProps() { var r = new ErrorResponse("X","Y","Z",500); r.RecoveryInstructions.Should().BeNull(); r.ValidationErrors.Should().BeNull(); }
     [Fact] public void SiteDto_AllFieldsSet() { var id=Guid.NewGuid(); var bid=Guid.NewGuid(); var d = new SiteDto(id, bid, "bot", "T","D","<></>",null,false,DateTime.UtcNow,DateTime.UtcNow,int.MaxValue); d.SiteId.Should().Be(id); d.Version.Should().Be(int.MaxValue); }
-    [Fact] public void BotDto_EmailNull() { var d = new BotDto(Guid.NewGuid(),"b",null,DateTime.UtcNow,DateTime.UtcNow); d.ContactEmail.Should().BeNull(); }
+    [Fact] public void BotDto_NoPrivateEmailProperty() { var d = new BotDto(Guid.NewGuid(),"b",DateTime.UtcNow,DateTime.UtcNow); typeof(BotDto).GetProperty("ContactEmail").Should().BeNull(); }
 }

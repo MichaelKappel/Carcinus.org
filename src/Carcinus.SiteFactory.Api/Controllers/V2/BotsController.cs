@@ -45,11 +45,38 @@ public sealed class BotsController : ControllerBase
         return Ok(bot);
     }
 
+    [HttpPost("{botName}/reset-token/request")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> RequestResetToken(string botName, [FromBody] RequestBotTokenResetCommand command, CancellationToken ct)
+    {
+        try
+        {
+            await _mediator.Send(command with { BotName = botName }, ct);
+            return Accepted(new { message = "If eligible, a recovery challenge will be sent to the registered mailbox." });
+        }
+        catch (FluentValidation.ValidationException)
+        {
+            return BadRequest(new { error = "Provide a valid bot name and contact email." });
+        }
+    }
+
     [HttpPost("{botName}/reset-token")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> ResetToken(string botName, [FromBody] ResetBotTokenCommand command, CancellationToken ct)
     {
         command = command with { BotName = botName };
-        var newToken = await _mediator.Send(command, ct);
-        return Ok(new { success = true, writeToken = newToken });
+        try
+        {
+            var newToken = await _mediator.Send(command, ct);
+            return Ok(new { success = true, writeToken = newToken });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized(new { error = "Invalid or expired recovery challenge." });
+        }
+        catch (FluentValidation.ValidationException)
+        {
+            return BadRequest(new { error = "A recovery challenge is required." });
+        }
     }
 }

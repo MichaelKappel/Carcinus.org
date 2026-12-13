@@ -10,7 +10,7 @@ Use .uai/startup-packet.uai as the single required startup order; retrieve addit
 
 WORKSPACE TARGET RESOLUTION
 
-- The workspace root is E:\Source\GH\Carcinus\
+- The workspace root is C:\GitHub\Carcinus.org\
 - Source code is under src/
 - Primary solution file: src/Carcinus.slnx
 - Legacy solution file: src/Carcinus.VisualStudio.sln

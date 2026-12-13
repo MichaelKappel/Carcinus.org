@@ -197,7 +197,7 @@ public sealed class CarcinusClientTests
     {
         var id = Guid.NewGuid();
         var dt = DateTime.UtcNow;
-        var r = new BotInfoResponse(id, "bot", "e@e.com", dt);
+        var r = new BotInfoResponse(id, "bot", dt);
         r.BotId.Should().Be(id);
         r.BotName.Should().Be("bot");
         r.CreatedUtc.Should().Be(dt);

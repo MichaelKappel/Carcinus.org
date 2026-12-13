@@ -20,7 +20,7 @@ public sealed class R2_HandlerNullHardening
 
     [Fact] public async Task RegisterBot_EmptyName_StillCalled() { bR.ExistsAsync("", default).Returns(false); tS.GenerateToken().Returns("t"); tS.HashToken("t").Returns(("h","s")); var h = new RegisterBotCommandHandler(bR, tS, m); var r = await h.Handle(new RegisterBotCommand { BotName = "" }, default); r.BotName.Should().Be(""); }
     
-    [Fact] public async Task ResetToken_BotFound_NoEmailMatch() { var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", ContactEmail = "real@t.com", WriteTokenHash = "h", WriteTokenSalt = "s" }; bR.GetByBotNameAsync("b", default).Returns(bot); var h = new ResetBotTokenCommandHandler(bR, tS, eS, m); var a = () => h.Handle(new ResetBotTokenCommand { BotName = "b", Email = "wrong@t.com" }, default); await a.Should().ThrowAsync<UnauthorizedAccessException>(); }
+    [Fact] public async Task ResetToken_BotFound_InvalidChallenge() { var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", ContactEmail = "real@t.com", WriteTokenHash = "h", WriteTokenSalt = "s" }; bR.GetByBotNameAsync("b", default).Returns(bot); var h = new ResetBotTokenCommandHandler(bR, tS, new BotResetProofService(TimeProvider.System), m); var a = () => h.Handle(new ResetBotTokenCommand { BotName = "b", Challenge = "wrong" }, default); await a.Should().ThrowAsync<UnauthorizedAccessException>(); }
 
     [Fact] public async Task Site_Delete_NotFound() { sR.GetByIdAsync(Arg.Any<Guid>(), default).Returns((Site?)null); var h = new DeleteSiteCommandHandler(sR, bR, tS, m); var a = () => h.Handle(new DeleteSiteCommand { SiteId = Guid.NewGuid(), BotName = "x", WriteToken = "t" }, default); await a.Should().ThrowAsync<KeyNotFoundException>(); }
 

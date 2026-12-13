@@ -16,7 +16,7 @@ public sealed class ProdR14_SerializationHardening
 
     [Fact] public void SiteDto_SerializesToJson() { var d = new SiteDto(Guid.NewGuid(), Guid.NewGuid(), "bot", "T","D","<></>","#md",true,DateTime.UtcNow,DateTime.UtcNow,1); var j = JsonSerializer.Serialize(d, JOpts); j.Should().Contain("title").And.Contain("T"); }
     [Fact] public void SiteDto_DeserializesFromJson() { var j = @"{""siteId"":""00000000-0000-0000-0000-000000000001"",""botId"":""00000000-0000-0000-0000-000000000002"",""title"":""Test"",""description"":null,""htmlTemplate"":""<></>"",""markdownContent"":null,""isPublished"":true,""createdUtc"":""2024-01-01T00:00:00Z"",""updatedUtc"":""2024-01-01T00:00:00Z"",""version"":1}"; var d = JsonSerializer.Deserialize<SiteDto>(j, JOpts); d!.Title.Should().Be("Test"); }
-    [Fact] public void BotDto_Serializes() { var d = new BotDto(Guid.NewGuid(),"bot","e@e.com",DateTime.UtcNow,DateTime.UtcNow); JsonSerializer.Serialize(d,JOpts).Should().Contain("botName"); }
+    [Fact] public void BotDto_Serializes() { var d = new BotDto(Guid.NewGuid(),"bot",DateTime.UtcNow,DateTime.UtcNow); JsonSerializer.Serialize(d,JOpts).Should().Contain("botName"); }
     [Fact] public void ErrorResponse_Serializes() { var r = new ErrorResponse("E","T","D",400,"R"); JsonSerializer.Serialize(r,JOpts).Should().Contain("errorCode"); }
 }
 

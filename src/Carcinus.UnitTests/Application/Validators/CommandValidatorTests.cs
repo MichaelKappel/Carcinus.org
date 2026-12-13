@@ -55,31 +55,33 @@ public sealed class RegisterBotCommandValidatorTests
 
 public sealed class ResetBotTokenCommandValidatorTests
 {
-    private readonly ResetBotTokenCommandValidator _sut = new();
-
     [Fact]
-    public void Valid_ReturnsNoErrors()
+    public void ValidChallengePayloadPassesShapeValidation()
     {
-        var result = _sut.Validate(new ResetBotTokenCommand { BotName = "my-bot", Email = "a@b.com" });
-        result.IsValid.Should().BeTrue();
+        new ResetBotTokenCommandValidator().Validate(new ResetBotTokenCommand { BotName = "my-bot", Challenge = "proof" }).IsValid.Should().BeTrue();
     }
 
     [Fact]
-    public void EmptyBotName_ReturnsError()
+    public void OldEmailOnlyJsonCannotAuthorizeReset()
     {
-        var result = _sut.Validate(new ResetBotTokenCommand { BotName = "", Email = "a@b.com" });
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "BotName");
+        var oldPayload = System.Text.Json.JsonSerializer.Deserialize<ResetBotTokenCommand>("{\"BotName\":\"my-bot\",\"Email\":\"owner@example.test\"}")!;
+        new ResetBotTokenCommandValidator().Validate(oldPayload).IsValid.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void MissingProofRejected(string? proof)
+    {
+        new ResetBotTokenCommandValidator().Validate(new ResetBotTokenCommand { BotName = "my-bot", Challenge = proof! }).IsValid.Should().BeFalse();
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("not-an-email")]
-    public void InvalidEmail_ReturnsError(string email)
+    public void InvalidRequestEmailRejected(string email)
     {
-        var result = _sut.Validate(new ResetBotTokenCommand { BotName = "bot", Email = email });
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Email");
+        new RequestBotTokenResetCommandValidator().Validate(new RequestBotTokenResetCommand { BotName = "my-bot", Email = email }).IsValid.Should().BeFalse();
     }
 }
 

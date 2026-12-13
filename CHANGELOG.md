@@ -1,5 +1,34 @@
 # Carcinus.org Changelog
 
+## v1.0.5 — Bounded public-read interoperability foundation
+
+- Introduce a shared published-site metadata service with bounded deterministic paging, safe canonical URLs, publication and ambiguity checks, and an embedded public template index.
+- Register three source-only public-read stdio tools and shared GET/HEAD controller for both HTTP hosts; provide a static guide and truthful descriptive catalog. Remote MCP remains absent.
+- Add synthetic C# and offline source checks; runtime compilation and protocol verification remain pending. Preserve existing schema, dependencies, plugin, recovery and protected anchors.
+- Owner defers Git check-in and deployment until this work is complete. No publication or production operations performed.
+
+
+## v1.0.4 — Full-spectrum interoperability development program
+
+- Persist the complete Carcinus interoperability roadmap and bounded public-read/MCP next assignment in existing UAIX memory.
+- Reconcile actual Windows Web startup evidence, checkout and intentionally deferred local SQL setup; preserve pending runtime and live footer gates.
+- Preserve one-request public publishing, protected anchors, existing application implementation, dependencies, schema and plugin version.
+- Scope UAIX.org to external guidance only; no remote MCP, deployment or publication in this planning revision.
+
+## v1.0.3 — Pre-handoff consolidation and privacy cleanup
+
+- Capture the blocked Windows verification accurately: commands were launched outside the project, so no compilation/test evidence exists.
+- Reconcile root solution and framework-dependent Plesk guidance; retain the credential-recovery implementation unchanged.
+- Redact staging configuration, remove redundant archived copies and unrelated personal documents from the handoff; preserve the original input and restricted research.
+- Keep expected database and plugin versions at 1.0.0; no runtime acceptance or deployment.
+
+## v1.0.2 — Verified-mailbox credential recovery
+
+- Replace email-only rotation with a short-lived mailbox challenge and atomic credential replacement.
+- Remove contact email from public bot lookup projections across both HTTP hosts, local MCP and CLI.
+- Update recovery callers, public instructions and synthetic security regression coverage.
+- Keep database schema and plugin draft at 1.0.0; runtime and deployment verification remain pending.
+
 ## v1.0.1 — Versioned engineering handoff and release controls
 
 - Record the completed source-level integration inventory and the public-repository security review boundary in current UAIX memory.

@@ -14,6 +14,7 @@ builder.Services.AddMcpServer()
     .WithStdioServerTransport()
     .WithTools<BotTools>()
     .WithTools<SiteTools>()
+    .WithTools<PublicReadTools>()
     .WithTools<ContentTools>()
     .WithTools<MeetingTools>();
 
