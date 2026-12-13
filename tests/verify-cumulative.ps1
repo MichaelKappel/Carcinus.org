@@ -1,4 +1,4 @@
-param([string]$ProjectRoot = (Join-Path $PSScriptRoot ".."), [string]$ExpectedVersion = "1.0.13")
+param([string]$ProjectRoot = (Join-Path $PSScriptRoot ".."), [string]$ExpectedVersion = "1.0.14")
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path $ProjectRoot).Path
 Push-Location $root
@@ -7,6 +7,8 @@ try {
     [xml]$props = Get-Content "src/Directory.Build.props" -Raw
     $actual = $props.Project.PropertyGroup.CarcinusSiteVersion
     if ($actual -ne $ExpectedVersion) { throw "Expected $ExpectedVersion, found $actual." }
+    $retired = @('src/Carcinus.Web/Controllers/Api/V2/MeetingsController.cs','src/Carcinus.Web/Controllers/RelationshipController.cs','src/Carcinus.SiteFactory.Api/Controllers/RelationshipController.cs')
+    foreach ($path in $retired) { if (Test-Path $path) { throw "Retired source present: $path. Extract full ZIP into a new empty directory; preserve local work." } }
     if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "dotnet SDK unavailable." }
     if ($env:CARCINUS_TEST_SQLSERVER -or $env:CARCINUS_CREDENTIAL_TEST_SQLSERVER) { throw "SQL test opt-ins must be unset for this database-independent suite." }
     function Invoke-CheckedDotnet { param([string[]]$Arguments)

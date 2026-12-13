@@ -64,6 +64,13 @@ public static class BotSpecifications
 {
     private static readonly Regex BotNameRegex = new("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.Compiled);
 
+    private static readonly HashSet<string> ReservedBotNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "api", "public", "terms", "assets", "css", "js", "img", "images",
+        "favicon.ico", "index", "admin", "login", "logout", "health", "status",
+        "www", "sites", "instructions", "why", "changelog", "swagger"
+    };
+
     public static ISpecification<string> IsNotEmpty { get; } = new DelegateSpecification<string>(
         input => !string.IsNullOrWhiteSpace(input),
         "BotName is required."
@@ -84,12 +91,6 @@ public static class BotSpecifications
         "BotName is reserved."
     );
 
-    private static readonly HashSet<string> ReservedBotNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "api", "public", "terms", "assets", "css", "js", "img", "images",
-        "favicon.ico", "index", "admin", "login", "logout", "health", "status",
-        "www", "sites", "instructions", "why", "changelog", "swagger"
-    };
 
     public static ISpecification<string> ValidBotName =>
         IsNotEmpty.And(HasValidLength).And(HasValidPattern).And(IsNotReserved);

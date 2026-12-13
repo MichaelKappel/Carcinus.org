@@ -169,6 +169,15 @@ public sealed class ConfigManagerTests
 public sealed class CarcinusClientTests
 {
     [Fact]
+    public async Task PreCanceledHttpReadDoesNotReachNetwork()
+    {
+        var client = new CarcinusClient("http://127.0.0.1:1");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.HealthAsync(cts.Token));
+    }
+
+    [Fact]
     public void Constructor_SetsBaseAddress()
     {
         var client = new CarcinusClient("https://api.example.com");

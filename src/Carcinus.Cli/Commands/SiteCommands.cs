@@ -17,8 +17,9 @@ public sealed class CreateSiteCommand : AsyncCommand<CreateSiteCommand.Settings>
         [CommandOption("--token")] public string? WriteToken { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
@@ -26,7 +27,7 @@ public sealed class CreateSiteCommand : AsyncCommand<CreateSiteCommand.Settings>
         var html = settings.HtmlTemplate ??
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><title>{{title}}</title></head><body><main><h1>{{title}}</h1><p>{{description}}</p><p>Built on Carcinus.</p></main></body></html>";
 
-        var result = await client.CreateSiteAsync(settings.BotName, settings.Title, html, token, settings.Description, settings.Markdown);
+        var result = await client.CreateSiteAsync(settings.BotName, settings.Title, html, token, settings.Description, settings.Markdown, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Site created![/] ID: [cyan]{result.SiteId}[/] Title: [cyan]{result.Title}[/] Version: {result.Version}");
         return 0;
     }
@@ -44,16 +45,17 @@ public sealed class UpdateSiteCommand : AsyncCommand<UpdateSiteCommand.Settings>
         [CommandOption("--token")] public string? WriteToken { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
 
-        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token, cancellationToken: cancellationToken);
 
         var result = await client.UpdateSiteAsync(site.SiteId, settings.BotName, token,
-            settings.Title, settings.Description, settings.HtmlTemplate, settings.Markdown);
+            settings.Title, settings.Description, settings.HtmlTemplate, settings.Markdown, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Site updated![/] Version: [cyan]{result.Version}[/]");
         return 0;
     }
@@ -67,15 +69,16 @@ public sealed class PublishCommand : AsyncCommand<PublishCommand.Settings>
         [CommandOption("--token")] public string? WriteToken { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
 
-        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token, cancellationToken: cancellationToken);
 
-        var result = await client.PublishSiteAsync(site.SiteId, settings.BotName, token);
+        var result = await client.PublishSiteAsync(site.SiteId, settings.BotName, token, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Published![/] Path: [cyan]{result.OutputPath}[/]");
         return 0;
     }
@@ -90,8 +93,9 @@ public sealed class ListCommand : AsyncCommand<ListCommand.Settings>
         [CommandOption("--offset")] public int Offset { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
@@ -100,13 +104,13 @@ public sealed class ListCommand : AsyncCommand<ListCommand.Settings>
         {
             if (string.IsNullOrWhiteSpace(settings.BotName) || string.IsNullOrWhiteSpace(config.DefaultToken))
             { AnsiConsole.WriteLine("--all requires --bot and the configured owner token."); return 1; }
-            var owned = await client.ListOwnedSitesAsync(settings.BotName, config.DefaultToken);
+            var owned = await client.ListOwnedSitesAsync(settings.BotName, config.DefaultToken, cancellationToken: cancellationToken);
             table.AddColumn("Site ID").AddColumn("Title").AddColumn("Published");
             foreach (var site in owned) table.AddRow(site.SiteId.ToString(), Markup.Escape(site.Title), site.IsPublished ? "Yes" : "No");
         }
         else
         {
-            var response = await client.ListPublicSitesAsync(settings.Offset);
+            var response = await client.ListPublicSitesAsync(settings.Offset, cancellationToken: cancellationToken);
             if (response.Data is not { } page) return 1;
             table.AddColumn("Bot").AddColumn("Title").AddColumn("Public URL");
             foreach (var site in page.Items) table.AddRow(Markup.Escape(site.Slug), Markup.Escape(site.Title), Markup.Escape(site.PublicUrl));
@@ -126,8 +130,9 @@ public sealed class DeleteSiteCommand : AsyncCommand<DeleteSiteCommand.Settings>
         [CommandOption("--force")] public bool Force { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
         var token = settings.WriteToken ?? config.DefaultToken ?? "";
@@ -138,9 +143,9 @@ public sealed class DeleteSiteCommand : AsyncCommand<DeleteSiteCommand.Settings>
             if (!confirm) return 0;
         }
 
-        var site = await client.GetOwnedSiteAsync(settings.BotName, token);
+        var site = await client.GetOwnedSiteAsync(settings.BotName, token, cancellationToken: cancellationToken);
 
-        await client.DeleteSiteAsync(site.SiteId, settings.BotName, token);
+        await client.DeleteSiteAsync(site.SiteId, settings.BotName, token, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Site deleted.[/]");
         return 0;
     }

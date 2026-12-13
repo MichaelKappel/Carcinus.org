@@ -3,7 +3,7 @@
 ## Workspace
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Project memory handoff / website source version: `1.0.13` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.0.14` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State

@@ -44,7 +44,7 @@ check('public BotDto and both query projections contain no private contact or to
 check('CLI requests first, accepts secret input, confirms with JSON challenge', () => {
   const cli = read('src/Carcinus.Cli/Commands/BotCommands.cs');
   const client = read('src/Carcinus.Cli/Services/CarcinusClient.cs');
-  assert.ok(cli.indexOf('RequestTokenResetAsync') < cli.indexOf('ResetTokenAsync(settings.BotName, challenge)'));
+  assert.ok(cli.indexOf('RequestTokenResetAsync') < cli.indexOf('ResetTokenAsync(settings.BotName, challenge, cancellationToken: cancellationToken)'));
   assert.match(cli, /\.Secret\(\)/);
   assert.match(client, /reset-token", new \{ challenge \}/);
   assert.match(client, /reset-token\/request", new \{ email \}/);

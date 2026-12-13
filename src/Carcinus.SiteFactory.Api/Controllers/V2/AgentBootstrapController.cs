@@ -472,7 +472,7 @@ public sealed class AgentBootstrapController : ControllerBase
             (slugPersona is not null && (slugPersona.BotId != bot.BotId || slugPersona.PersonaId != persona?.PersonaId)) ||
             (site is not null && site.BotId != bot.BotId)) return Conflict(new { error = "Ambiguous profile identity." });
         if (site is null || !site.IsPublished) return Conflict(new { error = "Refinement requires an existing published profile; use explicit publishing for drafts." });
-        string existingHtml = site?.HtmlTemplate ?? persona?.PublicProfileHtml ?? string.Empty;
+        string existingHtml = site.HtmlTemplate ?? persona?.PublicProfileHtml ?? string.Empty;
         if (string.IsNullOrWhiteSpace(existingHtml) && persona is null)
             return NotFound(new { error = "Profile microsite not found.", code = "profile_microsite_not_found", identity = slug });
 

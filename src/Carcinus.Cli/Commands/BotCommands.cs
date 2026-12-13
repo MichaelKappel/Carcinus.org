@@ -13,14 +13,15 @@ public sealed class RegisterCommand : AsyncCommand<RegisterCommand.Settings>
         [CommandOption("--email")] public string? Email { get; init; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
         return await AnsiConsole.Status().StartAsync("Registering bot...", async _ =>
         {
-            var result = await client.RegisterBotAsync(settings.BotName, settings.Email);
+            var result = await client.RegisterBotAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
             AnsiConsole.MarkupLine($"[green]Bot registered![/]");
             AnsiConsole.MarkupLine($"  BotId:     [cyan]{result.BotId}[/]");
             AnsiConsole.MarkupLine($"  BotName:   [cyan]{result.BotName}[/]");
@@ -38,12 +39,13 @@ public sealed class BotCommand : AsyncCommand<BotCommand.Settings>
         [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
-        var bot = await client.GetBotAsync(settings.BotName);
+        var bot = await client.GetBotAsync(settings.BotName, cancellationToken: cancellationToken);
         var table = new Table().Border(TableBorder.Rounded);
         table.AddColumn("Property").AddColumn("Value");
         table.AddRow("BotId", bot.BotId.ToString());
@@ -61,12 +63,13 @@ public sealed class CheckCommand : AsyncCommand<CheckCommand.Settings>
         [CommandArgument(0, "<bot-name>")] public string BotName { get; init; } = "";
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
-        var result = await client.CheckAvailabilityAsync(settings.BotName);
+        var result = await client.CheckAvailabilityAsync(settings.BotName, cancellationToken: cancellationToken);
         if (result.Available)
             AnsiConsole.MarkupLine($"[green]'{settings.BotName}' is available![/]");
         else
@@ -83,15 +86,16 @@ public sealed class ResetTokenCommand : AsyncCommand<ResetTokenCommand.Settings>
         [CommandArgument(1, "<email>")] public string Email { get; init; } = "";
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load(); config.Validate();
         var client = new CarcinusClient(config.GetApiUrl());
 
-        await client.RequestTokenResetAsync(settings.BotName, settings.Email);
+        await client.RequestTokenResetAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine("If eligible, a recovery challenge will be sent to the registered mailbox.");
         var challenge = AnsiConsole.Prompt(new TextPrompt<string>("Recovery challenge:").Secret());
-        var result = await client.ResetTokenAsync(settings.BotName, challenge);
+        var result = await client.ResetTokenAsync(settings.BotName, challenge, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{result.WriteToken}[/]");
         AnsiConsole.MarkupLine("[bold yellow]Store this token securely.[/]");
         return 0;

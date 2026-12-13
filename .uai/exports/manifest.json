@@ -4,7 +4,7 @@
   "workspace": "carcinus.org",
   "generated": "2026-12-12",
   "package": "carcinus-ai-memory",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "1.0.13 source correction of owner-reported 1.0.12 compile error; actual rebuild, .NET runtime, SQL, transport, hosting and owner release gates pending",
+    "status": "1.0.14 source correction of owner-reported 1.0.13 CLI and Razor errors; Windows partial build observed, clean rebuild and NU1903 remediation pending",
     "owner": ".uai/progress.uai"
   }
 }

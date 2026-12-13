@@ -27,12 +27,11 @@ public sealed class UaiExchangeController : ControllerBase
     [Consumes("application/json", "application/vnd.uaix.uai+json")]
     public IActionResult Exchange([FromBody] UaiEnvelope message)
     {
-        if (message is not null)
-        {
-            message.Conversation = null;
-            message.Provenance = null;
-            if (message.Source is not null) message.Source = new UaiEntity { Type = "agent", Id = message.Source.Id };
-        }
+        if (message is null)
+            return ValidateEnvelope(message)!;
+        message.Conversation = null;
+        message.Provenance = null;
+        if (message.Source is not null) message.Source = new UaiEntity { Type = "agent", Id = message.Source.Id };
         IActionResult? validation = ValidateEnvelope(message);
         if (validation is not null)
             return validation;

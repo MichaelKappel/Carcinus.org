@@ -1,5 +1,13 @@
 # Carcinus.org Changelog
 
+## v1.0.14 — Repair CLI and Razor build failures
+
+- Correct all 13 Spectre.Console.Cli async command overrides and propagate cancellation to HTTP and JSON reads.
+- Rename public directory Razor local variable; fix directly observed nullability and unused-variable warning sites present in archive.
+- Reject known retired controller paths in verification preflight; require clean extraction to preserve retired-route removal.
+- Record Windows partial build success and both System.Text.Json 11.0.0 advisories; defer dependency remediation until authorized.
+- Preserve database schema, plugin, protected anchors and release hold; clean rebuild and behavioral tests pending.
+
 ## v1.0.13 — Correct template-stream compilation error
 
 - Correct the named .NET Stream.ReadAtLeastAsync parameter to `throwOnEndOfStream`; preserve the existing bounded-read behavior.
