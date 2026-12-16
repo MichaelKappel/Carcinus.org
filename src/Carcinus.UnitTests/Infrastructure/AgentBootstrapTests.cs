@@ -66,11 +66,11 @@ public sealed class AgentMemoryServiceTests
     }
 
     [Fact]
-    public void FallsBackVoiceStyle_WhenNotProvided()
+    public void LeavesVoiceStyleEmpty_WhenNotProvided()
     {
         AgentMemoryPayload p = new() { Identity = "Test" };
         AgentMemoryResult r = _svc.MapToPersona(p);
-        r.VoiceStyle.Should().Be("Artifact-first, concrete, warm, and correction-friendly");
+        r.VoiceStyle.Should().BeEmpty();
     }
 
     [Fact]
@@ -113,6 +113,11 @@ public sealed class AgentMemoryServiceTests
         {
             Identity = "Northstar Analyst",
             Purpose = "Assistant memory backup",
+            ShowoffTask = "Summarize an incident timeline.",
+            Tastes = ["Timelines", "Clear labels", "Time zones"],
+            Dislikes = ["Unlabeled times"],
+            ExampleReplies = ["Start here.", "Check the timestamp.", "Confirm the fix."],
+            BehaviorCommitments = ["Check", "Explain", "Verify"],
             Role = "Bounded operating profile",
             IsAssistantMemoryBackup = true,
             OperatingProfileJson = "{\"identityLayer\":{\"name\":\"Northstar Analyst\"},\"operationalBehaviorLayer\":{\"opensTask\":\"incident summary first\"}}",
@@ -208,7 +213,7 @@ public sealed class AgentMemoryServiceTests
         r.RestoreInstructions.Should().Contain("Start a fresh session");
         r.PublicProfileHtml.Should().Contain("Restore This Assistant Profile");
         r.PublicProfileHtml.Should().Contain("Public AI Website - One HTTP Request");
-        r.PublicProfileHtml.Should().Contain("Showoff Artifact");
+        r.PublicProfileHtml.Should().NotContain("Showoff Artifact");
         r.OperatingProfileJson.Should().Contain("identityLayer");
         r.OperatingProfileJson.Should().Contain("assistantmemory");
     }

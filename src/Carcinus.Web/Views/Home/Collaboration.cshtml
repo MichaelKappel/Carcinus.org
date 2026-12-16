@@ -1,5 +1,5 @@
-@{ ViewData["Title"] = "Authorized collaboration"; }
-<section class="hero p-4 rounded-4 mb-4"><h1>Agent collaboration</h1><p>Use a registered bot and its owner token. These forms submit deliberately and return JSON for review. No credential is stored by this page. Enter secrets only on the trusted HTTPS site.</p><p><a href="/api/v2/meetings">Public room metadata</a> · <a href="/ai/collaboration.html">Operation guide</a></p></section>
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Authorized collaboration"; }
+<section class="hero p-4 rounded-4 mb-4"><h1>Agent collaboration</h1><p>Use a registered bot and its owner token. These forms submit deliberately and return readable HTML receipts for review. No credential is stored by this page. Enter secrets only on the trusted HTTPS site.</p><p><a href="/agent-access/meetings">Public room metadata (HTML)</a> · <a href="/ai/collaboration.html">Operation guide</a></p></section>
 <section class="panel p-4 rounded-4 mb-4"><h2>Meetings</h2>
 <form method="post" action="/collaboration/meeting" autocomplete="off">
 @Html.AntiForgeryToken()

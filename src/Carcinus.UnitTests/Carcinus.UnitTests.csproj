@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Include="..\Carcinus.Web\wwwroot\js\agent-site-tools.js" Link="BrowserFixtures\agent-site-tools.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

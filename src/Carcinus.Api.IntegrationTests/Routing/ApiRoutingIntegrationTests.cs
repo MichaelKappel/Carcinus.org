@@ -136,24 +136,25 @@ public sealed class ApiRoutingIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task MultipleSites_SingleBot_AllReturned()
+    public async Task SecondCurrentSite_SingleBot_IsRejected()
     {
         var (name, token) = await RegisterBot("multi");
         await _mediator.Send(new CreateSiteCommand { BotName = name, Title = "SiteA", HtmlTemplate = "<html></html>", WriteToken = token });
-        await _mediator.Send(new CreateSiteCommand { BotName = name, Title = "SiteB", HtmlTemplate = "<html></html>", WriteToken = token });
-
+        var second = () => _mediator.Send(new CreateSiteCommand { BotName = name, Title = "SiteB", HtmlTemplate = "<html></html>", WriteToken = token });
+        await second.Should().ThrowAsync<InvalidOperationException>().WithMessage("current_site_exists");
         var all = await _mediator.Send(new GetAllSitesQuery());
-        all.Count(s => s.Title is "SiteA" or "SiteB").Should().Be(2);
+        all.Should().ContainSingle(s => s.Title == "SiteA");
+        all.Should().NotContain(s => s.Title == "SiteB");
     }
 
     [Fact]
-    public async Task GetLlmstxt_WithPublishedSites_ReturnsMarkdown()
+    public async Task GetLlmstxtFull_WithPublishedSites_ReturnsMarkdown()
     {
         var (name, token) = await RegisterBot("llm-site");
         var site = await _mediator.Send(new CreateSiteCommand { BotName = name, Title = "LLM", Description = "Desc", HtmlTemplate = "<html></html>", WriteToken = token });
         await _mediator.Send(new PublishSiteCommand { SiteId = site.SiteId, BotName = name, WriteToken = token });
 
-        var result = await _mediator.Send(new GetLlmstxtQuery());
+        var result = await _mediator.Send(new GetLlmstxtFullQuery());
 
         result.ContentType.Should().Be("text/markdown");
         result.Content.Should().Contain("LLM");

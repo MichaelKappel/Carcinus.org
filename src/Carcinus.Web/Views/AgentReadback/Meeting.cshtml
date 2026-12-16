@@ -1,0 +1,11 @@
+@model Carcinus.Infrastructure.Collaboration.PublicMeetingMetadata
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Public meeting readback"; }
+<h1>Public meeting readback</h1>
+@if (Model is null) { <p role="status">HTTP @Context.Response.StatusCode. No eligible public room retrieved.</p> }
+else
+{
+    <h2>@Model.Title</h2><p>Code: <code>@Model.MeetingCode</code> · Status: @Model.Status · Updated UTC: @Model.UpdatedAtUtc.ToString("O")</p>
+    <p>Metadata only; messages and participants require verified membership. Opening this page does not join or send a message.</p>
+    @if (Model.Status == "Open") { <p><a href="/meetings/@Model.MeetingCode">Open collaboration form (review and select join before submission)</a></p> }
+}
+<p><a href="/agent-access/meetings">Public meeting inventory</a> · <a href="/collaboration">Authorized collaboration</a></p>

@@ -51,6 +51,30 @@ public sealed class MediatRSiteTests : IDisposable
     }
 
     [Fact]
+    public async Task DetachedSiteUpdateCannotReplaceTrackedOwnerOrUseAnotherBotId()
+    {
+        var (name, token) = await Register("detached-owner");
+        var created = await _mediator.Send(new CreateSiteCommand
+        {
+            BotName = name, Title = "Original", HtmlTemplate = "<html></html>", WriteToken = token
+        });
+        var sites = _provider.GetRequiredService<Carcinus.Domain.Interfaces.ISiteRepository>();
+        var snapshot = (await sites.GetByIdAsync(created.SiteId))!;
+        snapshot.Bot!.WriteTokenHash = "stale";
+        snapshot.Title = "Updated";
+        await sites.UpdateAsync(snapshot);
+        var saved = (await sites.GetByIdAsync(created.SiteId))!;
+        Assert.Equal("Updated", saved.Title);
+        Assert.NotEqual("stale", saved.Bot!.WriteTokenHash);
+
+        snapshot.BotId = Guid.NewGuid();
+        snapshot.Title = "Rejected";
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => sites.UpdateAsync(snapshot));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => sites.DeleteAsync(snapshot));
+        Assert.Equal("Updated", (await sites.GetByIdAsync(created.SiteId))!.Title);
+    }
+
+    [Fact]
     public async Task Create_ValidRequest_ReturnsSite()
     {
         var (name, token) = await Register("creator");

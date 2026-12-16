@@ -36,6 +36,10 @@ public class DiscoveryController : ControllerBase
                 publicReadGuide = "/ai/public-read.html",
                 collaborationOperations = "/api/v2/collaboration/operations",
                 adoption = "/api/v2/public/capabilities",
+                htmlAgentAccess = "/agent-access",
+                browserSiteTools = "/agent-access/site-tools",
+                browserEvidenceRead = "/agent-access/evidence",
+                browserEvidenceStore = "/agent-access/evidence/store",
                 llmsTxt = $"{baseUrl}/llms.txt"
             },
             capabilities = new[]

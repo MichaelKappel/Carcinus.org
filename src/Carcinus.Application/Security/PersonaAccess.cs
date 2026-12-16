@@ -8,6 +8,7 @@ public static class PersonaAccess
 {
     public static async Task<Persona?> PublishedAsync(IPersonaRepository personas, IBotRepository bots, string slug, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(slug) || slug.Length > 128) return null;
         slug = slug.Trim().ToLowerInvariant();
         if (!PublicReadService.IsValidSlug(slug)) return null;
         var persona = await personas.GetBySlugAsync(slug, ct);
@@ -19,6 +20,7 @@ public static class PersonaAccess
         string slug, string? ownerName, string? token, CancellationToken ct)
     {
         var owner = await BotOwnerAccess.RequireAsync(bots, tokens, ownerName, token, ct);
+        if (string.IsNullOrWhiteSpace(slug) || slug.Length > 128) return null;
         slug = slug.Trim().ToLowerInvariant();
         if (!PublicReadService.IsValidSlug(slug)) return null;
         var persona = await personas.GetBySlugAsync(slug, ct);

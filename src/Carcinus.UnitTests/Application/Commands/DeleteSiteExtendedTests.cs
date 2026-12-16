@@ -23,7 +23,7 @@ public sealed class DeleteSiteExtendedTests
     {
         var siteId = Guid.NewGuid();
         var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var site = new Site { SiteId = siteId, Title = "D", HtmlTemplate = "<></>", CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
+        var site = new Site { SiteId = siteId, BotId = bot.BotId, Title = "D", HtmlTemplate = "<></>", CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
         _botRepo.GetByBotNameAsync("b", default).Returns(bot);
         _siteRepo.GetByIdAsync(siteId, default).Returns(site);
         _tokenService.ValidateToken("t", "h", "s").Returns(true);

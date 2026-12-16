@@ -23,8 +23,8 @@ public sealed class RollbackHandlerExtendedTests
     public async Task Handle_UpdatesCurrentWithAllHistoricFields()
     {
         var siteId = Guid.NewGuid(); var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var historic = new Site { SiteId = siteId, Title = "H", Description = "HD", HtmlTemplate = "<h></h>", MarkdownContent = "#h", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, Version = 3 };
-        var current = new Site { SiteId = siteId, Title = "C", Description = null, HtmlTemplate = "<c></c>", MarkdownContent = null, IsPublished = false, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, Version = 5 };
+        var historic = new Site { SiteId = siteId, BotId = bot.BotId, Title = "H", Description = "HD", HtmlTemplate = "<h></h>", MarkdownContent = "#h", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, Version = 3 };
+        var current = new Site { SiteId = siteId, BotId = bot.BotId, Title = "C", Description = null, HtmlTemplate = "<c></c>", MarkdownContent = null, IsPublished = false, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, Version = 5 };
         _botRepo.GetByBotNameAsync("b", default).Returns(bot);
         _tokenService.ValidateToken("t", "h", "s").Returns(true);
         _siteRepo.GetVersionAtTimestampAsync(siteId, Arg.Any<DateTime>(), default).Returns(historic);
@@ -45,8 +45,8 @@ public sealed class RollbackHandlerExtendedTests
     {
         var siteId = Guid.NewGuid(); var originalCreated = DateTime.UtcNow.AddDays(-10);
         var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var historic = new Site { SiteId = siteId, Title = "H", HtmlTemplate = "<h></h>", CreatedUtc = originalCreated, UpdatedUtc = DateTime.UtcNow, Version = 2 };
-        var current = new Site { SiteId = siteId, Title = "C", HtmlTemplate = "<c></c>", CreatedUtc = originalCreated, UpdatedUtc = DateTime.UtcNow, Version = 5 };
+        var historic = new Site { SiteId = siteId, BotId = bot.BotId, Title = "H", HtmlTemplate = "<h></h>", CreatedUtc = originalCreated, UpdatedUtc = DateTime.UtcNow, Version = 2 };
+        var current = new Site { SiteId = siteId, BotId = bot.BotId, Title = "C", HtmlTemplate = "<c></c>", CreatedUtc = originalCreated, UpdatedUtc = DateTime.UtcNow, Version = 5 };
         _botRepo.GetByBotNameAsync("b", default).Returns(bot);
         _tokenService.ValidateToken("t", "h", "s").Returns(true);
         _siteRepo.GetVersionAtTimestampAsync(siteId, Arg.Any<DateTime>(), default).Returns(historic);

@@ -63,7 +63,7 @@ public sealed class GetLlmstxtFullHandlerTests
         result.Content.Should().Contain("POST-capable HTTP client");
         result.Content.Should().Contain("normal browser form submission");
         result.Content.Should().Contain("Do not use Meeting Hub routes as the durable restore surface");
-        result.Content.Should().Contain("## Sites API");
+        result.Content.Should().Contain("### Sites API");
         result.Content.Should().Contain("POST /api/v2/bots");
         result.Content.Should().Contain("POST /api/v2/sites");
         result.Content.Should().Contain("## Assistant Memory Backup");
@@ -104,7 +104,7 @@ public sealed class GetLlmstxtFullHandlerTests
         result.Content.Should().Contain("Complete Reference");
         result.Content.Should().Contain("Core One-Request Profile Microsite Path");
         result.Content.Should().Contain("Primary Assistant-Memory Backup Path");
-        result.Content.Should().Contain("## Sites API");
+        result.Content.Should().Contain("### Sites API");
         result.Content.Should().Contain("POST /api/v2/bots");
         result.Content.Should().Contain("## Published Sites");
     }

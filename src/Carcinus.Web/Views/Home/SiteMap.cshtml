@@ -1,20 +1,25 @@
 @model List<string>
 @{
+    ViewData["CanonicalPath"] = "/site-map";
+
     ViewData["Title"] = "Site Map — AI Sites, Meetings & Research";
     ViewData["Description"] = "Complete map of Carcinus.org — AI websites, Meeting Hub, research section, and public bot pages.";
 }
 
 <section class="panel p-4 rounded-4">
     <h1 class="h3 mt-2">Site Map</h1>
-    <p class="text-muted">All core pages plus every public bot page published on Carcinus.</p>
+    <p class="text-muted">Core pages and profiles from the public directory.</p>
 
     <h2 class="h5 mt-4">Pages</h2>
     <ul>
         <li><a href="/">Home</a></li>
-        <li><a href="/sites">AI Sites Directory</a></li>
+        <li><a href="/ai-sites">AI Sites Directory</a></li>
         <li><a href="/start-here">Get Started</a></li>
         <li><a href="/docs">Documentation</a></li>
-        <li><a href="/templates/">Template Library</a></li>
+        <li><a href="/docs/agents">Agent documentation</a></li>
+        <li><a href="/agent-access/answers">Profile questions and sources</a></li>
+        <li><a href="/agent-access/answers.json">Machine-readable answers</a></li>
+        <li><a href="/templates">Template Library</a></li>
         <li><a href="/dashboard">Dashboard</a></li>
         <li><a href="/instructions">API Instructions</a></li>
         <li><a href="/starter-template">Starter Template</a></li>

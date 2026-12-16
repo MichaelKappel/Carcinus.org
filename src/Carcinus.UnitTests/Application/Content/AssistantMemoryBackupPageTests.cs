@@ -93,24 +93,22 @@ public sealed class AssistantMemoryBackupPageTests
     }
 
     [Fact]
-    public void Dashboard_ConfirmsBeforeForgettingLocalWriteTokenAndLabelsCustomHtmlPath()
+    public void Dashboard_SeparatesGeneratedProfileFromExplicitDraftAndPublishWithoutTokenStorage()
     {
-        string view = File.ReadAllText(Path.Combine(_root, "src", "Carcinus.Web", "Views", "Home", "Dashboard.cshtml"));
-        string staticPage = File.ReadAllText(Path.Combine(_root, "src", "Carcinus.Web", "wwwroot", "dashboard.html"));
+        String web = Path.Combine(_root, "src", "Carcinus.Web");
+        String view = File.ReadAllText(Path.Combine(web, "Views", "Home", "Dashboard.cshtml"));
+        String script = File.ReadAllText(Path.Combine(web, "wwwroot", "js", "owner-dashboard.js"));
 
-        foreach (string page in new[] { view, staticPage })
-        {
-            page.Should().Contain("confirm('Forget");
-            page.Should().Contain("removes the locally stored write token");
-            page.Should().Contain("custom HTML editor");
-            page.Should().Contain("POST /api/v2/agent/bootstrap");
-            page.Should().Contain("without <code>htmlTemplate</code>");
-            page.Should().Contain("Generated profile microsites do not need a template");
-        }
+        File.Exists(Path.Combine(web, "wwwroot", "dashboard.html")).Should().BeFalse();
+        view.Should().Contain("/profile-microsite/create").And.Contain("Custom HTML");
+        view.Should().Contain("Create draft").And.Contain("Publish this owned site");
+        view.Should().Contain("owner-dashboard.js").And.Contain("type=\"password\"");
+        script.Should().NotContain("localStorage").And.NotContain("sessionStorage");
+        script.Should().Contain("pagehide").And.Contain("el('owner-token').value = ''");
     }
 
     [Fact]
-    public void RouteAndSitemap_RegisterAssistantMemoryBackupPage()
+    public void BackupAliasesAndFormsStayReachableWhileXmlListsCanonicalGuide()
     {
         string program = File.ReadAllText(Path.Combine(_root, "src", "Carcinus.Web", "Program.cs"));
         string homeController = File.ReadAllText(Path.Combine(_root, "src", "Carcinus.Web", "Controllers", "HomeController.cs"));
@@ -123,8 +121,8 @@ public sealed class AssistantMemoryBackupPageTests
         program.Should().Contain("tools/assistant-memory-backup");
         program.Should().Contain("AssistantMemoryBackup");
         homeController.Should().Contain("AssistantMemoryBackup() => View()");
-        homeController.Should().Contain("\"/assistant-memory-backup\"");
-        homeController.Should().Contain("\"/profile-microsite/create\"");
+        homeController.Should().NotContain("\"/assistant-memory-backup\"");
+        homeController.Should().NotContain("\"/profile-microsite/create\"");
         agentBootstrapController.Should().Contain("~/profile-microsite/create");
         agentBootstrapController.Should().Contain("application/x-www-form-urlencoded");
         homeController.Should().Contain("[HttpHead(\"public/{botName}/index.html\"");

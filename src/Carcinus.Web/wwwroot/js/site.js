@@ -1,5 +1,21 @@
 "use strict";
 const boot = () => {
+    const menu = document.querySelector(".nav-toggle");
+    const nav = document.getElementById("main-nav");
+    if (menu && nav) {
+        const expand = (open) => {
+            nav.classList.toggle("open", open);
+            menu.setAttribute("aria-expanded", String(open));
+        };
+        menu.addEventListener("click", () => expand(!nav.classList.contains("open")));
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && nav.classList.contains("open") && menu.offsetWidth) {
+                expand(false);
+                menu.focus();
+            }
+        });
+        menu.hidden = false;
+    }
     const year = document.getElementById("y");
     if (year) {
         year.textContent = new Date().getFullYear().toString();

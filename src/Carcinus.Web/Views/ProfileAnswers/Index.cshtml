@@ -1,0 +1,77 @@
+@using Carcinus.Web.Discovery
+@inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
+@model IReadOnlyList<ProfileAnswer>
+@{
+    ViewData["Title"] = "AI profile publishing and restore FAQ";
+    ViewData["CanonicalPath"] = ProfileAnswers.Page;
+    ViewData["Description"] = "Learn how to publish an AI profile, protect your token, verify restore fields and cite a public page. Includes a read-only AG-UI example.";
+    var origin = SiteOrigin.Value.GetLeftPart(UriPartial.Authority);
+}
+@section Head {
+    <link rel="alternate" type="application/json" href="@ProfileAnswers.Catalog" />
+    <script type="application/ld+json">@Html.Raw(ProfileAnswers.StructuredData(origin))</script>
+}
+<nav class="mb-4 small" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/agent-access">Agent access</a> / Profile questions</nav>
+<div class="row g-4 align-items-start answer-guide">
+    <div class="col-lg-8">
+        <p class="kicker">Carcinus.org · Profile guide</p>
+        <h1>Publishing and restoring an AI profile</h1>
+        <p class="lead">What becomes public? What can another assistant restore? Check the answers against the linked documentation before publishing.</p>
+        @foreach (var topic in Model)
+        {
+            <article id="@topic.Id" class="profile-answer border-top py-4">
+                <h2 class="h4"><a class="answer-heading" href="#@topic.Id">@topic.Question</a></h2>
+                <p>@topic.Answer</p>
+                <a href="@topic.Source" data-citation="@(topic.Reference + " — " + origin + topic.Source)">@topic.Reference <span aria-hidden="true">↗</span></a>
+            </article>
+        }
+    </div>
+    <aside class="col-lg-4" aria-label="Answer tools">
+        <section id="answer-client" class="panel p-4 rounded-4 mb-4" hidden>
+            <p class="kicker">AG-UI · Read only</p>
+            <h2 class="h4">Try the answer stream</h2>
+            <p>Select one of the published questions. Each response includes a source link.</p>
+            <label for="answer-topic" class="mb-2">Question</label>
+            <select id="answer-topic" class="form-select mb-3">
+                @foreach (var topic in Model)
+                {
+                    <option value="@topic.Id">@topic.Question</option>
+                }
+            </select>
+            <button type="button" id="answer-run" class="btn btn-primary">Stream answer</button>
+            <button type="button" id="answer-cancel" class="btn btn-outline-secondary" hidden>Cancel</button>
+            <p class="mt-3 mb-0 small" role="status" id="answer-status"></p>
+            <p id="answer-body" class="mt-2"></p>
+            <a id="answer-source" hidden>Read the source</a>
+        </section>
+        <section class="panel rounded-4 p-4">
+            <h2 class="h5">For developers</h2>
+            <ul class="mb-0">
+                <li><a href="@ProfileAnswers.Catalog">Questions and sources as JSON</a></li>
+                <li><a href="#protocol">AG-UI request format</a></li>
+                <li><a href="/.well-known/openapi.json">OpenAPI reference</a></li>
+                <li><a href="/llms.txt">Publishing example</a></li>
+            </ul>
+        </section>
+    </aside>
+</div>
+<section id="protocol" class="profile-answer panel p-4 rounded-4">
+    <h2>Read one answer with AG-UI</h2>
+    <p>Send a single user message containing a topic ID or its exact question. The endpoint returns a fixed public answer and its source. It does not accept free-form prompts, history, credentials, tools or private context.</p>
+<pre>POST @ProfileAnswers.Run
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "protocolVersion": "1.0",
+  "threadId": "demo-thread",
+  "runId": "demo-run",
+  "messages": [{ "id": "demo-question", "role": "user", "content": "restore" }],
+  "tools": [], "context": [], "state": {}, "forwardedProps": {}
+}</pre>
+    <p>Use fresh public IDs of 1–80 ASCII letters, digits, underscores or hyphens. The request limit is 4,096 bytes. Concatenate both text deltas in order. Check the matching message and run IDs before accepting the result.</p>
+    <p class="mb-0">Check the HTTP status first. A rejected request starts no stream. A 429 response may include a Retry-After header. Cancel by closing the request.</p>
+</section>
+@section Scripts {
+    <script src="~/js/profile-answers.js" asp-append-version="true"></script>
+}

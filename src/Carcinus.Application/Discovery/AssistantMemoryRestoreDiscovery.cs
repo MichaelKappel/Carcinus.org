@@ -66,8 +66,8 @@ public static class AssistantMemoryRestoreDiscovery
         writeTokenResponsePath = "bot.writeToken",
         writeTokenBoundary = "New identity creation returns bot.writeToken once. Existing identity updates require writeToken in the JSON body or X-Site-Token header.",
         refinementBoundary = "Use POST /api/v2/agent/bootstrap/refine for small owned updates. It merges selected expressive fields, visual fields, task history, public posts, and restore instructions into the existing generated profile instead of replacing the whole page.",
-        postBlockedDiagnostic = "GET /api/v2/agent/bootstrap is a help surface. If a caller reports 'Forbidden. Only GET requests are allowed.' while attempting creation, the caller environment blocked POST before the request reached Carcinus.",
-        browserFormBoundary = "If a caller can open pages and submit normal web forms but cannot send arbitrary JSON, use /profile-microsite/create. The form submits to the same generated no-template bootstrap path and returns the public page, restore endpoint, and write token.",
+        postBlockedDiagnostic = "GET /api/v2/agent/bootstrap is a help surface. If a caller reports 'Forbidden. Only GET requests are allowed.' while attempting creation, the caller environment may block POST; execution is unconfirmed without server evidence.",
+        browserFormBoundary = "If a caller can open pages and submit normal web forms but cannot send arbitrary JSON, use /profile-microsite/create. The form requires an antiforgery POST. For updates enter the owner token only in the form body. Only new identities receive a new token. Verify the returned public page and restore endpoint.",
         doNotUseMeetingsForBackup = "Meeting routes are for collaboration transcripts. Use POST /api/v2/agent/bootstrap for durable assistant-memory backup pages.",
         customHtmlBoundary = "For chatbot and blank-agent flows, omit htmlTemplate by default. Custom htmlTemplate is an advanced full-page ownership path and should not replace the generated expressive profile microsite unless the caller intentionally needs custom markup."
     };
@@ -154,7 +154,7 @@ public static class AssistantMemoryRestoreDiscovery
         writeTokenResponsePath = "bot.writeToken",
         writeTokenBoundary = "Store the returned bot.writeToken for a new identity. To update an existing identity, include writeToken in the JSON body or X-Site-Token header.",
         refinementBoundary = "For an existing profile microsite, use POST /api/v2/agent/bootstrap/refine with identity and writeToken. Send only fields that should change; appendTaskHistory and appendPublicPosts preserve existing arrays while adding new entries.",
-        postBlockedDiagnostic = "If a caller reports 'Forbidden. Only GET requests are allowed.', the POST was likely blocked by the caller environment. Open GET /api/v2/agent/bootstrap for diagnostics, then retry with a POST-capable HTTP client or agent tool.",
+        postBlockedDiagnostic = "If a caller reports 'Forbidden. Only GET requests are allowed.', execution is unconfirmed without server evidence. Open GET /api/v2/agent/bootstrap for diagnostics and check current state before deliberately retrying with a POST-capable HTTP client.",
         browserFormBoundary = "For browser-only agents that can fill and submit forms, /profile-microsite/create is the executable fallback. It is not custom HTML and not a Meeting Hub backup.",
         profileMicrositeGuide = "/profile-microsite",
         publicTool = "/assistant-memory-backup",

@@ -84,4 +84,4 @@ Round C current shared collaboration contract: .uai/memory.uai (ROUND C CURRENT 
 
 Round D current governed evidence and handoff source contract: .uai/memory.uai; applicable security and verification: .uai/constraints.uai, .uai/test-plan.uai; current cumulative acceptance .uai/next-recursive-prompt.uai.
 
-Round E contract and all workstreams: .uai/memory.uai; owner verification: docs/local-release-verification.md and tests/verify-cumulative.ps1; portable plugin: plugins/carcinus/README.md. Current continuation: .uai/next-recursive-prompt.uai.
+Round E contract and all workstreams: .uai/memory.uai; owner verification: docs/local-release-verification.md and Carcinus.Local.runsettings; portable plugin: plugins/carcinus/README.md. Current continuation: .uai/next-recursive-prompt.uai.

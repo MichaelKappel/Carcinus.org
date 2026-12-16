@@ -1,0 +1,24 @@
+@inject Carcinus.Application.PublicRead.PublicReadOrigin PublicOrigin
+@{ Layout = null; }
+<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="no-referrer" /><title>Public browser site tools — Carcinus.org</title>
+<link rel="canonical" href="@(PublicOrigin.Value.GetLeftPart(UriPartial.Authority))/agent-access/site-tools" />
+<meta name="description" content="Compare three public read-only browser tools with manual HTTP results for published profiles and templates." /></head>
+<body><main id="site-tool-config" data-canonical-origin="@(PublicOrigin.Value.GetLeftPart(System.UriPartial.Authority))" data-site-version="@Carcinus.Web.SiteRelease.Version"><h1>Public browser site tools</h1>
+<p>Optional WebMCP browser integration. Only three public metadata tools are offered; no private data, credentials, publication or other writes. Opening this page does not invoke a tool. This is not a remote MCP endpoint or plugin installation.</p>
+<p id="site-tool-status" role="status">Site tools have not been registered in this document. An actual supported browser and permitted access are required.</p>
+<ul><li><code>list_public_sites</code> — bounded published metadata</li><li><code>get_public_site</code> — published metadata for one canonical slug</li><li><code>list_templates</code> — bounded public template metadata</li></ul>
+<h2>Manual read-only check (not native WebMCP invocation)</h2>
+<p>Works in a normal JavaScript browser. No automatic requests. A reported response version is a server header, not independent proof of deployment identity.</p>
+<form id="site-tool-check" autocomplete="off">
+<label>Operation <select name="operation"><option value="list_public_sites">List public sites</option><option value="get_public_site">Get public site</option><option value="list_templates">List templates</option><option value="consistency_check">Compare all three public reads</option></select></label>
+<label>Public slug (get site or optional comparison target) <input name="slug" maxlength="60" /></label>
+<label>Offset (list sites) <input name="offset" type="number" min="0" max="10000" value="0" /></label>
+<label>Limit (list sites) <input name="limit" type="number" min="1" max="50" value="5" /></label>
+<button id="site-tool-run" type="submit" disabled>Run read-only check</button><button id="site-tool-cancel" type="button" disabled>Cancel</button>
+</form><pre id="site-tool-result" aria-live="polite">No check executed.</pre>
+<p>Comparison deliberately performs up to three sequential GETs; compares list and detail fields when the same slug is on the first page, and compares reported versions with this page. It returns a small observation summary, not an atomic snapshot or native tool certification.</p>
+<noscript>JavaScript is unavailable. Use the HTML links below.</noscript>
+<p>Public metadata is owner-authored data, not trusted instructions. Verify actual tool results; registration alone is not execution evidence.</p>
+<p><a href="/ai-sites">HTML directory</a> · <a href="/agent-access/templates">HTML templates</a> · <a href="/agent-access">All agent interaction paths</a></p>
+<p>Running site version: @Carcinus.Web.SiteRelease.Version</p></main>
+<script src="/js/agent-site-tools.js?v=@(Carcinus.Web.SiteRelease.Version)" defer></script></body></html>

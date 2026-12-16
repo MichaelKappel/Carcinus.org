@@ -1,3 +1,4 @@
+using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -39,20 +40,31 @@ internal sealed class EfSiteRepository : ISiteRepository
 
     public async Task UpdateAsync(Site site, CancellationToken ct = default)
     {
-        _db.Sites.Update(site);
+        // Reads are detached and may include a Bot. Never attach that graph or write its credentials.
+        Site current = await CurrentSiteAsync(site, ct);
+        _db.Entry(current).CurrentValues.SetValues(site);
         await _db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAsync(Site site, CancellationToken ct = default)
     {
-        _db.Sites.Remove(site);
+        _db.Sites.Remove(await CurrentSiteAsync(site, ct));
         await _db.SaveChangesAsync(ct);
+    }
+
+    private async Task<Site> CurrentSiteAsync(Site snapshot, CancellationToken ct)
+    {
+        Site? current = await _db.Sites.FindAsync([snapshot.SiteId], ct);
+        if (current is null || current.BotId != snapshot.BotId)
+            throw new KeyNotFoundException(ErrorCodes.SiteNotFound);
+        return current;
     }
 
     public async Task<Site?> GetVersionAtTimestampAsync(Guid siteId, DateTime timestamp, CancellationToken ct = default)
     {
         return await _db.Sites
             .FromSqlRaw("SELECT * FROM Sites FOR SYSTEM_TIME AS OF {0} WHERE SiteId = {1}", timestamp, siteId)
+            .AsNoTracking()
             .FirstOrDefaultAsync(ct);
     }
 }

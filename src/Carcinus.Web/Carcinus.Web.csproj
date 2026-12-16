@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="PublicReleaseHistory.json" LogicalName="Carcinus.Web.PublicReleaseHistory.json" />
+    <Content Update="PublicReleaseHistory.json" CopyToPublishDirectory="Never" CopyToOutputDirectory="Never" />
     <Content Update="appsettings.*.json;wwwroot/public/carcinus/web.config" CopyToPublishDirectory="Never" />
     <ProjectReference Include="..\Carcinus.Application\Carcinus.Application.csproj" />
     <ProjectReference Include="..\Carcinus.Infrastructure\Carcinus.Infrastructure.csproj" />

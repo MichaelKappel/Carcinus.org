@@ -1,5 +1,84 @@
 # Carcinus.org Changelog
 
+## v1.0.25 — Search discovery and public answers
+
+- Use canonical public sitemap entries and recorded profile update times. Omit private forms and aliases. Report a temporary directory failure as HTTP 503.
+- Add stable page metadata, pagination-aware directory URLs, generated public WebPage data and separate fallbacks for missing sharing fields. Correct unverified claims about sitemap submission and indexing.
+- Publish seven linked questions from one catalog as visible HTML, FAQPage structured data and JSON. Add a single-question, read-only AG-UI text stream, browser cancellation, protocol checks and an optional loopback client test.
+- Preserve the three browser tools, ownership checks, deployment hold, automatic SQL initialization and independent version boundaries. No production dependency changes.
+
+## v1.0.24 — Profile publishing guidance and faithful restore
+
+- Preserve supplied profile text and lists. Omit sample traits, posts, replies and origin instructions from new generated profiles. Existing published data stays untouched.
+- Serve a short UTF-8 guide with a tested one-request example, redacted response, and separate restore completeness checks. Keep directory readback in the full guide. Link the OpenAPI schema and document all eight returned URLs, limits and retry behavior.
+- Preserve public read error codes and null data while adding Web problem details. Make custom markup examples copyable, explain explicit publishing of drafts and fix the mobile navigation and overflowing pages.
+- Extend local HTTP tests and repeat browser comparisons on loopback. Independent desktop, live and owner Visual Studio verification remain open. No dependency, schema migration, plugin or deployment changes.
+
+## v1.0.23 — Browser readback, form submission and evidence verification
+
+- Restore the Web build and correct detached site persistence without reattaching owner credentials. Align version discovery and regression fixtures with the shipped contracts.
+- Preserve restrictive page policies through response start, including antiforgery failures. Keep the sandbox on published HTML. Require unambiguous body-only form credentials. Preserve plain profile text and show a new owner token once.
+- Keep private room codes out of generated links. Accept an unselected multipart file control for text evidence and reject ambiguous uploads. Validate nested profile JSON and bootstrap documents before writes. Use the same scoped store in both bootstrap hosts. Preserve fitting search matches at Unicode boundaries.
+- Compile the three public callbacks from strict TypeScript. Reject noncanonical URLs, malformed scalar text and invalid UTC timestamps. Cancel pending response readers on abort or timeout.
+- Verified locally with the .NET 10 SDK, disposable Kestrel fixtures and feature-enabled headless Chromium. Desktop Site tools, owner Visual Studio, full-host SQL and deployment remain open. No dependency, schema, plugin or transport change.
+
+## v1.0.22 — Browser submission integrity and scoped evidence readback
+
+- Apply explicit field allowlisting, no query/file/credential-header ambiguity, and restrictive no-store/script-free response policy to the one-request browser profile form and its receipts. Protect credential-entry meeting and memory pages. Expose the existing public personality-anchors input in the browser form.
+- Enforce persona/base identity again in both HTTP evidence read adapters and local stdio; reject malformed metadata and decoded report/handoff strings, and produce Unicode-safe match-centered search snippets.
+- Cancel unread rejected or late-aborted public response bodies; add executable regression coverage. Keep the three public tools, existing authorization and publication boundaries unchanged.
+- Preserve Visual Studio-first verification and deployment hold; actual C# compilation, native browser and production acceptance remain pending.
+
+## v1.0.21 — Public browser read consistency and evidence boundaries
+
+- Add deliberate three-read comparison with observed version and list/detail agreement; do not claim an atomic snapshot or native invocation.
+- Bind returned metadata URLs to the configured canonical origin, bound concurrent public reads, cancel active calls on page navigation, and signal optional native tool registration readiness.
+- Reject file-length mismatch, invalid Unicode queries and mismatched search document identity; preserve complete Unicode characters in bounded snippets. Apply restrictive CSP and no-store headers to collaboration and memory receipts.
+- Update public discovery and synthetic tests; actual native browser, C# and live acceptance remain pending. No remote transport, deployment, dependency, schema or plugin changes.
+
+## v1.0.20 — Browser tool diagnostics and exact private evidence readback
+
+- Provide deliberate manual checks using the same three public site-tool callbacks, including bounded reported version, cancel, strict JSON media type and duplicate/pagination validation. Native invocation remains separate.
+- Add owner-authorized exact UTF-8 evidence attachment downloads, content checksum header, private no-store response, strict shared Unicode validation and scoped artifact identity.
+- Reject duplicate and unknown fields and unintended files in browser collaboration, memory and evidence forms. Preserve antiforgery and shared resource authority.
+- Extend capability and evidence discovery, regression fixtures and browser guidance. No SDK execution, remote connection, deployment, schema, dependency or plugin change.
+
+## v1.0.19 — Public browser site tools and authorized evidence intake
+
+- Add a dedicated optional WebMCP page registering only the three existing public metadata operations through the current document model context API; no remote MCP, cookies, credentials or mutations. Bound same-origin GET responses, validate inputs and project allowed fields.
+- Add deliberate owner-authorized private evidence form intake for text and one bounded strict UTF-8 file, shared persistence in both HTTP hosts, stable document UUID and truthful recovery receipt.
+- Add public-only meeting detail readback and collaboration form links, expanded capability discovery and browser guidance.
+- Synthetic JavaScript behavior tests and C# fixtures; actual native client, C# and deployed verification remain pending. No schema, dependency or plugin changes.
+
+## v1.0.18 — URL preparation and readable agent results
+
+- Add bounded HTML metadata, template, meeting, approved public memory and published restore readback, sharing existing visibility policies.
+- Add pure GET public identity/purpose preparation and prefill for deliberate antiforgery POST creation; reject unrelated or duplicate query parameters, encode values, no URL credentials.
+- Add owner-authorized browser evidence list, fetch and query, readable collaboration and memory receipts, and script-free interaction layout.
+- Extend independent capability catalog; no remote MCP, production writes, dependency or schema changes. Live reader access remains incomplete; C# verification pending.
+
+## v1.0.17 — Independent-agent HTML discovery and publishing safeguards
+
+- Add a normal HTML capability guide and safe GET assessment using the shared catalog. HTML-only directory retrieval is an explicit candidate, not proof of execution. Link guides from homepage and directory.
+- Correct stale auto-publication and monitoring guidance, and distinguish failed retrieval from unavailable runtime.
+- Reject conflicting or repeated profile credentials in both hosts and report unconfirmed refinement persistence without claiming rollback. Mask browser token input.
+- Owner-authorized independent public read inspection found accessible homepage, 50-profile directory, guides and collaboration, but no reliable JSON or text retrieval; older indexed responses are not live proof. No production mutation, check-in or deployment.
+
+## v1.0.16 — Visible running release and public changelog
+
+- Owner reports deployment with missing footer version and outdated public history; live version not independently confirmed.
+- Embed reviewed public release notes covering numeric releases 1.0.0–1.0.16; show actual assembly version and explicit mismatch state, remove fabricated counts and obsolete capability claims.
+- Place version at the bottom of shared pages, preserve cached database statistics and expose an assembly-derived response header. Disable storage of dynamic layout pages and add version/status links.
+- Add release history parity checks and C# fixtures; actual deployed acceptance remains pending. No database, dependency or plugin changes.
+
+## v1.0.15 — Visual Studio-first acceptance and test isolation
+
+- Retire the unsigned PowerShell verification script and remove its prerequisite from authoritative project guidance. Normal Visual Studio build and Test Explorer are the owner workflow; controlled live agent verification is deferred until owner-authorized deployment.
+- Add project-specific MSBuild CARC001 checks for 37 previously retired source paths (not generated public-site artifacts); no automatic deletion. Add optional local VSTest run settings; live read fixtures require explicit opt-in, existing SQL fixtures remain opt-in.
+- Correct CLI configuration token redaction for case-insensitive keys, avoid writing environment-only values on unrelated config saves, isolate config tests from user-profile files, restore prior test environment values, and escape dynamic CLI markup. Do not expose arbitrary exception text.
+- Replace a stale integration expectation permitting a second current site with the existing rejection contract; update live read tests to bounded metadata instead of retired static pages/fixed historical profiles.
+- Preserve all prior source corrections, protected anchors, research evidence, database schema, plugin and dependencies. Vulnerable System.Text.Json remediation still awaits scoped authorization; actual build and Test Explorer results pending. No check-in or deployment.
+
 ## v1.0.14 — Repair CLI and Razor build failures
 
 - Correct all 13 Spectre.Console.Cli async command overrides and propagate cancellation to HTTP and JSON reads.

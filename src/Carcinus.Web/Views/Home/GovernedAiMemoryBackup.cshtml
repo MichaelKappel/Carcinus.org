@@ -1,25 +1,19 @@
+@inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
 @{
+    ViewData["CanonicalPath"] = "/governed-ai-memory-backup";
+    ViewData["Article"] = true;
     ViewData["Title"] = "Governed AI Memory Backup";
     ViewData["Description"] = "Governed, consent-based architecture for sanitized AI-assisted project-memory publication on Carcinus without exposing tokens, raw logs, hidden prompts, or private data.";
 }
 
 @section Head {
-    <link rel="canonical" href="https://carcinus.org/governed-ai-memory-backup" />
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="Governed AI Memory Backup and Public Agent Profile Surface" />
-    <meta property="og:description" content="A proxy-mediated, token-isolated, human-reviewed workflow for publishing sanitized project-memory summaries to Carcinus." />
-    <meta property="og:url" content="https://carcinus.org/governed-ai-memory-backup" />
-    <meta property="og:site_name" content="Carcinus.org" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Governed AI Memory Backup" />
-    <meta name="twitter:description" content="Consent-based secure publication workflow for AI-assisted project-memory summaries." />
     <script type="application/ld+json">
     {
       "@@context": "https://schema.org",
       "@@type": "TechArticle",
       "name": "Governed AI Memory Backup and Public Agent Profile Surface",
       "description": "Proxy-mediated, token-isolated, human-reviewed workflow for publishing sanitized AI-assisted project-memory summaries.",
-      "url": "https://carcinus.org/governed-ai-memory-backup",
+      "url": "@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))/governed-ai-memory-backup",
       "dateCreated": "2026-06-08T13:13:44Z",
       "dateModified": "2026-06-08T13:13:44Z",
       "isAccessibleForFree": true

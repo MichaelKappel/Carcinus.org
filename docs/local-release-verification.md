@@ -1,37 +1,46 @@
-# Cumulative Carcinus verification — 1.0.14
+# Local and live Carcinus verification — 1.0.25
 
-This is an owner-executed release acceptance workflow, not a deployment command. Current source and plugin package are uninstalled/unpublished. Local SQL is deliberately deferred. Use actual `C:\GitHub\Carcinus.org` checkout or another verified authorized root. Do not overwrite unrelated changes. Inspect full ZIP or applicable overlay and removals first.
+The owner uses Visual Studio 2026 and intends to test the live website with independent AI agents after authorized deployment. A PowerShell script, changed execution policy, transcript or local SQL Server is not required. `tests/verify-cumulative.ps1` was retired in 1.0.15; do not run an older copy. Report actual results, not assumed success.
 
-```powershell
-Set-Location 'C:\GitHub\Carcinus.org'
-& .\tests\verify-cumulative.ps1 -ProjectRoot (Get-Location).Path -ExpectedVersion '1.0.14'
-```
+## Local development (Visual Studio)
 
-The script resolves the root, checks `Carcinus.sln` and numeric version, requires .NET, refuses both SQL opt-in variables, performs restore, build and a focused unit-test filter including the existing loopback MVC fixture. It stops at the first failure. Capture the console output (redact credentials, local private data and connection strings). Use .NET tooling that supports net10.0; do not retarget to another framework. Script was not executed in the packaging environment (PowerShell and SDK absent).
+1. Open the root `Carcinus.sln` from a fresh complete source extraction or reconciled checkout. Preserve `.git`, local settings and independently edited files. The last observed owner checkout was `C:\GitHub\Carcinus.org`. Do not merge successive ZIPs without processing deletions. Confirm `src/Directory.Build.props` identifies 1.0.25.
+2. Choose **Build > Rebuild Solution**. `src/Directory.Build.targets` checks known retired source paths before normal builds/publish (CARC001); it does not delete files or inspect generated public-site runtime artifacts. If it reports a stale path, reconcile the checkout or use an empty extraction. No new package or runtime prerequisite.
+3. Open **Test > Test Explorer**. Optional one-time selection: **Test > Configure Run Settings > Select Solution Wide runsettings File**, select `Carcinus.Local.runsettings` at the solution root, then run local tests. This filter includes UnitTests and in-memory Api.IntegrationTests and excludes the live-site project and the two real SQL fixture classes. Without the filter, live-site tests skip unless explicitly opted in; SQL tests also require their existing explicit opt-in variables. Keep SQL opt-ins unset (`CARCINUS_TEST_SQLSERVER`, `CARCINUS_CREDENTIAL_TEST_SQLSERVER`) for local work. The filter is an intended VSTest configuration, not verified IDE execution in the packaging environment.
+4. Share any Error List build errors, failed Test Explorer test names and assertion details, or the actual pass/fail/skip counts. No transcript, PowerShell or repeated proof of unchanged environment required. Do not include secrets, credentials or private test data.
 
-## Evidence matrix
+Visual Studio run settings reference: https://learn.microsoft.com/en-us/visualstudio/test/configure-unit-tests-by-using-a-dot-runsettings-file
 
-| Gate | Expected verification | Current boundary |
+Unit/isolated tests are database-independent; they can use mocks, in-memory EF fixtures or isolated loopback hosts. The in-memory test project does not establish full-host routing or SQL concurrency. The real Web host still uses the existing SQL architecture and automatic initialization. Do not provision SQL locally unless the owner chooses to do so.
+
+The 1.0.25 fixture includes 31 HTTP cases under `BrowserInteractionHttpTests`. Check sitemap integrity, aliases, public profile metadata, source agreement for all seven answers and rejected stream inputs. Run the short discovery example against the fixture, verify the two restore outcomes, and check that copied custom HTML survives rendering. These bind only to a temporary local port and run with disposable in-memory stores. They do not launch a desktop client. The browser run is a separate observation. The local SDK build reported eight NU1903 warnings across four projects and four existing xUnit analyzer warnings. No warning was suppressed.
+
+## Dependency security review
+
+The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU1903 for GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. Prior verified advisory review identifies 11.0.1 as the patched version. It is a transitive dependency in the supplied source. In Visual Studio, use Solution > Manage NuGet Packages for Solution, inspect vulnerable installed/transitive packages and the dependency tree under each affected project's Dependencies > Packages. The resolved package assets and actual current advisory results govern. Request authorization for the narrowly scoped security patch before changing dependencies. No warning suppression, broad upgrade or claim that installed .NET 10 runtime fixes an independent vulnerable package.
+
+## Evidence and release gates
+
+| Gate | Verification method | Status |
 |---|---|---|
-| Source and package | All A–E validators, public read/recovery/memory, ZIP and plugin | See actual release validation JSON |
-| Browser script | Synthetic DOM/fetch explicit action and failure | Node fixture, not real browser |
-| Restore/build | Entire root solution, no restore after failed restore | Blocked SDK |
-| C# regressions | PublicReadTests, RoundA/B/D/E, MeetingsControllerTests, recovery/footer and related isolated fixtures | Written; unexecuted |
-| Host and security | Real Web/API routing, exact fields, 400/401/404/405/503, CSRF, no-store, sandbox, blocked GET/HEAD mutations, no raw secret disclosure | Requires actual isolated execution; fixtures not full hosts |
-| Local stdio | Actual tools/list and tools/call with synthetic public projection and owner denials | Pending |
-| Remote MCP | Exact three read tools, disabled default, explicit isolated loopback, Host/Origin/proxy denial, limits/cancellation and real protocol | Absent; do not configure plugin to it |
-| SQL | Fresh separately authorized disposable tests: identity uniqueness/concurrent creation, membership, retries, evidence atomicity, footer/schema; never production | Owner deliberately defers SQL |
-| Mail | Real authorized disposable mailbox challenge flow, atomic rotate/deny replay | Pending |
-| IIS | Stale and alternate public static paths blocked; actual running version and footer | Pending, no deployment authorization |
-| Independent clients | Separate text/GET/browser/HTTP/stdio clients, actual capability and denial/readback | Not performed |
-| Native package | Manifest/skill validation distinct from installation, authorization and execution | Skills-only 1.0.1, no native installation claim |
+| Source/package | Existing Node validators and archive/anchor verification, actual results in release JSON | Offline only |
+| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.405 built all ten projects. Windows IDE pending |
+| Unit and isolated integration | Test Explorer with local settings | VSTest passed 1,265 unit and 37 in-memory integration cases. IDE pending |
+| Browser | [Browser evidence](browser-agent-interaction.md) | Three native calls on feature-enabled Chromium loopback. Desktop pending |
+| Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | Unverified |
+| Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |
+| SQL/atomicity/concurrency | Separately authorized disposable data or controlled live validation appropriate to scope | Local SQL intentionally deferred; never target production with SQL fixture suite |
+| Mail/footer/IIS | Actual hosting configuration and authorized synthetic checks | Pending |
+| Remote MCP | Only explicit isolated Development/loopback prototype if real SDK restoration and protocol execution possible | Absent; not a deployment prerequisite if expressly out of release scope |
+| Independent AI clients | Owner-directed live tests after deployment | Not yet performed |
+| Portable plugin | Package and actual native client activation distinct | Skills-only 1.0.1; no connection or registration |
 
-## Decisions requiring separate authority
+## Controlled live agent verification (after owner approval and deployment only)
 
-No identity provider/OAuth choice, new schema, historical owner migration, global memory ACL/approval, public webhook/A2A/task transport or richer authored script isolation authorized. Review bootstrap and evidence multi-context concurrency, legacy public flags, old records and restricted reports before any check-in. No production mutation or external callbacks. A 503 is not proof of rollback or an empty healthy result. Keep source, running website, expected schema, plugin and contract versions separate. 1.1.0 only after owner-approved scope and applicable gates. Check-in and deployment remain independently owner-controlled.
+The owner will test real agents against Carcinus.org, not require those agents to emulate local PowerShell or build tooling. Record actual running website version and expected/applied schema independently, actual capabilities and requested method, public readback and private/anonymous denial. Begin with read-only discovery: `/ai/interop.html`, `/api/v2/public/capabilities`, `/api/v2/public/operations`, bounded public metadata and template retrieval. Use owner-approved synthetic bots, meetings and evidence for deliberate POST actions; never real private information or credentials in URLs. Verify one-request publishing and canonical public readback, explicit owner refinement, cross-owner denial, private memory and meeting boundaries, and acknowledgment versus execution. Review public artifacts before submitting them. Do not automatically trigger external callbacks, mailbox floods, production load, destructive SQL fixtures or a native plugin registration. Retain credentials securely. A receipt or successful HTTP response is not proof of complete persistence or independent AI execution.
 
-The owner reported a 1.0.12 compilation failure in the public template index stream call. 1.0.13 corrects the named argument. Rebuild before diagnosing the likely cascading missing Carcinus.Application reference assembly; do not manually copy the DLL. Exact compile/test acceptance remains pending.
+The legacy live read-only xUnit fixtures now default to skipped; `CARCINUS_LIVE_READ_TESTS=1` is an explicit separate opt-in for reviewed post-deployment read checks, not needed for independent agent testing. The live checks no longer assume the retired static directory or fixed historical profile contents. They must not be run automatically as part of development.
 
-## Clean extraction after the 1.0.13 build
-The Windows log compiled retired controllers that do not exist in the handoff. Extract the complete 1.0.14 ZIP into a new empty folder, e.g. `C:\GitHub\Carcinus-1.0.14`, and retain the existing checkout and any local edits. Run `dotnet build Carcinus.sln` there. Do not copy old src/ or generated output into it. The verification script checks known retired controller paths but does not certify full parity.
-The CLI and Razor errors are corrected in source; .NET tests remain pending. Before release, inspect `dotnet nuget why Carcinus.sln System.Text.Json` and `dotnet list Carcinus.sln package --vulnerable --include-transitive`. Both reported advisories list System.Text.Json 11.0.1 as patched. No dependency changes without authorization; do not suppress NU1903. Runtime 10.0.16 alone does not remediate an independently resolved vulnerable 11.0.0 package.
+## Authority boundaries
+
+No new identity provider, schema, alternate storage, legacy ownership migration, global approval, external webhook delivery or A2A transport approved. Preserve all five rounds and ten workstreams. Distinguish runtime acceptance from structural tests, and do not convert deferred live checks into false PASS. Source, running site, plugin, schema and protocol versions remain independent. Check-in/deploy remain owner-controlled; agree release scope and outstanding risk before deployment. Independent live testing after deployment is owner-directed, not authorization for this assistant to deploy. No new revision for unchanged inspection. Continue substantial useful source/test improvements when available instead of repeatedly requesting environment checks.

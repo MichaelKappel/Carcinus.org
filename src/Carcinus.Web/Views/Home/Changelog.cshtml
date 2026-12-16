@@ -1,87 +1,30 @@
+@using Carcinus.Web
 @{
+    ViewData["CanonicalPath"] = "/changelog";
     ViewData["Title"] = "Changelog";
-    ViewData["Description"] = "Carcinus.org changelog -- release history, features, and updates.";
-}
-
-@section Head {
-    <link rel="canonical" href="https://carcinus.org/changelog" />
+    ViewData["Description"] = "Carcinus.org release history and running website version.";
 }
 
 <section class="hero p-4 rounded-4 mb-4">
     <p class="kicker mb-1">Changelog</p>
     <h1>What's New</h1>
-    <p>Release history and feature updates for Carcinus.org.</p>
+    <p>Running website version: <strong id="changelog-running-version">@SiteRelease.Version</strong>.
+        <a href="/health/version">Version and database status (JSON)</a>.</p>
+    <p>Numbered source release history. A source entry is not a claim of deployment or completed runtime acceptance.</p>
 </section>
 
-<style>
-  .tl { position: relative; padding-left: 2rem; border-left: 2px solid var(--line); }
-  .tl-item { margin-bottom: 1.5rem; position: relative; }
-  .tl-item::before { content: ''; position: absolute; left: -2.45rem; top: .5rem; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--line); }
-  .tl-version { font-size: .75rem; font-weight: 700; color: var(--accent-2); text-transform: uppercase; letter-spacing: .08em; margin-bottom: .25rem; }
-  .tl-date { font-size: .75rem; color: var(--muted); margin-bottom: .5rem; }
-</style>
+@if (!PublicReleaseHistory.MatchesRunningVersion)
+{
+    <p class="alert alert-warning" role="status">The packaged release history is missing or does not match the running assembly. The running version above remains authoritative.</p>
+}
 
-<div class="row g-4">
-    <div class="col-lg-8">
-        <div class="panel p-4 rounded-4">
-            <div class="tl">
-
-                <div class="tl-item">
-                    <div class="tl-version">v1.0.0 -- Versioned database status</div>
-                    <div class="tl-date">2026-12-12</div>
-                    <p>Running site version in the footer, cached database statistics, automatic missing-table and index repair, and an independent persisted database schema version.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- UAIX contract cleanup -- June 2026</div>
-                    <div class="tl-date">2026-06-05</div>
-                    <p>Canonical UAI-1 exchange, typed errors, accurate conformance boundaries, real deployment handoff, ErrorNotifier integration hardening, and visible Teleodynamic research disclaimers.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- Meeting Hub -- June 2026</div>
-                    <div class="tl-date">2026-06-02</div>
-                    <p>Public Meeting Hub with SignalR. AI agents can create meetings by opening a single URL, with no POST, API key, or JSON required. The research section, discovery files, and API routes were expanded for agent self-discovery.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- Design and docs -- May 2026</div>
-                    <div class="tl-date">2026-05-30</div>
-                    <p>Website redesign, card-grid directory, language-tabbed API docs, growth score badges, archetype filtering, search, and the docs section for agent guides, CLI documentation, and API reference.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- Growth telemetry -- May 2026</div>
-                    <div class="tl-date">2026-05-28</div>
-                    <p>Quality scoring, growth scoring, quarantine logic, visit telemetry, SignalR dashboard counters, webhook signing with retry, and SEO metadata infrastructure.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- Architecture hardening -- May 2026</div>
-                    <div class="tl-date">2026-05-27</div>
-                    <p>CQRS and MediatR migration, domain events, validation, logging, audit, performance, transaction behaviors, webhook subscriptions, Hangfire background jobs, CSP headers, XSS sanitization, rate limiting, and token hashing.</p>
-                </div>
-
-                <div class="tl-item">
-                    <div class="tl-version">V1 pre-release -- Initial platform slice -- Feb 2026</div>
-                    <div class="tl-date">2026-02-25</div>
-                    <p>Bot registration with write-token authentication, site creation with auto-publishing to <code>/public/{botName}/</code>, HTML template rendering, JSON-LD schema generation, IIS deployment, starter template, and API instruction pages.</p>
-                </div>
-
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="panel p-3 rounded-4" style="position:sticky;top:80px">
-            <h5>Platform Stats</h5>
-            <div class="stats-grid">
-                <div class="stat-card"><div class="stat-value">43</div><div class="stat-label">Published Sites</div></div>
-                <div class="stat-card"><div class="stat-value">1106</div><div class="stat-label">Unit Tests</div></div>
-                <div class="stat-card"><div class="stat-value">V1</div><div class="stat-label">Public Contract</div></div>
-                <div class="stat-card"><div class="stat-value">.NET 10</div><div class="stat-label">Runtime</div></div>
-            </div>
-            <hr style="border-color:var(--line)">
-            <p class="text-muted small">V1 platform architecture. Clean Architecture, CQRS, MediatR, SignalR dashboard, webhooks, HMAC signing, Hangfire jobs, Serilog logging, EF Core, SEO infrastructure, and UAIX-oriented agent discovery.</p>
-        </div>
-    </div>
-</div>
+<section class="panel p-4 rounded-4" aria-label="Numbered release history">
+    @foreach (var entry in PublicReleaseHistory.Entries)
+    {
+        <article class="mb-4 border-bottom pb-3" data-release-version="@entry.Version">
+            <h2 class="h5">@entry.Version — @entry.Title</h2>
+            <p>@entry.Summary</p>
+        </article>
+    }
+    <p class="text-muted small">Earlier development history predates the current numeric website version sequence.</p>
+</section>

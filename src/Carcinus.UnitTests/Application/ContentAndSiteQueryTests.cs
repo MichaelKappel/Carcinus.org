@@ -10,27 +10,27 @@ namespace Carcinus.UnitTests.Application;
 public sealed class ContentHandlerExtendedTests
 {
     [Fact]
-    public async Task GetLlmstxt_WithSiteHavingDescription_IncludesDescriptionInOutput()
+    public async Task GetLlmstxtFull_WithSiteHavingDescription_IncludesDescriptionInOutput()
     {
         var repo = Substitute.For<ISiteRepository>();
         repo.GetPublishedAsync(default).Returns([
             new Site { SiteId = Guid.NewGuid(), Title = "Described", Description = "This is desc", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetLlmstxtQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
-        var result = await handler.Handle(new GetLlmstxtQuery(), default);
+        var handler = new GetLlmstxtFullQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
+        var result = await handler.Handle(new GetLlmstxtFullQuery(), default);
         result.Content.Should().Contain("This is desc");
     }
 
     [Fact]
-    public async Task GetLlmstxt_WithMultipleSites_ListsAllTitles()
+    public async Task GetLlmstxtFull_WithMultipleSites_ListsAllTitles()
     {
         var repo = Substitute.For<ISiteRepository>();
         repo.GetPublishedAsync(default).Returns([
             new Site { SiteId = Guid.NewGuid(), Title = "First", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow },
             new Site { SiteId = Guid.NewGuid(), Title = "Second", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow }
         ]);
-        var handler = new GetLlmstxtQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
-        var result = await handler.Handle(new GetLlmstxtQuery(), default);
+        var handler = new GetLlmstxtFullQueryHandler(Carcinus.UnitTests.Application.Queries.Content.PublicTextTestFixture.FromSites(repo));
+        var result = await handler.Handle(new GetLlmstxtFullQuery(), default);
         result.Content.Should().Contain("First");
         result.Content.Should().Contain("Second");
     }

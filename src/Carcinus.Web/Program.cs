@@ -10,7 +10,6 @@ using Carcinus.Web;
 using Carcinus.Web.Discovery;
 using Carcinus.Web.Filters;
 using Carcinus.Web.Options;
-using Carcinus.Web.Services;
 using Hangfire;
 using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Rewrite;
@@ -78,6 +77,9 @@ builder.Services.AddHangfireServer();
 builder.Services.AddHostedService<SitemapInvalidationService>();
 
 var app = builder.Build();
+
+// Stamp responses with the actual running Web assembly release, including non-MVC responses.
+app.UseSiteReleaseHeader();
 
 app.UseSerilogRequestLogging();
 // Capture the public path before exception handling, response caching, and internal URL rewrites.
@@ -274,8 +276,8 @@ app.MapGet("/health/version", (HttpContext context, FooterStatisticsService stat
     });
 });
 
-app.MapControllerRoute("sites", "sites", new { controller = "Home", action = "PublicDirectory" });
 app.MapControllerRoute("ai-sites", "ai-sites", new { controller = "Home", action = "PublicDirectory" });
+app.MapControllerRoute("sites", "sites", new { controller = "Home", action = "PublicDirectory" });
 app.MapControllerRoute("start-here", "start-here", new { controller = "Home", action = "StartHere" });
 app.MapControllerRoute("dashboard", "dashboard", new { controller = "Home", action = "Dashboard" });
 app.MapControllerRoute("templates", "templates", new { controller = "Templates", action = "Index" });

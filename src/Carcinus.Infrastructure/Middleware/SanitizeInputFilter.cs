@@ -1,9 +1,12 @@
-using System.Text.Json;
+using System.Net;
 using Ganss.Xss;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Carcinus.Infrastructure.Middleware;
+
+// Form values displayed as text are HTML-encoded by the generated profile renderer.
+public interface IEncodedProfileText { }
 
 public sealed class SanitizeInputFilter : IAsyncActionFilter
 {
@@ -46,6 +49,10 @@ public sealed class SanitizeInputFilter : IAsyncActionFilter
             try
             {
                 var sanitized = Sanitizer.Sanitize(value);
+                // A reversible entity escape is presentation, not a change to the submitted text.
+                if ((obj is IEncodedProfileText ||
+                    (obj is Carcinus.Infrastructure.Services.AgentMemoryPayload or Carcinus.Infrastructure.Services.AgentProfileRefinementPayload &&
+                     prop.Name != "HtmlTemplate")) && WebUtility.HtmlDecode(sanitized) == value) continue;
                 if (sanitized != value)
                 {
                     prop.SetValue(obj, sanitized);

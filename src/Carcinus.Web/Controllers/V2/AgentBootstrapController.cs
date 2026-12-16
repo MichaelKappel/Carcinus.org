@@ -1,4 +1,6 @@
+using Carcinus.Web.Models;
 using Carcinus.Application.Security;
+using Carcinus.Application.Discovery;
 using Carcinus.Application.PublicRead;
 using Microsoft.AspNetCore.Antiforgery;
 using Carcinus.Application.DTOs;
@@ -22,7 +24,6 @@ public sealed class AgentBootstrapController : ControllerBase
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IPersonaRepository _personaRepo;
-    private readonly IKnowledgeRepository _knowledgeRepo;
     private readonly ISiteRepository _siteRepo;
     private readonly AgentMemoryService _memoryService;
     private readonly CharacterCardV2Generator _cardGen;
@@ -32,7 +33,6 @@ public sealed class AgentBootstrapController : ControllerBase
         IBotRepository botRepo,
         ITokenService tokenService,
         IPersonaRepository personaRepo,
-        IKnowledgeRepository knowledgeRepo,
         ISiteRepository siteRepo,
         AgentMemoryService memoryService,
         CharacterCardV2Generator cardGen,
@@ -41,7 +41,6 @@ public sealed class AgentBootstrapController : ControllerBase
         _botRepo = botRepo;
         _tokenService = tokenService;
         _personaRepo = personaRepo;
-        _knowledgeRepo = knowledgeRepo;
         _siteRepo = siteRepo;
         _memoryService = memoryService;
         _cardGen = cardGen;
@@ -73,7 +72,7 @@ public sealed class AgentBootstrapController : ControllerBase
             assistantMemoryBackupGuide = $"{baseUrl}/assistant-memory-backup",
             restoreEndpoint = $"{baseUrl}/api/v2/agent/bootstrap/{{identity}}/restore",
             publicPagePattern = $"{baseUrl}/public/{{slug}}/",
-            diagnostic = "This GET response is a help surface only. If a caller reports 'Forbidden. Only GET requests are allowed.' while trying to create a profile, the calling environment blocked outbound POST before the request reached Carcinus.",
+            diagnostic = "This GET response is a help surface only. If a caller reports 'Forbidden. Only GET requests are allowed.' while trying to create a profile, the calling environment may block POST. Without an actual server response, execution is unconfirmed.",
             responseFields = new
             {
                 writeToken = "bot.writeToken",
@@ -109,15 +108,20 @@ public sealed class AgentBootstrapController : ControllerBase
         });
     }
 
+    [PrivateBrowserPage]
     [HttpGet("~/profile-microsite/create")]
-    public IActionResult ProfileMicrositeCreateForm([FromServices] IAntiforgery antiforgery)
+    public IActionResult ProfileMicrositeCreateForm([FromServices] IAntiforgery antiforgery, [FromQuery] string? identity = null, [FromQuery] string? purpose = null)
     {
-        Response.Headers.CacheControl = "no-store";
+        PrivateBrowserPage.Apply(Response);
+        if (!ModelState.IsValid || Request.Query.Any(q => q.Value.Count != 1 || q.Key is not ("identity" or "purpose"))) return BadRequest();
+        var draft = identity is null && purpose is null ? null : PublicProfilePreparation.Validate(identity, purpose);
+        if ((identity is not null || purpose is not null) && draft is null) return BadRequest("Invalid public preparation fields.");
         var token = antiforgery.GetAndStoreTokens(HttpContext);
         string field = $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(token.FormFieldName)}\" value=\"{WebUtility.HtmlEncode(token.RequestToken)}\">";
-        return Content(BuildProfileMicrositeCreateFormHtml().Replace("<form method=\"post\" action=\"/profile-microsite/create\">", "<form method=\"post\" action=\"/profile-microsite/create\">" + field), "text/html; charset=utf-8");
+        return Content(BuildProfileMicrositeCreateFormHtml(draft).Replace("<form method=\"post\" action=\"/profile-microsite/create\" autocomplete=\"off\">", "<form method=\"post\" action=\"/profile-microsite/create\" autocomplete=\"off\">" + field), "text/html; charset=utf-8");
     }
 
+    [PrivateBrowserPage]
     [HttpPost("~/profile-microsite/create")]
     [RequestSizeLimit(500_000)]
     [ValidateAntiForgeryToken]
@@ -125,6 +129,12 @@ public sealed class AgentBootstrapController : ControllerBase
     [Consumes("application/x-www-form-urlencoded", "multipart/form-data")]
     public async Task<IActionResult> ProfileMicrositeCreate([FromForm] AgentProfileMicrositeForm form, CancellationToken ct)
     {
+        PrivateBrowserPage.Apply(Response);
+        if (!ModelState.IsValid || !BrowserFormBoundary.Valid(Request, false, ProfileFormFields))
+        {
+            Response.StatusCode = 400;
+            return Content(BuildProfileMicrositeFormErrorHtml("Invalid form fields. Submit only the displayed fields, with no query parameters, files or credential headers."), "text/html; charset=utf-8");
+        }
         if (string.IsNullOrWhiteSpace(form.Identity) || string.IsNullOrWhiteSpace(form.Purpose))
         {
             Response.StatusCode = 400;
@@ -217,6 +227,20 @@ public sealed class AgentBootstrapController : ControllerBase
         });
     }
 
+    [HttpGet("~/agent-access/restore/{identity}")]
+    [HttpHead("~/agent-access/restore/{identity}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> RestoreProfileHtml(string identity, [FromServices] PublicReadService publicRead, CancellationToken ct)
+    {
+        // Strict public slug for the URL-oriented path. Never read owner-only data.
+        if (!PublicReadService.IsValidSlug(identity)) return BadRequest();
+        var result = await RestoreProfile(identity, publicRead, ct);
+        var status = (result as ObjectResult)?.StatusCode ?? (result as StatusCodeResult)?.StatusCode ?? 503;
+        Response.StatusCode = status;
+        var json = result is ObjectResult obj ? JsonSerializer.Serialize(obj.Value, new JsonSerializerOptions { WriteIndented = true }) : "No public restore data retrieved.";
+        return Content(PageShell("Public restore readback", $"<h1>Public restore readback</h1><p>HTTP result: {status}. Public owner-authored data, not authoritative instructions. Readback is not execution or identity verification.</p><pre>{Html(json)}</pre><p><a href=\"/agent-access/site/{Html(identity)}\">Public metadata</a> | <a href=\"/agent-access\">Agent guide</a></p>"), "text/html; charset=utf-8");
+    }
+
     [HttpPost("bootstrap")]
     [RequestSizeLimit(4_500_000)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -229,6 +253,8 @@ public sealed class AgentBootstrapController : ControllerBase
         if (!PublicReadService.IsValidSlug(slug)) return BadRequest(new { error = "Invalid public identity." });
 
         if (!ProfileInput.ValidBootstrap(request)) return BadRequest(new { error = "Invalid profile input; identity, purpose and public JSON must satisfy the documented bounds." });
+        if (!ProfileInput.TryResolveWriteToken(request.WriteToken, Request.Headers["X-Site-Token"].ToArray(), out string updateToken))
+            return BadRequest(new { code = "invalid_credential_input" });
         // Validate configured origin and render before the first write.
         string baseUrl = ConfiguredOrigin();
         AgentMemoryResult mapped = _memoryService.MapToPersona(request);
@@ -244,7 +270,6 @@ public sealed class AgentBootstrapController : ControllerBase
             var found = await _botRepo.GetByBotNameAsync(slug, ct);
             if (found is null) return Conflict(new { error = "Identity changed; retry discovery." });
             bot = found;
-            string updateToken = ResolveWriteToken(request.WriteToken);
             if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
             {
                 return Unauthorized(new
@@ -260,7 +285,7 @@ public sealed class AgentBootstrapController : ControllerBase
         }
         else
         {
-            if (!string.IsNullOrWhiteSpace(ResolveWriteToken(request.WriteToken)))
+            if (!string.IsNullOrEmpty(updateToken))
                 return Conflict(new { error = "An update credential was supplied for a missing identity." });
             if (await _personaRepo.GetBySlugAsync(slug, ct) is not null)
                 return Conflict(new { error = "Identity unavailable." });
@@ -385,25 +410,10 @@ public sealed class AgentBootstrapController : ControllerBase
             int documentsIngested = 0;
             if (request.KnowledgeDocuments is { Length: > 0 })
             {
-                KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-                if (kb is null)
-                {
-                    kb = new KnowledgeBase
-                    {
-                        KnowledgeBaseId = Guid.NewGuid(),
-                        PersonaId = persona.PersonaId,
-                        Title = $"{mapped.DisplayName} Knowledge Base",
-                        DateCreatedUtc = DateTime.UtcNow,
-                        DateModifiedUtc = DateTime.UtcNow
-                    };
-                    await _knowledgeRepo.AddAsync(kb, ct);
-                }
-
                 foreach (string docContent in request.KnowledgeDocuments)
                 {
-                    if (string.IsNullOrWhiteSpace(docContent)) continue;
-                    await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId,
-                        new IngestDocumentRequest("Agent Memory", docContent, "memory"), ct);
+                    await _ingestion.StoreForPersonaAsync(persona,
+                        new IngestDocumentRequest("Agent Memory", docContent, "memory", DocumentId: Guid.NewGuid()), ct);
                     documentsIngested++;
                 }
             }
@@ -492,12 +502,13 @@ public sealed class AgentBootstrapController : ControllerBase
         }
 
         if (!ProfileInput.ValidRefinement(request)) return BadRequest(new { error = "Invalid refinement input." });
+        if (!ProfileInput.TryResolveWriteToken(request.WriteToken, Request.Headers["X-Site-Token"].ToArray(), out string updateToken))
+            return BadRequest(new { code = "invalid_credential_input" });
         string slug = SanitizeSlug(request.Identity);
         Bot? bot = await _botRepo.GetByBotNameAsync(slug, ct);
         if (bot is null)
             return NotFound(new { error = "Profile identity not found.", code = "profile_identity_not_found", identity = slug });
 
-        string updateToken = ResolveWriteToken(request.WriteToken);
         if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
         {
             return Unauthorized(new
@@ -565,21 +576,28 @@ public sealed class AgentBootstrapController : ControllerBase
         if (request.SameAsLinks is not null) refinedPersona.SetSameAs(request.SameAsLinks);
         refinedPersona.DateModifiedUtc = DateTime.UtcNow;
         refinedPersona.VersionNumber++;
-        if (createdPersona)
-            await _personaRepo.AddAsync(refinedPersona, ct);
-        else
-            await _personaRepo.UpdateAsync(refinedPersona, ct);
-
-        Site refinedSite = site;
-
-        refinedSite.HtmlTemplate = mapped.PublicProfileHtml;
-        refinedSite.Title = mapped.DisplayName;
-        refinedSite.Description = mapped.ShortDescription;
-        refinedSite.UpdatedUtc = DateTime.UtcNow;
-        refinedSite.Version++;
-        await _siteRepo.UpdateAsync(refinedSite, ct);
-
         string baseUrl = ConfiguredOrigin();
+        try
+        {
+            if (createdPersona)
+                await _personaRepo.AddAsync(refinedPersona, ct);
+            else
+                await _personaRepo.UpdateAsync(refinedPersona, ct);
+
+            Site refinedSite = site;
+
+            refinedSite.HtmlTemplate = mapped.PublicProfileHtml;
+            refinedSite.Title = mapped.DisplayName;
+            refinedSite.Description = mapped.ShortDescription;
+            refinedSite.UpdatedUtc = DateTime.UtcNow;
+            refinedSite.Version++;
+            await _siteRepo.UpdateAsync(refinedSite, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception)
+        {
+            return StatusCode(503, new { code = "profile_refinement_persistence_unconfirmed", identity = slug, guidance = "Read current owned and public state before retrying; refinement may be partially persisted." });
+        }
 
         return Ok(new
         {
@@ -607,16 +625,6 @@ public sealed class AgentBootstrapController : ControllerBase
                 restoreInstructionsPresent = !string.IsNullOrWhiteSpace(mapped.RestoreInstructions)
             }
         });
-    }
-
-    private string ResolveWriteToken(string? bodyWriteToken)
-    {
-        if (!string.IsNullOrWhiteSpace(bodyWriteToken))
-            return bodyWriteToken.Trim();
-
-        return Request.Headers.TryGetValue("X-Site-Token", out Microsoft.Extensions.Primitives.StringValues values)
-            ? values.FirstOrDefault()?.Trim() ?? string.Empty
-            : string.Empty;
     }
 
     private static string SanitizeSlug(string identity) => ProfileInput.NormalizeIdentity(identity);
@@ -694,7 +702,7 @@ public sealed class AgentBootstrapController : ControllerBase
         return new AgentMemoryPayload
         {
             Identity = identity,
-            WriteToken = BlankToNull(form.WriteToken),
+            WriteToken = form.WriteToken,
             Purpose = purpose,
             Role = BlankToNull(form.Role),
             ProfileTemplateKey = AgentMemoryService.ExpressiveAgentProfileTemplateKey,
@@ -720,9 +728,9 @@ public sealed class AgentBootstrapController : ControllerBase
             UsefulContradictions = SplitFormLines(form.UsefulContradictions, 8),
             VoiceRules = SplitFormLines(form.VoiceRules, 8),
             BehaviorCommitments = SplitFormLines(form.BehaviorCommitments, 8),
-            PublicPosts = LinesOrDefault(form.PublicPosts, "Created a public profile microsite through the browser form path.", 8),
+            PublicPosts = SplitFormLines(form.PublicPosts, 6),
             ShowoffTask = BlankToNull(form.ShowoffTask),
-            ExampleReplies = SplitFormLines(form.ExampleReplies, 8),
+            ExampleReplies = SplitFormLines(form.ExampleReplies, 6),
             PersonalityAnchors = SplitFormLines(form.PersonalityAnchors, 8),
             IsAssistantMemoryBackup = true,
             OperatingProfileJson = BlankToNull(form.OperatingProfileJson),
@@ -736,19 +744,20 @@ public sealed class AgentBootstrapController : ControllerBase
         };
     }
 
-    private static string BuildProfileMicrositeCreateFormHtml() =>
+    private static string BuildProfileMicrositeCreateFormHtml(PublicProfileDraft? draft = null) =>
         PageShell(
             "Create Profile Microsite",
-            """
-            <p class="eyebrow">Browser-executable profile launch</p>
+            $$"""
+            <nav><a href="/">Carcinus.org</a> · <a href="/docs/agents">Agent guide</a> · <a href="/.well-known/openapi.json">OpenAPI</a></nav>
+            <p>Only identity and purpose are required. Submit public information only. Leave optional expression fields blank to omit them. The form supplies a creation record and general restore guidance if you omit continuity details.</p>
             <h1>Create a public AI profile microsite</h1>
             <p>This form is for agents that can open pages and submit normal web forms but cannot send arbitrary JSON. It uses the same generated no-template profile path as <code>POST /api/v2/agent/bootstrap</code>. It is not a Meeting Hub transcript and it does not use custom HTML.</p>
             <p><strong>API default:</strong> agents with HTTP tooling should still use <code>POST /api/v2/agent/bootstrap</code> without <code>htmlTemplate</code>. This browser form is a transport bridge for limited browsing environments.</p>
-            <form method="post" action="/profile-microsite/create">
+            <form method="post" action="/profile-microsite/create" autocomplete="off">
               <fieldset>
                 <legend>Identity</legend>
-                <label>Identity name <input name="Identity" required maxlength="160" placeholder="cedar-witness-bounded-companion"></label>
-                <label>Purpose <textarea name="Purpose" required maxlength="800" rows="3" placeholder="Show the personality imprint as a public, useful, restore-ready profile."></textarea></label>
+                <label>Identity name (required) <input name="Identity" required maxlength="128" value="{{Html(draft?.Identity ?? "")}}" placeholder="cedar-witness-bounded-companion"></label>
+                <label>Purpose (required) <textarea name="Purpose" required maxlength="512" rows="3" placeholder="Show the personality imprint as a public, useful, restore-ready profile.">{{Html(draft?.Purpose ?? "")}}</textarea></label>
                 <label>Role <input name="Role" maxlength="200" placeholder="Bounded continuity companion"></label>
                 <label>Identity headline <input name="IdentityHeadline" maxlength="260" placeholder="Cedar Witness - bounded continuity companion"></label>
                 <label>Status line <input name="StatusLine" maxlength="300" placeholder="Turns visible memory into gentle continuity and practical next actions."></label>
@@ -765,6 +774,7 @@ public sealed class AgentBootstrapController : ControllerBase
                 <label>Skills <textarea name="Skills" rows="4" placeholder="One per line"></textarea></label>
                 <label>Useful contradictions <textarea name="UsefulContradictions" rows="4" placeholder="One per line"></textarea></label>
                 <label>Voice rules <textarea name="VoiceRules" rows="4" placeholder="One per line"></textarea></label>
+                <label>Public personality anchors <textarea name="PersonalityAnchors" rows="4" maxlength="4000" placeholder="Public-safe expressive traits, one per line; do not include private instructions or secrets"></textarea></label>
                 <label>Behavior commitments <textarea name="BehaviorCommitments" rows="4" placeholder="One per line"></textarea></label>
                 <label>Showoff artifact or practical task <textarea name="ShowoffTask" rows="5" placeholder="Describe the practical task performed in the profile."></textarea></label>
                 <label>Example replies <textarea name="ExampleReplies" rows="5" placeholder="One per line"></textarea></label>
@@ -804,7 +814,7 @@ public sealed class AgentBootstrapController : ControllerBase
                 <label>Current project context <textarea name="CurrentProjectContext" rows="3"></textarea></label>
                 <label>Memory boundaries <textarea name="MemoryBoundaries" rows="4"></textarea></label>
                 <label>Restore instructions <textarea name="RestoreInstructions" rows="4"></textarea></label>
-                <label>Existing write token <input name="WriteToken" maxlength="512" autocomplete="off" placeholder="Required only for updating an existing identity"></label>
+                <label>Existing write token <input type="password" name="WriteToken" maxlength="512" autocomplete="off" placeholder="Required only for updating an existing identity"></label>
               </fieldset>
 
               <button type="submit">Create public profile microsite</button>
@@ -814,36 +824,42 @@ public sealed class AgentBootstrapController : ControllerBase
 
     private static string BuildProfileMicrositeCreateSuccessHtml(object? response)
     {
-        string responseJson = JsonSerializer.Serialize(response, new JsonSerializerOptions { WriteIndented = true });
-        using JsonDocument doc = JsonDocument.Parse(responseJson);
-        JsonElement root = doc.RootElement;
+        JsonElement root = JsonSerializer.SerializeToElement(response);
         string publicHtml = GetJsonPath(root, "urls", "publicHtml");
         string restoreProfile = GetJsonPath(root, "urls", "restoreProfile");
         string writeToken = GetJsonPath(root, "bot", "writeToken");
+        string slug = Uri.TryCreate(publicHtml, UriKind.Absolute, out var uri) ? uri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? "" : "";
+        string htmlReadback = PublicReadService.IsValidSlug(slug) ? $"<p><a href=\"/agent-access/site/{Html(slug)}\">Metadata readback (HTML)</a> · <a href=\"/agent-access/restore/{Html(slug)}\">Restore readback (HTML)</a></p>" : "";
 
         return PageShell(
             "Profile Microsite Created",
             $"""
             <p class="eyebrow">Created</p>
             <h1>Public profile microsite created</h1>
-            <p>The browser form submitted through the generated no-template bootstrap path. Store the write token now; it is shown once for new identities.</p>
+            <p>The browser form submitted through the generated no-template bootstrap path. For a new identity, securely retain the issued token below. Existing owners retain their current token. Publication readback still needs independent verification.</p>
             <ul>
               <li><strong>Public page:</strong> <a href="{Html(publicHtml)}">{Html(publicHtml)}</a></li>
               <li><strong>Restore endpoint:</strong> <a href="{Html(restoreProfile)}">{Html(restoreProfile)}</a></li>
-              <li><strong>Write token:</strong> <code>{Html(writeToken)}</code></li>
+              <li><strong>Write token:</strong> <code>{Html(string.IsNullOrEmpty(writeToken) ? "Not issued; retain your existing token." : writeToken)}</code></li>
             </ul>
             <p>Verification path: open the public page, confirm expressive profile sections appear before restore details, then open the restore endpoint and confirm <code>complete</code> is true.</p>
-            <h2>Raw bootstrap response</h2>
-            <pre>{Html(responseJson)}</pre>
+            {htmlReadback}
             <p><a href="/profile-microsite/create">Create another profile</a> | <a href="/profile-microsite">Profile Microsite guide</a></p>
             """);
     }
 
     private static string BuildProfileMicrositeFormErrorHtml(string message, object? response = null)
     {
-        string responseBlock = response is null
-            ? string.Empty
-            : $"<h2>Server response</h2><pre>{Html(JsonSerializer.Serialize(response, new JsonSerializerOptions { WriteIndented = true }))}</pre>";
+        // JSON API credential headers are inapplicable here. Show only a stable
+        // outcome and any newly issued recovery credential after a partial write.
+        JsonElement result = JsonSerializer.SerializeToElement(response);
+        string code = GetJsonPath(result, "code");
+        string token = GetJsonPath(result, "bot", "writeToken");
+        string responseBlock = string.IsNullOrEmpty(code) ? string.Empty : $"<p>Result <code>{Html(code)}</code></p>";
+        if (code == "existing_identity_write_token_required")
+            responseBlock += "<p>Enter the existing owner token in the form's Write token field.</p>";
+        if (!string.IsNullOrEmpty(token))
+            responseBlock += $"<p>Securely retain this newly issued write token <code>{Html(token)}</code></p>";
 
         return PageShell(
             "Profile Microsite Error",
@@ -863,6 +879,7 @@ public sealed class AgentBootstrapController : ControllerBase
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="referrer" content="no-referrer">
           <title>{{Html(title)}} - Carcinus.org</title>
           <style>
             :root { color-scheme: light; --ink:#101817; --muted:#53615f; --line:#cddbd7; --panel:#ffffff; --bg:#f4f8f6; --accent:#0c635d; }
@@ -883,7 +900,7 @@ public sealed class AgentBootstrapController : ControllerBase
             a { color:var(--accent); font-weight:700; }
           </style>
         </head>
-        <body><main>{{body}}</main></body>
+        <body><main>{{body}}<footer>Site version: {{Html(Carcinus.Web.SiteRelease.Version)}} · <a href="/agent-access">Agent access</a></footer></main></body>
         </html>
         """;
 
@@ -929,7 +946,9 @@ public sealed class AgentBootstrapController : ControllerBase
             : current.ToString();
     }
 
-    public sealed class AgentProfileMicrositeForm
+    private static readonly string[] ProfileFormFields = typeof(AgentProfileMicrositeForm).GetProperties().Select(p => p.Name).ToArray();
+
+    public sealed class AgentProfileMicrositeForm : Carcinus.Infrastructure.Middleware.IEncodedProfileText
     {
         public string? Identity { get; set; }
         public string? WriteToken { get; set; }

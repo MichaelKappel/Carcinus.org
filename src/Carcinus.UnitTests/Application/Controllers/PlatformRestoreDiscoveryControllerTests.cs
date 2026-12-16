@@ -11,6 +11,7 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Primitives;
 using NSubstitute;
 
 namespace Carcinus.UnitTests.Application.Controllers;
@@ -48,7 +49,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         json.Should().Contain("https://carcinus.org/profile-microsite/create");
         json.Should().Contain("browserFormBoundary");
         json.Should().Contain("Only GET requests are allowed");
-        json.Should().Contain("blocked POST");
+        json.Should().Contain("execution is unconfirmed without server evidence");
         json.Should().Contain("expressiveAgentProfile");
         json.Should().Contain("expressive-agent-profile");
         json.Should().Contain("https://carcinus.org/profile-microsite");
@@ -133,7 +134,9 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         json.Should().Contain("refinementBoundary");
         json.Should().Contain("defaultAgentPath");
         json.Should().Contain("exampleRefinementPayload");
-        json.Should().Contain("required-only-when-updating-an-existing-identity");
+        JsonElement guidance = JsonSerializer.SerializeToElement(ok.Value).GetProperty("profileMicrosite");
+        guidance.GetProperty("exampleBootstrapPayload").TryGetProperty("writeToken", out _).Should().BeFalse();
+        guidance.GetProperty("writeTokenBoundary").GetString().Should().Contain("existing identity").And.Contain("X-Site-Token");
         json.Should().Contain("Do not use Meeting Hub GET /say URLs");
     }
 
@@ -167,7 +170,6 @@ public sealed class PlatformRestoreDiscoveryControllerTests
             Substitute.For<IBotRepository>(),
             Substitute.For<ITokenService>(),
             Substitute.For<IPersonaRepository>(),
-            knowledgeRepo,
             Substitute.For<ISiteRepository>(),
             new AgentMemoryService(),
             new CharacterCardV2Generator(config),
@@ -189,7 +191,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         json.Should().Contain("\"supportsBrowserFormCreation\":true");
         json.Should().Contain("https://carcinus.org/profile-microsite/create");
         json.Should().Contain("Forbidden. Only GET requests are allowed.");
-        json.Should().Contain("blocked outbound POST");
+        json.Should().Contain("Without an actual server response, execution is unconfirmed");
         json.Should().Contain("POST-capable HTTP client");
         json.Should().Contain("writeToken");
         json.Should().Contain("bot.writeToken");
@@ -245,6 +247,8 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         tokenService.GenerateToken().Returns("browser-form-token");
         tokenService.HashToken("browser-form-token").Returns(("hash", "salt"));
 
+        sut.Request.ContentType = "application/x-www-form-urlencoded";
+        sut.Request.Form = new FormCollection(new Dictionary<string, StringValues> { ["Identity"] = "Browser Form Profile", ["Purpose"] = "Proves a browser-only agent can create a generated public profile." });
         IActionResult result = await sut.ProfileMicrositeCreate(new AgentBootstrapController.AgentProfileMicrositeForm
         {
             Identity = "Browser Form Profile",
@@ -264,9 +268,10 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         content.Content.Should().Contain("Public profile microsite created");
         content.Content.Should().Contain("https://carcinus.org/public/browser-form-profile/");
         content.Content.Should().Contain("https://carcinus.org/api/v2/agent/bootstrap/browser-form-profile/restore");
-        content.Content.Should().Contain("browser-form-token");
         content.Content.Should().Contain("generated no-template bootstrap path");
-        content.Content.Should().Contain("restoreProfile");
+        content.Content.Should().Contain("/agent-access/restore/browser-form-profile");
+        content.Content.Should().NotContain("characterCard");
+        content.Content.Should().Contain("browser-form-token", Exactly.Once());
         await botRepo.Received().AddAsync(Arg.Is<Bot>(bot => bot.BotName == "browser-form-profile"), Arg.Any<CancellationToken>());
         await personaRepo.Received().AddAsync(Arg.Is<Persona>(persona => persona.Slug == "browser-form-profile"), Arg.Any<CancellationToken>());
         await siteRepo.Received().AddAsync(Arg.Is<Site>(site => site.IsPublished && site.HtmlTemplate.Contains("Browser Form Profile")), Arg.Any<CancellationToken>());
@@ -510,8 +515,10 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         await siteRepo.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
     }
 
-    [Fact]
-    public async Task AgentBootstrapRefine_ValidToken_MergesSelectedFieldsAndPreservesExistingProfile()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AgentBootstrapRefine_ValidToken_MergesSelectedFieldsAndPreservesExistingProfile(bool failSiteWrite)
     {
         Guid botId = Guid.NewGuid();
         AgentMemoryService memoryService = new();
@@ -577,6 +584,8 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         personaRepo.GetByBotIdAsync(botId, Arg.Any<CancellationToken>()).Returns(existingPersona);
         siteRepo.GetOwnedAsync(botId, Arg.Any<CancellationToken>()).Returns(new List<Site> { existingSite });
 
+        if (failSiteWrite) siteRepo.UpdateAsync(Arg.Any<Site>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new InvalidOperationException("PRIVATE_FAILURE_DETAIL")));
+
         IActionResult result = await sut.RefineProfile(new AgentProfileRefinementPayload
         {
             Identity = "Refine Profile",
@@ -588,6 +597,17 @@ public sealed class PlatformRestoreDiscoveryControllerTests
             RestoreInstructions = "Refined restore instructions."
         }, CancellationToken.None);
 
+        if (failSiteWrite)
+        {
+            var receipt = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(503, receipt.StatusCode);
+            string failureJson = JsonSerializer.Serialize(receipt.Value);
+            Assert.Contains("profile_refinement_persistence_unconfirmed", failureJson);
+            Assert.DoesNotContain("PRIVATE_FAILURE_DETAIL", failureJson);
+            Assert.DoesNotContain("valid-token", failureJson);
+            await personaRepo.Received(1).UpdateAsync(existingPersona, Arg.Any<CancellationToken>());
+            return;
+        }
         OkObjectResult ok = result.Should().BeOfType<OkObjectResult>().Subject;
         string responseJson = JsonSerializer.Serialize(ok.Value);
         responseJson.Should().Contain("wholePageReplacement");
@@ -641,6 +661,38 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         await sites.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("unknown")]
+    [InlineData("query")]
+    [InlineData("file")]
+    [InlineData("header")]
+    [InlineData("binding")]
+    public async Task BrowserProfileRejectsAmbiguousInputBeforeRepositoryAccess(string invalid)
+    {
+        var bots = Substitute.For<IBotRepository>();
+        var sites = Substitute.For<ISiteRepository>();
+        var sut = CreateBootstrapController(bots, Substitute.For<ITokenService>(), Substitute.For<IPersonaRepository>(), sites, Substitute.For<IKnowledgeRepository>());
+        var fields = new Dictionary<string, StringValues> { ["Identity"] = "test-agent", ["Purpose"] = "Synthetic test" };
+        var files = new FormFileCollection();
+        if (invalid == "duplicate") fields["Identity"] = new StringValues(new[] { "test-agent", "other-agent" });
+        if (invalid == "unknown") fields["TokenAlias"] = "synthetic";
+        if (invalid == "query") sut.Request.QueryString = new QueryString("?identity=other-agent");
+        if (invalid == "file") files.Add(new FormFile(new MemoryStream(new byte[] { 1 }), 0, 1, "unexpected", "test.txt"));
+        if (invalid == "header") sut.Request.Headers["X-Site-Token"] = "synthetic";
+        if (invalid == "binding") sut.ModelState.AddModelError("Identity", "Invalid field");
+        sut.Request.ContentType = "application/x-www-form-urlencoded";
+        sut.Request.Form = new FormCollection(fields, files);
+        var receipt = Assert.IsType<ContentResult>(await sut.ProfileMicrositeCreate(new() { Identity = "test-agent", Purpose = "Synthetic test" }, default));
+        Assert.Equal(400, sut.Response.StatusCode);
+        Assert.Equal("no-store", sut.Response.Headers["Cache-Control"].ToString());
+        Assert.Contains("frame-ancestors 'none'", sut.Response.Headers["Content-Security-Policy"].ToString());
+        Assert.DoesNotContain("synthetic", receipt.Content!);
+        await bots.DidNotReceive().ExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await bots.DidNotReceive().AddAsync(Arg.Any<Bot>(), Arg.Any<CancellationToken>());
+        await sites.DidNotReceive().AddAsync(Arg.Any<Site>(), Arg.Any<CancellationToken>());
+    }
+
     private static AgentBootstrapController CreateBootstrapController(
         IBotRepository botRepo,
         ITokenService tokenService,
@@ -660,7 +712,6 @@ public sealed class PlatformRestoreDiscoveryControllerTests
             botRepo,
             tokenService,
             personaRepo,
-            knowledgeRepo,
             siteRepo,
             new AgentMemoryService(),
             new CharacterCardV2Generator(config),

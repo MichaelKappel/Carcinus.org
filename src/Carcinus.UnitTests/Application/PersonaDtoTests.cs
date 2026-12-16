@@ -66,7 +66,9 @@ public sealed class PersonaDtoTests
         PersonaManifest m = new();
         m.Capabilities.Should().BeEmpty();
         m.Tags.Should().BeEmpty();
-        m.ContentFormats.Should().Contain("text/html");
+        m.ContentFormats.Should().BeEquivalentTo(["application/json", "application/ld+json", "application/vnd.character-card.v2+json"]);
+        m.HtmlUrl.Should().BeEmpty();
+        m.OwnerRequiredFor.Should().BeEquivalentTo(["characterCardUrl", "knowledgeManifestUrl"]);
         m.AuthenticationRequired.Should().BeFalse();
     }
 }

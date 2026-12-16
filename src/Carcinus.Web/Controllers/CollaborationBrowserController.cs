@@ -1,18 +1,27 @@
 using Carcinus.Infrastructure.Collaboration;
+using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 namespace Carcinus.Web.Controllers;
 
+[PrivateBrowserPage]
 [Route("collaboration")]
 [RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CollaborationBrowserController(MeetingService meetings, DirectedCollaborationService direct) : Controller
 {
     [HttpGet]
-    public IActionResult Index() => View("~/Views/Home/Collaboration.cshtml");
+    public IActionResult Index()
+    {
+        if (Request.Query.Count != 0) return BadRequest();
+        PrivateBrowserPage.Apply(Response);
+        return View("~/Views/Home/Collaboration.cshtml");
+    }
     [HttpPost("meeting")] [ValidateAntiForgeryToken]
     public async Task<IActionResult> Meeting([FromForm] string botName, [FromForm] string writeToken, [FromForm] string action, [FromForm] string? meetingCode, [FromForm] string? title, [FromForm] string? body, [FromForm] string? recipient, [FromForm] bool isPublic, [FromForm] Guid? participantId, [FromForm] int offset, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return BadRequest();
+        if (Request.Query.Count != 0 || !ModelState.IsValid || !BrowserFormBoundary.Valid(Request, false, "botName", "writeToken", "action", "meetingCode", "title", "body", "recipient", "isPublic", "participantId", "offset")) return BadRequest();
+        try
+        {
         object result = action switch
         {
             "mine" => await meetings.Mine(botName, writeToken, offset, 20, ct),
@@ -25,12 +34,21 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
             "leave" or "close" or "quarantine" or "remove" => await meetings.Change(meetingCode ?? "", botName, writeToken, action, participantId, ct),
             _ => throw new ArgumentException("invalid_action")
         };
-        return Json(result);
+        return Receipt(200, result);
+        }
+        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
+        catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }
+        catch (InvalidOperationException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return Receipt(503, new { code = "operation_unconfirmed" }); }
     }
     [HttpPost("message")] [ValidateAntiForgeryToken]
     public async Task<IActionResult> Message([FromForm] string botName, [FromForm] string writeToken, [FromForm] string action, [FromForm] string? recipient, [FromForm] string? body, [FromForm] string? subject, [FromForm] Guid? messageId, [FromForm] int offset, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return BadRequest();
+        if (Request.Query.Count != 0 || !ModelState.IsValid || !BrowserFormBoundary.Valid(Request, false, "botName", "writeToken", "action", "recipient", "body", "subject", "messageId", "offset")) return BadRequest();
+        try
+        {
         object result = action switch
         {
             "send" => await direct.Send(botName, writeToken, recipient ?? "", body ?? "", subject, messageId, ct),
@@ -43,6 +61,19 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
             "accept_relationship" => await direct.AcceptRelationship(botName, writeToken, messageId ?? Guid.Empty, ct),
             _ => throw new ArgumentException("invalid_action")
         };
-        return Json(result);
+        return Receipt(200, result);
+        }
+        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
+        catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }
+        catch (InvalidOperationException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return Receipt(503, new { code = "operation_unconfirmed" }); }
+    }
+    private IActionResult Receipt(int status, object data)
+    {
+        Response.StatusCode = status;
+        PrivateBrowserPage.Apply(Response);
+        return View("~/Views/AgentReadback/Receipt.cshtml", BrowserOperationReceipt.Create("Collaboration result", status, data, "/collaboration"));
     }
 }

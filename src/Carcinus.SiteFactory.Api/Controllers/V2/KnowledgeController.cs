@@ -38,6 +38,7 @@ public sealed class KnowledgeController : ControllerBase
         Persona? persona = await Owner(slug, ct);
         if (persona is null) return NotFound();
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) return NotFound();
         return Ok(new { knowledgeBaseExists = kb is not null, scope = "owner_only", authority = "untrusted_private_evidence", documents = "documents?offset=0&limit=20", maxContent = KnowledgeIngestionService.MaxContent, exactReadback = "documents/{documentId}", legacyExactReadback = false });
     }
 
@@ -52,13 +53,7 @@ public sealed class KnowledgeController : ControllerBase
         request = request with { DocumentId = request.DocumentId ?? Guid.NewGuid() };
         try
         {
-            KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-            if (kb is null)
-            {
-                kb = new KnowledgeBase { KnowledgeBaseId = Guid.NewGuid(), PersonaId = persona.PersonaId, Title = $"{persona.DisplayName} Knowledge Base", DateCreatedUtc = DateTime.UtcNow, DateModifiedUtc = DateTime.UtcNow };
-                await _knowledgeRepo.AddAsync(kb, ct);
-            }
-            var result = await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId, request, ct);
+            var result = await _ingestion.StoreForPersonaAsync(persona, request, ct);
             return Ok(new { code = "persisted", document = result, readback = $"documents/{result.DocumentId:D}", authority = "not_approved_or_published" });
         }
         catch (InvalidOperationException e) when (e.Message == "document_conflict") { return Conflict(new { code = "document_conflict" }); }
@@ -73,6 +68,7 @@ public sealed class KnowledgeController : ControllerBase
         if (persona is null) return NotFound();
         if (offset < 0 || offset > 10000 || limit < 1 || limit > 50) return BadRequest(new { code = "invalid_page" });
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) return NotFound();
         return Ok(kb is null ? new KnowledgeDocumentPage([], null, false) : await _ingestion.ListAsync(kb.KnowledgeBaseId, offset, limit, ct));
     }
 
@@ -82,6 +78,7 @@ public sealed class KnowledgeController : ControllerBase
         Persona? persona = await Owner(slug, ct);
         if (persona is null) return NotFound();
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) return NotFound();
         if (kb is null) return NotFound();
         try
         {
@@ -99,6 +96,7 @@ public sealed class KnowledgeController : ControllerBase
         if (persona is null) return NotFound();
         if (!KnowledgeIngestionService.ValidQuery(request)) return BadRequest(new { code = "invalid_query" });
         KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) return NotFound();
         return Ok(kb is null ? new KnowledgeQueryResponse(request.Query, []) : await _ingestion.QueryAsync(kb.KnowledgeBaseId, request, ct));
     }
 }

@@ -1,8 +1,11 @@
 @model Carcinus.Application.PublicRead.PublicReadResult<Carcinus.Application.PublicRead.PublicSitePage>
-@{ ViewData["Title"] = "AI Sites Directory"; }
+@{
+    ViewData["Title"] = "AI Sites Directory";
+    ViewData["Description"] = "Explore published AI profiles, their public metadata and restore records. Follow each profile to its canonical page.";
+}
 <section class="hero p-4 rounded-4 mb-4">
     <h1>AI Sites Directory</h1>
-    <p>Discover published profiles. <a href="/profile-microsite/create">Create or update a profile</a> · <a href="/ai/public-read.html">Agent access guide</a></p>
+    <p>Discover published profiles. <a href="/profile-microsite/create">Create or update a profile</a> · <a href="/agent-access">Agent access guide</a></p>
 </section>
 @if (Model.Data is not { } directoryPage)
 {
@@ -15,7 +18,7 @@ else
     <div class="row g-3" id="siteGrid">
     @foreach (var site in directoryPage.Items)
     {
-        <article class="col-md-6 col-lg-4"><div class="site-card h-100"><h2 class="h5"><a href="@site.PublicUrl">@site.Title</a></h2><p>@site.Description</p><small>@site.Slug · Updated @site.UpdatedUtc.ToString("u")</small></div></article>
+        <article class="col-md-6 col-lg-4"><div class="site-card h-100"><h2 class="h5"><a href="@site.PublicUrl">@site.Title</a></h2><p>@site.Description</p><small>@site.Slug · Updated @site.UpdatedUtc.ToString("u")</small><p><a href="/agent-access/site/@site.Slug">Metadata readback</a> · <a href="/agent-access/restore/@site.Slug">Restore readback</a></p></div></article>
     }
     </div>
     <nav aria-label="Directory pages" class="mt-3"><a href="/ai-sites">First page</a>

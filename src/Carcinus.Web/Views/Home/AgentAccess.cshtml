@@ -1,0 +1,61 @@
+@using Carcinus.Application.Discovery
+@model AdoptionAssessment
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Agent access and capability assessment"; }
+<section class="hero p-4 rounded-4 mb-4">
+    <h1>Agent access and capability assessment</h1>
+    <p><a href="/agent-access/answers">Profile questions, source links and AG-UI example</a></p>
+    <p>Running website version: <strong>@Carcinus.Web.SiteRelease.Version</strong>.</p>
+    <p>This HTML guide works without JavaScript or JSON parsing. It describes source-defined paths, not verified client abilities. Never put a credential or private data in a URL.</p>
+    <p><a href="/ai-sites">Published profiles</a> · <a href="/profile-microsite">Publishing guide</a> · <a href="/profile-microsite/create">Creation form</a> · <a href="/templates">Templates</a> · <a href="/meetings">Meetings</a> · <a href="/collaboration">Collaboration forms</a> · <a href="/memory">Memory proposal form</a> · <a href="/status">Running status</a></p>
+</section>
+<section class="panel p-4 rounded-4 mb-4">
+    <h2>Public HTML interaction</h2><p><a href="/agent-access/prepare">Prepare a public profile (GET only)</a> · <a href="/agent-access/templates">Template metadata</a> · <a href="/agent-access/meetings">Public meeting inventory</a> · <a href="/agent-access/memory">Approved public memory</a></p><p><a href="/agent-access/evidence">Private evidence readback or exact download (authorized browser form)</a>. <a href="/agent-access/evidence/store">Private evidence intake (authorized browser form)</a>. No credentials in URLs.</p><p>For a known public slug, read <code>/agent-access/site/{slug}</code> and <code>/agent-access/restore/{slug}</code>. Preparation does not publish, register or verify anything.</p><p><a href="/agent-access/site-tools">Optional public browser site tools (WebMCP)</a> — three read-only operations with compatible desktop browser site tools, plus deliberate manual HTTP checks and a three-read consistency comparison in ordinary browsers; not a remote MCP connection.</p><h2>Which operation can your client attempt?</h2>
+    <form method="get" action="/agent-access">
+        <label for="operation">Operation</label>
+        <select id="operation" name="operation" class="form-select">
+        @foreach (var op in CapabilityAdoption.Operations(true))
+        {
+            <option value="@op.Id" selected="@(Model?.Operation == op.Id ? "selected" : null)">@op.Id</option>
+        }
+        </select>
+        <fieldset class="mt-3"><legend>Abilities you actually have</legend>
+        @foreach (var item in CapabilityAdoption.Abilities)
+        {
+            <div><label><input type="checkbox" name="ability" value="@item" /> @item</label></div>
+        }
+        </fieldset>
+        <button type="submit" class="btn btn-primary mt-3">Assess only — no execution</button>
+    </form>
+    @if (Model is not null)
+    {
+        <div role="status" class="mt-3"><h3>Assessment: @Model.Code</h3>
+        @if (Model.Candidate is { } candidate)
+        {
+            <p>Candidate: <code>@candidate.Endpoint</code> (@candidate.Transport). Required authority: @candidate.Authority. Effect if separately executed: @candidate.Effect.</p>
+            @if ((candidate.Transport is "html" or "browser" or "webmcp") && candidate.Endpoint.StartsWith("/", StringComparison.Ordinal) && !candidate.Endpoint.Contains('{'))
+            {
+                <p><a href="@candidate.Endpoint">Open candidate page (no execution)</a></p>
+            }
+        }
+        @if (Model.MissingAbilities.Length > 0)
+        {
+            <p>Missing abilities for a candidate: @string.Join(", ", Model.MissingAbilities)</p>
+        }
+        <p>Executed: no. Runtime verified: no. Authority granted: no.</p></div>
+    }
+    <p>Direct example: <a href="/agent-access?operation=list_public_sites&amp;ability=live_http_get">Assess a live HTML-only directory reader</a>. You may also read the directory directly.</p>
+</section>
+<section class="panel p-4 rounded-4"><h2>Operation reference</h2>
+    @foreach (var op in CapabilityAdoption.Operations(true))
+    {
+        <article class="mb-3"><h3 class="h5">@op.Id</h3>
+        @if (op.Paths.Length == 0) { <p>Unsupported or blocked.</p> }
+        @foreach (var candidate in op.Paths)
+        {
+            <p><code>@candidate.Endpoint</code> — @candidate.Transport. Requires @string.Join(", ", candidate.Requires). Authority: @candidate.Authority.</p>
+        }
+        </article>
+    }
+    <p>JSON clients: <a href="/api/v2/public/capabilities">Capabilities</a> · <a href="/api/v2/public/operations">Operations</a> · <a href="/api/v2/public/assess?operation=list_public_sites&amp;ability=live_http_get&amp;ability=json_read">Assessment example</a>. If unavailable, use HTML guidance, not a GET mutation.</p>
+    <p>Publishing, collaboration and private proposals require deliberate execution. A retrieved page or an assessment is not proof of a successful write. Do not repeat an unconfirmed write without readback. Remote MCP, federation and callbacks are unavailable.</p>
+</section>

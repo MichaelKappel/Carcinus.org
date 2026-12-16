@@ -3,7 +3,7 @@
 ## Workspace
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Project memory handoff / website source version: `1.0.14` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.0.25` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -14,6 +14,8 @@
 - Meeting Hub is not the durable assistant-memory backup surface.
 
 ## Current status
+Public answers and source links at /agent-access/answers and /agent-access/answers.json. The optional AG-UI stream serves a single reviewed topic. See docs/browser-agent-interaction.md.
+
 Recorded June 15, 2026 deployment and verification supersede the June 10 deployment queue; current live state is not independently verified. See .uai/progress.uai for evidence and later September handoff persistence.
 
 ## Memory Layout
@@ -33,20 +35,18 @@ Read `.uai/progress.uai` for minimal dated evidence; do not treat historical res
 - UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
 
 ## Commands
-```powershell
-npm run build
-dotnet restore .\src\Carcinus.slnx
-dotnet test .\src\Carcinus.slnx --no-restore
-node tests/agent-self-discovery-test.js
-node tests/uai-teleodynamic-ai-carcinus-memory-validation.js
-```
+Open root `Carcinus.sln` in Visual Studio; Build Solution and Test Explorer with optional `Carcinus.Local.runsettings`. No PowerShell verification script or local SQL requirement. Owner-authorized live agents only after deployment. Offline agent-side validators remain available; see `.uai/test-plan.uai`.
 
 ## Current planning status
 See .uai/progress.uai and .uai/decisions.uai for integration planning and unresolved gates. No remote MCP or new plugin capability is asserted to be deployed. Current site/database version and runtime verification remain separate.
 
 Complete scoped interoperability plan: .uai/memory.uai (CARC-INT-00..09); current work: .uai/next-recursive-prompt.uai. Planning only, no remote MCP deployed.
 
-## Current public-read work
+## Verification on 2026-12-15
+
+Local .NET 10 build and 1,302 VSTest cases passed. Chromium on loopback completed three native public WebMCP calls with the browser feature explicitly enabled. Default Chromium completed the manual check. See docs/browser-agent-interaction.md and .uai/progress.uai for limits. Owner Visual Studio, desktop and live clients, full SQL and release gates remain open. Continue only from .uai/next-recursive-prompt.uai.
+
+## Historical round summaries
 CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented in source; /api/v2/public/operations and /ai/public-read.html. Remote MCP absent, runtime unverified. Owner defers check-in and deployment until this work is complete. Complete CARC-INT-00..09 roadmap in .uai/memory.uai, next integrated Round A in .uai/next-recursive-prompt.uai. Larger coherent rounds; source and runtime acceptance remain distinct.
 
 - Round A 1.0.8: source-only published HTML, owner reads/writes, safe POST publishing/browser and public discovery; remote MCP absent; runtime and hosting gates remain. Complete plan: .uai/memory.uai; next task: .uai/next-recursive-prompt.uai.

@@ -1,0 +1,12 @@
+@model Carcinus.Application.PublicRead.PublicReadResult<Carcinus.Application.PublicRead.PublicTemplateMetadata[]>
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Public template readback"; }
+<h1>Public template metadata</h1><p>Result: @Model.Code</p>
+@if (Model.Data is { } templates)
+{
+    @foreach (var template in templates)
+    {
+        <article><h2><a href="@template.PublicUrl">@template.DisplayName</a></h2><p>@template.Description</p><p>Key: @template.Key · Type: @template.AgentType · Version: @template.Version</p></article>
+    }
+}
+else { <p>Template metadata unavailable. No template was selected or published.</p> }
+<p><a href="/agent-access">Agent guide</a> · <a href="/api/v2/public/templates">JSON metadata</a></p>

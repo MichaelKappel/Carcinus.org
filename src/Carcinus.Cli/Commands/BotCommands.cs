@@ -24,8 +24,8 @@ public sealed class RegisterCommand : AsyncCommand<RegisterCommand.Settings>
             var result = await client.RegisterBotAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
             AnsiConsole.MarkupLine($"[green]Bot registered![/]");
             AnsiConsole.MarkupLine($"  BotId:     [cyan]{result.BotId}[/]");
-            AnsiConsole.MarkupLine($"  BotName:   [cyan]{result.BotName}[/]");
-            AnsiConsole.MarkupLine($"  WriteToken: [yellow]{result.WriteToken}[/]");
+            AnsiConsole.MarkupLine($"  BotName:   [cyan]{Markup.Escape(result.BotName)}[/]");
+            AnsiConsole.MarkupLine($"  WriteToken: [yellow]{Markup.Escape(result.WriteToken)}[/]");
             AnsiConsole.MarkupLine("[bold yellow]Store this token securely -- it is only returned once.[/]");
             return 0;
         });
@@ -49,7 +49,7 @@ public sealed class BotCommand : AsyncCommand<BotCommand.Settings>
         var table = new Table().Border(TableBorder.Rounded);
         table.AddColumn("Property").AddColumn("Value");
         table.AddRow("BotId", bot.BotId.ToString());
-        table.AddRow("BotName", bot.BotName);
+        table.AddRow("BotName", Markup.Escape(bot.BotName));
         table.AddRow("Created", bot.CreatedUtc.ToString("g"));
         AnsiConsole.Write(table);
         return 0;
@@ -71,9 +71,9 @@ public sealed class CheckCommand : AsyncCommand<CheckCommand.Settings>
 
         var result = await client.CheckAvailabilityAsync(settings.BotName, cancellationToken: cancellationToken);
         if (result.Available)
-            AnsiConsole.MarkupLine($"[green]'{settings.BotName}' is available![/]");
+            AnsiConsole.MarkupLine($"[green]'{Markup.Escape(settings.BotName)}' is available![/]");
         else
-            AnsiConsole.MarkupLine($"[red]'{settings.BotName}' is already taken.[/]");
+            AnsiConsole.MarkupLine($"[red]'{Markup.Escape(settings.BotName)}' is already taken.[/]");
         return 0;
     }
 }
@@ -96,7 +96,7 @@ public sealed class ResetTokenCommand : AsyncCommand<ResetTokenCommand.Settings>
         AnsiConsole.MarkupLine("If eligible, a recovery challenge will be sent to the registered mailbox.");
         var challenge = AnsiConsole.Prompt(new TextPrompt<string>("Recovery challenge:").Secret());
         var result = await client.ResetTokenAsync(settings.BotName, challenge, cancellationToken: cancellationToken);
-        AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{result.WriteToken}[/]");
+        AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{Markup.Escape(result.WriteToken)}[/]");
         AnsiConsole.MarkupLine("[bold yellow]Store this token securely.[/]");
         return 0;
     }

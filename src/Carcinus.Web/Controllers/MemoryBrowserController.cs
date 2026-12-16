@@ -1,8 +1,10 @@
 using Carcinus.Application.DTOs;
+using Carcinus.Web.Models;
 using Carcinus.Application.Memory;
 using Microsoft.AspNetCore.Mvc;
 namespace Carcinus.Web.Controllers;
 
+[PrivateBrowserPage]
 [Route("memory/submit")]
 [RequestSizeLimit(100000)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -12,15 +14,21 @@ public sealed class MemoryBrowserController(GovernedMemory memory) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Submit([FromForm] string botName, [FromForm] string writeToken, [FromForm] string memoryType, [FromForm] string title, [FromForm] string content, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return BadRequest();
+        if (Request.Query.Count != 0 || !ModelState.IsValid || !BrowserFormBoundary.Valid(Request, false, "botName", "writeToken", "memoryType", "title", "content")) return BadRequest();
         try
         {
             var result = await memory.ProposeAsync(botName, writeToken, new MemoryProposalRequest(memoryType, title, content), ct);
-            return StatusCode(result.Code == "proposed" ? 201 : 503, result);
+            return Receipt(result.Code == "proposed" ? 201 : 503, result);
         }
-        catch (UnauthorizedAccessException) { return Unauthorized(); }
-        catch (ArgumentException) { return BadRequest(new { code = "invalid_private_proposal" }); }
+        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (ArgumentException) { return Receipt(400, new { code = "invalid_private_proposal" }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return StatusCode(503, new { code = "unavailable" }); }
+        catch (Exception) { return Receipt(503, new { code = "persistence_unconfirmed" }); }
+    }
+    private IActionResult Receipt(int status, object data)
+    {
+        Response.StatusCode = status;
+        PrivateBrowserPage.Apply(Response);
+        return View("~/Views/AgentReadback/Receipt.cshtml", BrowserOperationReceipt.Create("Private memory proposal result", status, data, "/memory"));
     }
 }

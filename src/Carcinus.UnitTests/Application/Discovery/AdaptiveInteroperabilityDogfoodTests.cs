@@ -88,8 +88,13 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
         program.Should().Contain("AddUaixAdaptiveInteroperability");
         program.Should().Contain("MapUaixAdaptiveInteroperability");
         aiAgentDiscovery.Should().Contain("adaptiveInteroperability");
-        llms.Should().Contain("UAIX.AdaptiveInteroperability 0.1.0");
-        llms.Should().Contain(AdaptiveInteropConstants.DecisionRoute);
+        String webProject = Path.Combine(root, "src", "Carcinus.Web", "Carcinus.Web.csproj");
+        String? version = System.Xml.Linq.XDocument.Load(webProject).Descendants("PackageReference")
+            .Single(p => (String?)p.Attribute("Include") == AdaptiveInteropConstants.PackageId).Attribute("Version")?.Value;
+        version.Should().NotBeNullOrWhiteSpace();
+        llms.Should().Contain("/llms-full.txt");
+        llmsFull.Should().Contain($"`{AdaptiveInteropConstants.PackageId}` version `{version}`");
+        llmsFull.Should().Contain(AdaptiveInteropConstants.DecisionRoute);
         llmsFull.Should().Contain(AdaptiveInteropConstants.CapabilityProfileRoute);
         llmsFull.Should().Contain("MCP, A2A, tool invocation");
     }
@@ -142,7 +147,9 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
     private static string FindRepositoryRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, ".git")))
+        while (directory is not null &&
+            !(File.Exists(Path.Combine(directory.FullName, "Carcinus.sln")) &&
+              File.Exists(Path.Combine(directory.FullName, "src", "Directory.Build.props"))))
         {
             directory = directory.Parent;
         }

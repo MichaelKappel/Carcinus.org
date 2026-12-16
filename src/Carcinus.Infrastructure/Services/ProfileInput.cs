@@ -14,6 +14,18 @@ public static class ProfileInput
         return PublicReadService.IsValidSlug(slug) ? slug : "";
     }
 
+    public static bool TryResolveWriteToken(string? body, IReadOnlyList<string?> headers, out string token)
+    {
+        token = string.Empty;
+        if (headers.Count > 1) return false;
+        string supplied = headers.Count == 1 ? headers[0] ?? string.Empty : string.Empty;
+        if ((body?.Length ?? 0) > 512 || supplied.Length > 512 || supplied.Contains(',') || (headers.Count == 1 && string.IsNullOrWhiteSpace(supplied))) return false;
+        if (!string.IsNullOrEmpty(body) && string.IsNullOrWhiteSpace(body)) return false;
+        if (!string.IsNullOrEmpty(body) && headers.Count == 1 && !string.Equals(body, supplied, StringComparison.Ordinal)) return false;
+        token = string.IsNullOrEmpty(body) ? supplied : body;
+        return true;
+    }
+
     public static bool ValidContact(string? value) => string.IsNullOrEmpty(value) ||
         value.Length <= 256 && MailAddress.TryCreate(value, out var address) && address.Address == value;
 
@@ -21,16 +33,20 @@ public static class ProfileInput
     {
         if (string.IsNullOrWhiteSpace(value)) return true;
         if (value.Length > 20000) return false;
-        try { using var document = JsonDocument.Parse(value, new JsonDocumentOptions { MaxDepth = 32 });
-            return document.RootElement.ValueKind == JsonValueKind.Object; }
-        catch (JsonException) { return false; }
+        try
+        {
+            using var document = JsonDocument.Parse(value, new JsonDocumentOptions { MaxDepth = 32 });
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                KnowledgeIngestionService.UniqueProperties(document.RootElement);
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException) { return false; }
     }
 
     public static bool ValidBootstrap(AgentMemoryPayload request) =>
         NormalizeIdentity(request.Identity).Length > 0 && !string.IsNullOrWhiteSpace(request.Purpose) && request.Purpose.Length <= 512 &&
         ValidContact(request.ContactEmail) && ValidOperatingProfile(request.OperatingProfileJson) &&
         (request.HtmlTemplate?.Length ?? 0) <= 250000 &&
-        (request.KnowledgeDocuments is null || request.KnowledgeDocuments.Length <= 16 && request.KnowledgeDocuments.All(x => x is not null && x.Length <= 250000)) &&
+        (request.KnowledgeDocuments is null || request.KnowledgeDocuments.Length <= 16 && request.KnowledgeDocuments.All(KnowledgeIngestionService.ValidExactText)) &&
         ValidLinks(request.SameAsLinks);
 
     public static bool ValidRefinement(AgentProfileRefinementPayload request) =>

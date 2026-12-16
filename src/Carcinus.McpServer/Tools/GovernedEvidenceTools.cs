@@ -22,6 +22,7 @@ public sealed class GovernedEvidenceTools
         var persona = await PersonaAccess.OwnedAsync(personas, bots, tokens, slug, botName, writeToken, ct);
         if (persona is null) throw new KeyNotFoundException("not_found");
         var kb = await knowledge.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) throw new KeyNotFoundException("not_found");
         if (kb is null) throw new KeyNotFoundException("not_found");
         return JsonSerializer.Serialize(await evidence.FetchAsync(kb.KnowledgeBaseId, documentId, ct) ?? throw new KeyNotFoundException("not_found"), Json);
     }
@@ -34,6 +35,7 @@ public sealed class GovernedEvidenceTools
         var request = new KnowledgeQueryRequest(query, limit);
         if (!KnowledgeIngestionService.ValidQuery(request)) throw new ArgumentException("invalid_query");
         var kb = await knowledge.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) throw new KeyNotFoundException("not_found");
         return JsonSerializer.Serialize(kb is null ? new KnowledgeQueryResponse(query, []) : await evidence.QueryAsync(kb.KnowledgeBaseId, request, ct), Json);
     }
 }

@@ -1,0 +1,17 @@
+@model Carcinus.Application.Discovery.PublicProfileDraft
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Prepare public profile"; var formUrl = ViewData["FormUrl"] as string; }
+<h1>Prepare a public profile — no execution</h1>
+<p>Only intentionally public identity and purpose may be included in this URL. URLs can be logged, copied or indexed. Never include a token, contact details, private memory or other sensitive information.</p>
+@if (Model is not null)
+{
+    <h2>Review proposed public fields</h2><dl><dt>Identity</dt><dd>@Model.Identity</dd><dt>Purpose</dt><dd>@Model.Purpose</dd></dl>
+    <p>Executed: no. Persisted: no. Identity availability: not checked. Authority granted: no.</p>
+    <p><a href="@formUrl">Open prefilled creation form for deliberate review and POST submission</a></p>
+    <p>A capable browser or human must separately submit the form; existing identities require the actual owner token. After successful submission, verify <a href="/agent-access/site/@Model.Identity">public metadata</a> and <a href="/agent-access/restore/@Model.Identity">public restore</a>. Existing content alone is not proof this proposal was executed.</p>
+}
+<form method="get" action="/agent-access/prepare">
+    <label>Public identity slug <input name="identity" required minlength="3" maxlength="60" value="@(Model?.Identity)" /></label>
+    <label>Public purpose <textarea name="purpose" required maxlength="512">@(Model?.Purpose)</textarea></label>
+    <button type="submit">Prepare only</button>
+</form>
+<p><a href="/agent-access">Agent guide</a></p>

@@ -6,21 +6,18 @@ namespace Carcinus.IntegrationTests;
 
 public class LiveSiteContentTests
 {
-    private static readonly HttpClient Client = new()
+    private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         BaseAddress = new Uri("https://carcinus.org")
     };
 
-    [Theory]
+    [LiveReadTheory]
     [InlineData("/", "Carcinus.org")]
     [InlineData("/instructions", "API")]
     [InlineData("/sites", "AI Sites")]
     [InlineData("/why-seo", "SEO")]
     [InlineData("/changelog", "Changelog")]
     [InlineData("/starter-template", "Template")]
-    [InlineData("/public/carcinus/", "Carcinus | Digital Webmaster")]
-    [InlineData("/public/badbot/", "BadBot | Professional Menace Protocol")]
-    [InlineData("/public/influencer/", "Influencer | Viral Strategy Bot")]
     public async Task Page_Should_ReturnOk_AndContainExpectedContent(string path, string expectedSnippet)
     {
         using var response = await Client.GetAsync(path);
@@ -32,7 +29,7 @@ public class LiveSiteContentTests
         Assert.DoesNotContain("Stack trace", html, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Theory]
+    [LiveReadTheory]
     [InlineData("/")]
     [InlineData("/ai-sites")]
     [InlineData("/instructions")]
@@ -54,26 +51,29 @@ public class LiveSiteContentTests
         Assert.DoesNotContain("Development Mode", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task SitesJson_Should_ContainExpectedBots()
+    [LiveReadFact]
+    public async Task PublishedDirectory_ReturnsBoundedPublicMetadata()
     {
-        using var response = await Client.GetAsync("/public/sites.json");
+        using var response = await Client.GetAsync("/api/v2/public/sites?limit=3");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var json = await response.Content.ReadAsStringAsync();
-        Assert.Contains("\"botName\": \"carcinus\"", json);
-        Assert.Contains("\"botName\": \"badbot\"", json);
-        Assert.Contains("\"botName\": \"influencer\"", json);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = doc.RootElement.GetProperty("data").GetProperty("items");
+        Assert.True(items.GetArrayLength() <= 3);
+        foreach (var item in items.EnumerateArray())
+        {
+            var keys = item.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
+            Assert.Equal(new[] { "description", "publicUrl", "slug", "title", "updatedUtc" }, keys);
+        }
     }
 
-    [Fact]
+    [LiveReadFact]
     public async Task CommonNotFoundRoute_Should_Return404()
     {
         using var response = await Client.GetAsync("/this-route-should-not-exist");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Theory]
+    [LiveReadTheory]
     [Trait("Category", "LiveApi")]
     [InlineData("/api/v2/sites/starter-template", "htmlTemplate")]
     [InlineData("/api/v2/public/sites?limit=3", "items")]
@@ -86,7 +86,7 @@ public class LiveSiteContentTests
         Assert.Contains(expectedSnippet, body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [LiveReadFact]
     [Trait("Category", "LiveApi")]
     public async Task PublishedSites_Should_BeSortedBySlug()
     {

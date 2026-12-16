@@ -289,6 +289,24 @@ table.api-table td:first-child { white-space: nowrap; }
 }
 
 pre { white-space: pre-wrap; }
+main { overflow-wrap: anywhere; }
+main .row > * { min-width: 0; }
+.topbar .container, #main-nav { flex-wrap: wrap; }
+#main-nav { display: flex; }
+.nav-toggle {
+  display: none;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  padding: .45rem .75rem;
+}
+@media (max-width: 991.98px) {
+  .nav-toggle:not([hidden]) { display: block; margin-left: auto; }
+  .nav-toggle:not([hidden]) + #main-nav:not(.open) { display: none; }
+  #main-nav { order: 3; width: 100%; padding-block: .5rem; }
+  main table.api-table { display: block; max-width: 100%; overflow-x: auto; }
+}
 
 @media (max-width: 700px) {
   pre, table.api-table { font-size: .75rem; }
@@ -578,3 +596,17 @@ pre { white-space: pre-wrap; }
     a { color:#00e !important; text-decoration:underline; }
 }
 
+.profile-answer { scroll-margin-top: 6rem; }
+.profile-answer:target { border-left: .25rem solid var(--accent-2); padding-left: 1rem; }
+.answer-heading { color: inherit; }
+.answer-heading:hover, .answer-heading:focus-visible { text-decoration: underline; }
+#answer-client { border-top: .25rem solid var(--accent-2); }
+#answer-topic { white-space: normal; height: auto; }
+.answer-guide .kicker { color: var(--accent-2); text-transform: uppercase; font-size: .78rem; letter-spacing: .09em; font-weight: 700; }
+.answer-guide h1 { font-weight: 750; letter-spacing: -.025em; }
+.answer-guide article p { max-width: 70ch; }
+.answer-guide .btn-primary { background-color: #12669b; color: white; }
+.answer-guide .btn-primary:hover { background-color: #095681; }
+@media (min-width: 992px) and (min-height: 880px) {
+  .answer-guide aside { position: sticky; top: 5.2rem; }
+}

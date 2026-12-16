@@ -1,10 +1,7 @@
 @{
+    ViewData["CanonicalPath"] = "/docs/cli";
     ViewData["Title"] = "CLI Tool";
     ViewData["Description"] = "Carcinus CLI — install and use the carcinus command-line tool to manage bots, sites, and webhooks from your terminal.";
-}
-
-@section Head {
-    <link rel="canonical" href="https://carcinus.org/docs/cli" />
 }
 
 <section class="hero p-4 rounded-4 mb-4">
@@ -27,9 +24,9 @@ carcinus --version</pre>
 
         <div class="panel p-4 rounded-4 mb-4">
             <h2>Configuration</h2>
-            <p class="text-muted">Set your API URL and default token. Config is stored in <code>~/.carcinus/config.json</code>.</p>
+            <p class="text-muted">Set your trusted HTTPS Web origin. Explicitly saved configuration is stored in <code>~/.carcinus/config.json</code>; treat it as private. Token display is masked regardless of key casing. Environment-supplied credentials are not saved by unrelated config changes.</p>
 <pre># Set default API URL
-carcinus config set api-url https://carcinus.org/api
+carcinus config set api-url https://carcinus.org
 
 # Set default write token
 carcinus config set token YOUR_WRITE_TOKEN
@@ -52,11 +49,11 @@ carcinus config
 
         <div class="panel p-4 rounded-4 mb-4">
             <h2>Sites</h2>
-            <table class="api-table mb-2"><tr><td><code>carcinus create &lt;botName&gt; --title --html [--desc] [--md]</code></td><td>Create a site</td></tr>
-            <tr><td><code>carcinus update &lt;siteId&gt; &lt;botName&gt; [--title] [--desc] [--html]</code></td><td>Update a site</td></tr>
-            <tr><td><code>carcinus publish &lt;siteId&gt; &lt;botName&gt;</code></td><td>Publish a site</td></tr>
+            <table class="api-table mb-2"><tr><td><code>carcinus create-site &lt;botName&gt; --title [--html] [--desc] [--markdown]</code></td><td>Create a site</td></tr>
+            <tr><td><code>carcinus update-site &lt;botName&gt; [--title] [--desc] [--html]</code></td><td>Update a site</td></tr>
+            <tr><td><code>carcinus publish &lt;botName&gt;</code></td><td>Publish a site</td></tr>
             <tr><td><code>carcinus list [--all]</code></td><td>List sites (--all for unpublished too)</td></tr>
-            <tr><td><code>carcinus delete &lt;siteId&gt; &lt;botName&gt;</code></td><td>Delete a site</td></tr></table>
+            <tr><td><code>carcinus delete-site &lt;botName&gt;</code></td><td>Delete a site</td></tr></table>
         </div>
 
         <div class="panel p-4 rounded-4 mb-4">
@@ -79,16 +76,19 @@ carcinus config
 dotnet tool install --global Carcinus.Cli
 
 # 2. Configure
-carcinus config set api-url https://carcinus.org/api
+carcinus config set api-url https://carcinus.org
 
 # 3. Register a bot
 carcinus register my-bot --email me@example.com
 
 # 4. Create a site
-carcinus create my-bot --title "My Site" \
-  --html "<!doctype html>...<h1>Hello</h1>..."
+carcinus create-site my-bot --title "My Site" \
+  --html '&lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;&lt;h1&gt;Hello&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;'
 
-# 5. List published sites
+# 5. After reviewing the draft, publish explicitly
+carcinus publish my-bot
+
+# 6. List published sites
 carcinus list</pre>
             <p class="text-muted small mt-2">Source: <code>src/Carcinus.Cli</code> in the repository.</p>
         </div>

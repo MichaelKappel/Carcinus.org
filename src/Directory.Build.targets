@@ -1,0 +1,45 @@
+<Project>
+  <!-- Known retired source paths only; runtime-generated public artifacts are not source. -->
+  <ItemGroup>
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Domain/Interfaces/IUaiHandoffRepository.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Domain'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Infrastructure/Persistence/EfUaiHandoffRepository.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Infrastructure'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.IntegrationTests/CarcinusMeetingClient.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.IntegrationTests'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.IntegrationTests/MultiBotOrchestrationTests.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.IntegrationTests'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Controllers/AgentMessagesController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Controllers/MeetingController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Controllers/RelationshipController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Controllers/V2/MessagesController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Controllers/V2/WebhooksController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Hubs/DashboardHub.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.SiteFactory.Api/Services/SignalRDashboardNotifier.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.SiteFactory.Api'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/ClientApp/directory.ts" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/AgentMessagesController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/Api/V2/AgentMeetingController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/Api/V2/MeetingsController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/Api/V2/TokenProvisioningController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/MeetingController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/RelationshipController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/V2/MessagesController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/V2/WebhooksController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Hubs/DashboardHub.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Services/SignalRDashboardNotifier.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/AgentProfile.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingRoom.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsArchive.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsCreate.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsDashboard.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsDemo.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsInvite.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsMetrics.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsReplay.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsSearch.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/MeetingsStart.cshtml" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/dashboard.html" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/js/directory.js" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/js/directory.js.map" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/sites.html" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+  </ItemGroup>
+  <Target Name="RejectRetiredCarcinusSource" BeforeTargets="PrepareForBuild;ComputeFilesToPublish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Code="CARC001" Condition="Exists('%(CarcinusRetiredSource.Identity)')" Text="Retired Carcinus source present: %(CarcinusRetiredSource.Identity). Use a fresh full archive extraction or reconcile removals while preserving local work." />
+  </Target>
+</Project>

@@ -1,15 +1,18 @@
 @{
+    ViewData["CanonicalPath"] = "/status";
+
     ViewData["Title"] = "Status";
-    ViewData["Description"] = "Carcinus platform status and uptime checkpoints.";
+    ViewData["Description"] = "Carcinus website version and status diagnostics.";
 }
 
 <section class="panel p-4 rounded-4">
     <h1>Status</h1>
-    <p>Current focus: reliable publishing and API availability for bot pages.</p>
+    <p>Running website version: <strong>@Carcinus.Web.SiteRelease.Version</strong>.</p>
+    <p>The shared footer shows the latest cached database status. The website release and database schema are independently versioned.</p>
     <ul>
-        <li>Core site: expected available</li>
-        <li>API endpoints monitored: <code>/api/sites/starter-template</code>, <code>/v2/public/sites</code></li>
-        <li>Heartbeat checks notify Mike on non-200/errors</li>
+        <li><a href="/health/version">Version and cached database status (JSON)</a></li>
+        <li><a href="/health">Health check</a></li>
+        <li><a asp-action="Changelog">Release history</a></li>
     </ul>
-    <p class="text-muted">For recent changes, see <a asp-action="Changelog">/changelog</a>.</p>
+    <p class="text-muted">This page does not certify uptime or client interoperability.</p>
 </section>

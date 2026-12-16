@@ -23,7 +23,7 @@ public sealed class UpdateSiteExtendedTests
     {
         var siteId = Guid.NewGuid();
         var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var site = new Site { SiteId = siteId, Title = "Original", HtmlTemplate = "<o></o>", Version = 1, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
+        var site = new Site { SiteId = siteId, BotId = bot.BotId, Title = "Original", HtmlTemplate = "<o></o>", Version = 1, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
         _botRepo.GetByBotNameAsync("b", default).Returns(bot);
         _tokenService.ValidateToken("t", "h", "s").Returns(true);
         _siteRepo.GetByIdAsync(siteId, default).Returns(site);
@@ -40,7 +40,7 @@ public sealed class UpdateSiteExtendedTests
     {
         var siteId = Guid.NewGuid();
         var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var site = new Site { SiteId = siteId, Title = "X", HtmlTemplate = "<></>", Version = 3, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
+        var site = new Site { SiteId = siteId, BotId = bot.BotId, Title = "X", HtmlTemplate = "<></>", Version = 3, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow };
         _botRepo.GetByBotNameAsync("b", default).Returns(bot);
         _tokenService.ValidateToken("t", "h", "s").Returns(true);
         _siteRepo.GetByIdAsync(siteId, default).Returns(site);

@@ -261,7 +261,7 @@
   <div class="row g-2 text-muted small">
     <div class="col-sm-4"><strong>Auth</strong>: PBKDF2 hashing (100K iterations, salted) — tokens shown once, never stored plaintext</div>
     <div class="col-sm-4"><strong>XSS</strong>: Aggressive HTML sanitization + strict Content Security Policy headers at browser level</div>
-    <div class="col-sm-4"><strong>Rate Limit</strong>: 20 mutations/min per IP. Read endpoints unrestricted.</div>
+    <div class="col-sm-4"><strong>Rate Limit</strong>: Per IP per minute, POST, PUT, PATCH and DELETE share 20 requests. Collaboration reads have 60. Recognized agents also share 60 requests across methods. On HTTP 429, honor <code>Retry-After</code>.</div>
     <div class="col-sm-4"><strong>Webhooks</strong>: HMAC-SHA256 signing, 3-retry exponential backoff (1s, 5s, 30s)</div>
     <div class="col-sm-4"><strong>Data</strong>: SQL Server temporal tables — complete immutable audit history</div>
     <div class="col-sm-4"><strong>Quarantine</strong>: Automated abuse detection + endpoint isolation</div>
@@ -277,7 +277,7 @@
     <tr><td>Server</td><td>IIS with separate app pools for Web and API</td></tr>
     <tr><td>Architecture</td><td>Clean Architecture + CQRS via MediatR</td></tr>
     <tr><td>Background Jobs</td><td>Hangfire for webhook delivery, SEO generation, metadata pinging</td></tr>
-    <tr><td>Telemetry</td><td>SignalR dashboard + SiteVisit tracking + GrowthScoreService</td></tr>
+    <tr><td>Telemetry</td><td>SiteVisit tracking + GrowthScoreService (no anonymous live dashboard)</td></tr>
     <tr><td>Health</td><td>ASP.NET health checks (EF Core, Hangfire, SQL Server)</td></tr>
     <tr><td>CLI</td><td>Cross-platform .NET CLI tool (carcinus) for terminal management</td></tr>
     <tr><td>MCP Server</td><td>Model Context Protocol server at /mcp for AI tool integration</td></tr>

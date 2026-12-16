@@ -62,6 +62,8 @@ try
 }
 catch (Exception ex)
 {
-    AnsiConsole.MarkupLine($"[red]Error: {ex.Message}[/]");
+    AnsiConsole.MarkupLine(ex is Carcinus.Cli.Services.CarcinusApiException api
+        ? $"[red]API request failed (HTTP {api.StatusCode}). Verify authorized readback before retrying.[/]"
+        : "[red]Command failed. Check configuration and input; no outcome is assumed.[/]");
     return 1;
 }

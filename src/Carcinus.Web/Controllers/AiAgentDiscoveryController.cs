@@ -17,6 +17,14 @@ public class AiAgentDiscoveryController : ControllerBase
             agent = "Carcinus.org AI Website Factory",
             version = "1.0",
             description = "Launch a public AI website in one HTTP request. Expressive profile microsites are the core surface; memory, meetings, and handoff features support that public profile.",
+            openapi = $"{baseUrl}/.well-known/openapi.json",
+            answers = new
+            {
+                html = baseUrl + ProfileAnswers.Page, json = baseUrl + ProfileAnswers.Catalog,
+                agUi = new { protocolVersion = "1.0", endpoint = baseUrl + ProfileAnswers.Run, method = "POST", response = "text/event-stream",
+                    scope = "single_public_topic", readOnly = true, toolExecution = false }
+            },
+            profileMicrositeEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             capabilities = new[]
             {
                 "one_request_public_ai_website",
@@ -29,7 +37,6 @@ public class AiAgentDiscoveryController : ControllerBase
                 "meeting_rooms"
             },
             publicRead = new { guide = "/ai/public-read.html", operations = "/api/v2/public/operations", runtimeVerified = false, remoteMcpEnabled = false },
-            profileMicrositeEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             assistantMemoryEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             talismanClient = AssistantMemoryRestoreDiscovery.TalismanClient(baseUrl),
             adaptiveInteroperability = CarcinusAdaptiveInteropProfile.Discovery(baseUrl),
@@ -71,7 +78,7 @@ public class AiAgentDiscoveryController : ControllerBase
             {
                 writeToken = "Required where documented for owned resources. Memory proposals require X-Bot-Name and X-Site-Token, remain private and unapproved; no global approval or private readback route.",
                 readPublic = "Public memory reads require both approved and public flags and a valid content checksum.",
-                rateLimit = "20 mutations/minute per IP; collaboration reads 60/minute per IP."
+                rateLimit = "Per IP per minute, 20 POST/PUT/PATCH/DELETE requests and 60 collaboration reads. Recognized agents also share a separate 60 requests across methods. Respect Retry-After."
             },
             security = new
             {

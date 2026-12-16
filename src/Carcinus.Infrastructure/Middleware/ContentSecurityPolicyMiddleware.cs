@@ -26,6 +26,12 @@ public sealed class ContentSecurityPolicyMiddleware
     {
         context.Response.OnStarting(() =>
         {
+            // Never relax an explicit policy on a credential form, receipt or tool page.
+            // Authored HTML must always receive the sandbox, even with a prior header.
+            if (!context.Items.ContainsKey("Carcinus.PublicHtml") &&
+                !string.IsNullOrWhiteSpace(context.Response.Headers.ContentSecurityPolicy.ToString()))
+                return Task.CompletedTask;
+
             var csp = context.GetEndpoint()?.Metadata.GetMetadata<CspOptionsMetadata>()?.Policy ?? DefaultPolicy;
             context.Response.Headers.ContentSecurityPolicy = context.Items.ContainsKey("Carcinus.PublicHtml")
                 ? "sandbox; default-src 'none'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src data: https:; font-src https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'; frame-ancestors 'none';"

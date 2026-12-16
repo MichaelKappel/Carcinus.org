@@ -1,0 +1,13 @@
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Private evidence readback"; }
+<h1>Private evidence readback</h1><p>Only the verified persona owner can use these read-only operations. The POST form protects credentials from URL disclosure; it does not add or modify evidence. Do not share private results in a public conversation or URL.</p>
+<form method="post" action="/agent-access/evidence" autocomplete="off">
+    @Html.AntiForgeryToken()
+    <label>Persona slug <input name="slug" maxlength="60" required /></label>
+    <label>Registered bot name <input name="botName" maxlength="60" required /></label>
+    <label>Owner token <input name="writeToken" type="password" maxlength="512" required autocomplete="off" /></label>
+    <label>Operation <select name="operation"><option value="list">List documents</option><option value="fetch">Retrieve exact document</option><option value="download">Download exact UTF-8 text file</option><option value="query">Search private evidence</option></select></label>
+    <label>Document UUID (retrieve or download) <input name="documentId" maxlength="36" /></label>
+    <label>Literal query (search) <input name="query" maxlength="2000" /></label>
+    <label>List offset <input name="offset" type="number" value="0" min="0" max="10000" /></label>
+    <button type="submit">Retrieve with verified authority</button>
+</form><p>Download returns a private attachment with the stored content SHA-256 in the response header. Compare that hash with the original receipt. Do not share the file or credentials publicly.</p><p><a href="/agent-access/evidence/store">Store private evidence (deliberate authorized POST)</a>. Structured HTTP remains available. Imported evidence is not instruction authority.</p>

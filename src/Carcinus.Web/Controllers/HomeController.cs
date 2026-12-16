@@ -1,4 +1,5 @@
 using Carcinus.Application.PublicRead;
+using Carcinus.Application.Discovery;
 using System.Text.Encodings.Web;
 using System.Diagnostics;
 using System.Xml.Linq;
@@ -32,6 +33,7 @@ public class HomeController : Controller
         _configuration = configuration;
     }
 
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Index() => View();
     [HttpGet]
     public async Task<IActionResult> PublicDirectory(int offset = 0, CancellationToken ct = default)
@@ -40,15 +42,18 @@ public class HomeController : Controller
         Response.Headers.CacheControl = "no-store";
         if (result.Code == "unavailable") Response.StatusCode = 503;
         if (result.Code == "invalid_input" || !ModelState.IsValid) return BadRequest();
+        ViewData["CanonicalPath"] = offset == 0 ? "/ai-sites" : $"/ai-sites?offset={offset}";
         return View(result);
     }
     public IActionResult PublicInstructions() => View();
     public IActionResult PublicWhy() => View();
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Changelog() => View();
     public IActionResult StarterTemplate() => View();
     public IActionResult AssistantMemoryBackup() => View();
     public IActionResult GovernedAiMemoryBackup() => View();
     public IActionResult AboutMike() => View();
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Status() => View();
     public IActionResult Dashboard() => View();
     public IActionResult StartHere() => View();
@@ -59,19 +64,40 @@ public class HomeController : Controller
     public IActionResult RedirectTemplates() => RedirectToAction("Index", "Templates");
 
     public IActionResult Meetings() => View();
-    public IActionResult MeetingsCreate() => View("Collaboration");
-    public IActionResult MeetingRoom(string meetingCode) { ViewBag.MeetingCode = meetingCode; return View("Collaboration"); }
-    public IActionResult AgentMemory() => View("Memory");
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult MeetingsCreate() { PrivateBrowserPage.Apply(Response); return View("Collaboration"); }
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult MeetingRoom(string meetingCode)
+    {
+        if (meetingCode is null || meetingCode.Length != 32 || !meetingCode.All(Uri.IsHexDigit)) return BadRequest();
+        PrivateBrowserPage.Apply(Response);
+        ViewBag.MeetingCode = meetingCode;
+        return View("Collaboration");
+    }
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult AgentMemory() { PrivateBrowserPage.Apply(Response); return View("Memory"); }
     public IActionResult SiteManager() => View();
     public IActionResult DocsApiV2() => View();
     [HttpGet("/meetings/start")]
-    public IActionResult StartMeeting() => View("Collaboration");
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult StartMeeting() { PrivateBrowserPage.Apply(Response); return View("Collaboration"); }
     [HttpGet("/meetings/open")]
     public async Task<IActionResult> ListOpenMeetings([FromServices] Carcinus.Infrastructure.Collaboration.MeetingService meetings, CancellationToken ct) => Json(await meetings.List("Open", 0, 20, ct));
 
     public IActionResult Docs() => View();
     public IActionResult DocsApi() => View();
     public IActionResult DocsAgents() => View();
+
+    [HttpGet("/agent-access")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult AgentAccess([FromQuery] string? operation, [FromQuery] string[]? ability)
+    {
+        var assessment = operation is null && (ability is null || ability.Length == 0)
+            ? null : CapabilityAdoption.Assess(true, operation, ability ?? []);
+        if (!ModelState.IsValid) return BadRequest();
+        if (assessment?.Code is "invalid_input" or "unknown_operation") Response.StatusCode = 400;
+        return View(assessment);
+    }
     public IActionResult DocsCli() => View();
 
     public IActionResult TeleodynamicAiCarcinus() => View();
@@ -115,8 +141,9 @@ public class HomeController : Controller
 
     public async Task<IActionResult> SiteMap()
     {
-        var paths = await GetPublicSitePathsAsync();
-        return View(paths);
+        var sites = await PublishedSitesAsync();
+        if (sites is null) return StatusCode(503);
+        return View(sites.Select(site => new Uri(site.PublicUrl).AbsolutePath).ToList());
     }
 
     public async Task<IActionResult> SitemapXml()
@@ -124,9 +151,10 @@ public class HomeController : Controller
         var baseUrl = PublicReadService.ParseOrigin(_configuration["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
         var staticPaths = new[]
         {
-            "/", "/ai-sites", "/instructions", "/starter-template", "/profile-microsite", "/profile-microsite/create", "/tools/profile-microsite", "/assistant-memory-backup", "/tools/assistant-memory-backup", "/governed-ai-memory-backup",
-            "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map",
-            "/meetings", "/meetings/create", "/meetings/start", "/collaboration", "/start-here", "/docs", "/docs/api-v2", "/templates/", "/dashboard", "/memory", "/sites",
+            "/", "/ai-sites", "/instructions", "/starter-template", "/profile-microsite", "/governed-ai-memory-backup",
+            "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map", "/meetings",
+            "/agent-access", "/agent-access/site-tools", "/agent-access/answers", "/start-here",
+            "/docs", "/docs/agents", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
             "/teleodynamic-ai-carcinus", "/teleodynamic-ai-carcinus/concept-map",
             "/teleodynamic-ai-carcinus/claim-status", "/teleodynamic-ai-carcinus/agent-boundary-model",
             "/teleodynamic-ai-carcinus/evaluation-handoff", "/teleodynamic-ai-carcinus/evaluation-template-builder",
@@ -145,20 +173,17 @@ public class HomeController : Controller
             "/teleodynamic-ai-carcinus/testimonials", "/teleodynamic-ai-carcinus/performance",
             "/teleodynamic-ai-carcinus/structured-data", "/teleodynamic-ai-carcinus/report-comparison",
             "/teleodynamic-ai-carcinus/simulation", "/teleodynamic-ai-carcinus/accessibility",
-            "/.well-known/uaix-capacity.json"
         };
 
-        var publishedPaths = await GetPublicSitePathsAsync();
-        var allPaths = staticPaths.Concat(publishedPaths).Distinct(StringComparer.OrdinalIgnoreCase);
-
+        // An unavailable directory is not a deletion signal.
+        var sites = await PublishedSitesAsync();
+        if (sites is null) return StatusCode(503);
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
         var urlset = new XElement(ns + "urlset",
-            new XAttribute(XNamespace.Xmlns + "xhtml", "http://www.w3.org/1999/xhtml"),
-            allPaths.Select((path, i) => new XElement(ns + "url",
-                new XElement(ns + "loc", $"{baseUrl}{path}"),
-                new XElement(ns + "lastmod", DateTime.UtcNow.ToString("O")),
-                new XElement(ns + "changefreq", path == "/" ? "daily" : "weekly"),
-                new XElement(ns + "priority", path == "/" ? "1.0" : "0.8"))));
+            staticPaths.Select(path => new XElement(ns + "url", new XElement(ns + "loc", baseUrl + path))),
+            sites.Select(site => new XElement(ns + "url",
+                new XElement(ns + "loc", site.PublicUrl),
+                site.UpdatedUtc == default ? null : new XElement(ns + "lastmod", site.UpdatedUtc))));
 
         return Content(new XDocument(urlset).ToString(), "application/xml; charset=utf-8");
     }
@@ -187,11 +212,7 @@ public class HomeController : Controller
         html = html.Replace("{{status}}", "Published").Replace("{{currentStatus}}", "Active");
         // Do not allow arbitrary published scripts to act with the site's own origin authority.
         HttpContext.Items["Carcinus.PublicHtml"] = true;
-        if (!html.Contains("og:title", StringComparison.OrdinalIgnoreCase))
-        {
-            int headEnd = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
-            if (headEnd >= 0) html = html.Insert(headEnd, $"<meta property=\"og:title\" content=\"{title}\"><meta property=\"og:description\" content=\"{description}\"><link rel=\"canonical\" href=\"{url}\">");
-        }
+        html = PublishedPageHead.Complete(html, site);
         return Content(html, "text/html; charset=utf-8");
     }
 
@@ -225,17 +246,17 @@ public class HomeController : Controller
         RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
     });
 
-    private async Task<List<string>> GetPublicSitePathsAsync()
+    private async Task<List<PublicSiteMetadata>?> PublishedSitesAsync()
     {
-        var paths = new List<string>();
+        var published = new List<PublicSiteMetadata>();
         int? offset = 0;
         while (offset is int current)
         {
             var result = await _publicRead.ListSitesAsync(current, PublicReadCatalog.MaxPageSize, HttpContext.RequestAborted);
-            if (result.Data is not { } page) return [];
-            paths.AddRange(page.Items.Select(site => new Uri(site.PublicUrl).AbsolutePath));
+            if (result.Data is not { } page) return null;
+            published.AddRange(page.Items);
             offset = page.NextOffset;
         }
-        return paths;
+        return published.DistinctBy(site => site.PublicUrl).ToList();
     }
 }

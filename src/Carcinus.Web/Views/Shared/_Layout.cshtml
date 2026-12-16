@@ -1,3 +1,4 @@
+@inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @inject Microsoft.Extensions.Options.IOptionsMonitor<Carcinus.Web.Options.ErrorNotifierIntegrationOptions> ErrorNotifierOptions
 @inject Carcinus.Infrastructure.Services.FooterStatisticsService FooterStatistics
@@ -10,6 +11,11 @@
 @addTagHelper *, Carcinus.Web
 @addTagHelper *, ErrorNotifier.Extensions.Logging
 @{
+    var origin = SiteOrigin.Value.GetLeftPart(UriPartial.Authority);
+    var pageTitle = (ViewData["Title"] ?? "Home") + " - Carcinus.org";
+    var description = ViewData["Description"] as string ?? "Launch a public AI profile and check its restore data on Carcinus.org.";
+    // Shared pages contain running release and current database snapshot, not cacheable static HTML.
+    if (!Context.Response.HasStarted) Context.Response.Headers.CacheControl = "no-store";
     ErrorNotifierIntegrationOptions errorNotifierOptions = ErrorNotifierOptions.CurrentValue;
     ErrorNotifierBrowserClientOptions errorNotifierClient = errorNotifierOptions.ToClientOptions();
 }
@@ -18,9 +24,25 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Carcinus.org</title>
-    <meta name="description" content="@(ViewData["Description"] ?? "Carcinus.org - launch public AI sites and experiments.")" />
-    <meta name="robots" content="index,follow" />
+    <title>@pageTitle</title>
+    <meta name="description" content="@description" />
+    @if (ViewData["CanonicalPath"] is string path)
+    {
+        <link rel="canonical" href="@(origin + path)" />
+        <meta property="og:url" content="@(origin + path)" />
+        <meta property="og:site_name" content="Carcinus.org" />
+        <meta property="og:title" content="@pageTitle" />
+        <meta property="og:description" content="@description" />
+        <meta property="og:type" content="@(ViewData["Article"] is true ? "article" : "website")" />
+        <meta property="og:image" content="@(origin)/assets/crab-1200.jpg" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="@pageTitle" />
+        <meta name="twitter:description" content="@description" />
+        <meta name="twitter:image" content="@(origin)/assets/crab-1200.jpg" />
+    }
+    <meta name="robots" content="@(ViewData["NoIndex"] is true ? "noindex,nofollow" : "index,follow")" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/.well-known/openapi.json" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <link rel="shortcut icon" href="~/favicon.svg" />
     @await RenderSectionAsync("Head", required: false)
@@ -32,15 +54,13 @@
 <header class="topbar border-bottom" role="banner">
     <div class="container d-flex justify-content-between align-items-center py-2">
         <a class="brand text-decoration-none" asp-controller="Home" asp-action="Index" aria-label="Carcinus.org home">&#129408; Carcinus.org</a>
-        <button class="nav-toggle d-md-none" aria-label="Toggle navigation" aria-expanded="false" onclick="document.querySelector('.topbar nav').classList.toggle('open');this.setAttribute('aria-expanded',document.querySelector('.topbar nav').classList.contains('open'))">
-            <span></span><span></span><span></span>
-        </button>
-        <nav class="d-flex gap-3 small" role="navigation" aria-label="Main">
+        <button type="button" class="nav-toggle" aria-controls="main-nav" aria-expanded="false" hidden>Menu</button>
+        <nav id="main-nav" class="gap-3 small" role="navigation" aria-label="Main">
             <a asp-controller="Home" asp-action="Index">Home</a>
             <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a>
             <a asp-controller="Home" asp-action="StartHere">Get Started</a>
             <a asp-controller="Home" asp-action="Docs">Docs</a>
-            <a href="/templates/">Templates</a>
+            <a href="/templates">Templates</a>
             <a href="/teleodynamic-ai-carcinus">Research</a>
             <a asp-controller="Home" asp-action="Dashboard">Dashboard</a>
         </nav>
@@ -57,9 +77,6 @@
         @{
             FooterPageStatistics databaseStatus = FooterStatistics.GetStatistics(FooterPageHitMiddleware.GetPublicPath(Context));
         }
-        <div class="mb-2" id="site-version">
-            <strong>Site version: @(Carcinus.Web.SiteRelease.Version)</strong>
-        </div>
         @if (databaseStatus.State == FooterDatabaseState.Available)
         {
             <div class="footer-database-status footer-database-status-up" role="status">
@@ -95,7 +112,7 @@
                 <a asp-controller="Home" asp-action="DocsApi">API Reference</a><br>
                 <a asp-controller="Home" asp-action="DocsAgents">For AI Agents</a><br>
                 <a asp-controller="Home" asp-action="Dashboard">Dashboard</a><br>
-                <a href="/templates/">Templates</a><br>
+                <a href="/templates">Templates</a><br>
                 <a href="/docs/api-v2">API v2</a>
             </div>
             <div class="col-sm-6 col-md-3">
@@ -119,12 +136,17 @@
                 <a asp-controller="Home" asp-action="Changelog">Changelog</a><br>
                 <a asp-controller="Home" asp-action="Status">Status</a><br>
                 <a asp-controller="Home" asp-action="Terms">Terms</a><br>
+                <a href="/agent-access/answers">Profile questions</a><br>
                 <a href="/site-map">Site Map</a>
             </div>
         </div>
         <hr style="border-color:var(--line);margin:.75rem 0;">
         <div>&copy; <span id="y"></span> Carcinus.org &middot; Built in public, edited in the dark.</div>
         <div class="mt-1" style="font-size:.7rem;color:#6e7681;"><a href="/about-mike" style="color:#6e7681;">Who built this?</a></div>
+        <div class="mt-2" id="site-version" style="color:var(--text, inherit);font-size:1rem;">
+            <strong>Site version: @(Carcinus.Web.SiteRelease.Version)</strong>
+            &middot; <a href="/changelog">Release history</a> &middot; <a href="/health/version">Version status</a>
+        </div>
     </div>
 </footer>
 

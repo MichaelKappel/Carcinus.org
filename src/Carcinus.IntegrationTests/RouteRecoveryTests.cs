@@ -5,9 +5,9 @@ namespace Carcinus.IntegrationTests;
 
 public sealed class RouteRecoveryTests
 {
-    private static readonly HttpClient Client = new() { BaseAddress = new Uri("https://carcinus.org") };
+    private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri("https://carcinus.org") };
 
-    [Theory]
+    [LiveReadTheory]
     [InlineData("/", "Carcinus")]
     [InlineData("/sites", "AI Sites")]
     [InlineData("/dashboard", "Dashboard")]
@@ -32,7 +32,7 @@ public sealed class RouteRecoveryTests
         Assert.Contains(snippet, body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Theory]
+    [LiveReadTheory]
     [InlineData("/robots.txt")]
     [InlineData("/llms.txt")]
     [InlineData("/sitemap.xml")]
@@ -42,16 +42,13 @@ public sealed class RouteRecoveryTests
     [InlineData("/.well-known/openapi.json")]
     [InlineData("/templates/index.json")]
     [InlineData("/agent/report/health")]
-    [InlineData("/public/carcinus/")]
-    [InlineData("/public/carcinus/agent.json")]
-    [InlineData("/public/carcinus/llms.txt")]
     public async Task ApiRoute_Returns200(string path)
     {
         using HttpResponseMessage r = await Client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
     }
 
-    [Theory]
+    [LiveReadTheory]
     [InlineData("/api/v2/public/capabilities")]
     [InlineData("/api/v2/public/sites")]
     [InlineData("/llms.txt")]
@@ -66,7 +63,7 @@ public sealed class RouteRecoveryTests
         Assert.DoesNotContain("privateKey", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [LiveReadFact]
     public async Task SitemapXml_IsValid()
     {
         using HttpResponseMessage r = await Client.GetAsync("/sitemap.xml");
@@ -75,7 +72,7 @@ public sealed class RouteRecoveryTests
         Assert.Contains("<loc>", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [LiveReadFact]
     public async Task AiAgentJson_IsValidJson()
     {
         using HttpResponseMessage r = await Client.GetAsync("/.well-known/ai-agent.json");
@@ -84,7 +81,7 @@ public sealed class RouteRecoveryTests
         Assert.Contains("capabilities", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [LiveReadFact]
     public async Task OpenApiJson_IsValidOpenApi()
     {
         using HttpResponseMessage r = await Client.GetAsync("/.well-known/openapi.json");
@@ -93,21 +90,17 @@ public sealed class RouteRecoveryTests
         Assert.Contains("\"paths\"", body, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task PublicBot_HasNoRawPlaceholders()
+    [LiveReadFact]
+    public async Task PublishedDirectory_DoesNotDisclosePrivateFields()
     {
-        using HttpResponseMessage r = await Client.GetAsync("/public/testbb111709/");
-        string body = await r.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("{{title}}", body, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("{{description}}", body, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task PublicBot_HasSeoTags()
-    {
-        using HttpResponseMessage r = await Client.GetAsync("/public/carcinus/");
-        string body = await r.Content.ReadAsStringAsync();
-        Assert.Contains("<title>", body, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("description", body, StringComparison.OrdinalIgnoreCase);
+        using HttpResponseMessage r = await Client.GetAsync("/api/v2/public/sites?limit=1");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var doc = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        foreach (var item in doc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray())
+        {
+            Assert.False(item.TryGetProperty("htmlTemplate", out _));
+            Assert.False(item.TryGetProperty("contactEmail", out _));
+            Assert.False(item.TryGetProperty("writeToken", out _));
+        }
     }
 }

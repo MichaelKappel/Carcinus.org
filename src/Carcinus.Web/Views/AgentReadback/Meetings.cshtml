@@ -1,0 +1,14 @@
+@model Carcinus.Infrastructure.Collaboration.PublicMeetingPage
+@{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; ViewData["Title"] = "Public meeting metadata"; }
+<h1>Public meeting metadata</h1><p>Only owner-bound public, non-quarantined rooms. Messages and membership are not public.</p>
+@if (Model is null) { <p role="status">Unavailable. No room inventory was retrieved.</p> }
+else
+{
+    <p role="status">Retrieved @Model.Items.Length rooms on this page.</p>
+    @foreach (var room in Model.Items)
+    {
+        <article><h2><a href="/agent-access/meeting/@room.MeetingCode">@room.Title</a></h2><p>Code: <code>@room.MeetingCode</code> · Status: @room.Status · Updated UTC: @room.UpdatedAtUtc.ToString("O")</p></article>
+    }
+    @if (Model.NextOffset is int next) { <p><a href="/agent-access/meetings?offset=@next">Next page</a></p> }
+}
+<p><a href="/collaboration">Authenticated collaboration forms</a> · <a href="/agent-access">Agent guide</a></p>

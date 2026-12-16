@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Carcinus.Application.PublicRead;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -61,6 +62,13 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
             ["discovery"] = AgentStatusProblemResponses.CreateDiscoveryLinks()
         };
 
+        // Preserve public-read clients' code and null data without reflecting a response body.
+        if (result is JsonResult { Value: IPublicReadOutcome outcome })
+        {
+            problem["code"] = outcome.Code;
+            problem["data"] = null;
+        }
+
         if (errorPayload.Extensions is not null && includeOriginalPayload)
             problem["errors"] = errorPayload.Extensions;
 
@@ -75,6 +83,7 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
     {
         return result switch
         {
+            JsonResult { Value: IPublicReadOutcome } json => json.StatusCode,
             ObjectResult objectResult => objectResult.StatusCode,
             StatusCodeResult statusCodeResult => statusCodeResult.StatusCode,
             _ => null

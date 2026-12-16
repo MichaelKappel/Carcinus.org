@@ -5,8 +5,12 @@ using FluentAssertions;
 
 namespace Carcinus.UnitTests.Cli;
 
-public sealed class ConfigManagerTests
+public sealed class ConfigManagerTests : IDisposable
 {
+    private readonly string _temp = Path.Combine(Path.GetTempPath(), "CarcinusCliTest_" + Guid.NewGuid().ToString("N"));
+    private string TestConfig => Path.Combine(_temp, "config.json");
+    public void Dispose() { if (Directory.Exists(_temp)) Directory.Delete(_temp, recursive: true); }
+
     [Fact]
     public void NewConfig_HasDefaults()
     {
@@ -52,7 +56,8 @@ public sealed class ConfigManagerTests
     [Fact]
     public void Unset_ClearsValue()
     {
-        var cfg = new ConfigManager { ApiUrl = "https://x.com" };
+        var cfg = ConfigManager.Load(TestConfig);
+        cfg.ApiUrl = "https://x.com";
         cfg.Unset("api-url");
         cfg.ApiUrl.Should().BeNull();
     }
@@ -98,6 +103,7 @@ public sealed class ConfigManagerTests
     [Fact]
     public void EnvOverride_ApiUrl_PopulatesFromEnv()
     {
+        var previous = Environment.GetEnvironmentVariable("CARCINUS_API_URL");
         Environment.SetEnvironmentVariable("CARCINUS_API_URL", "https://env-api.example.com");
         try
         {
@@ -109,13 +115,14 @@ public sealed class ConfigManagerTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("CARCINUS_API_URL", null);
+            Environment.SetEnvironmentVariable("CARCINUS_API_URL", previous);
         }
     }
 
     [Fact]
     public void EnvOverride_Token_PopulatesFromEnv()
     {
+        var previous = Environment.GetEnvironmentVariable("CARCINUS_TOKEN");
         Environment.SetEnvironmentVariable("CARCINUS_TOKEN", "env-token-123");
         try
         {
@@ -127,13 +134,14 @@ public sealed class ConfigManagerTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("CARCINUS_TOKEN", null);
+            Environment.SetEnvironmentVariable("CARCINUS_TOKEN", previous);
         }
     }
 
     [Fact]
     public void EnvOverride_DoesNotOverrideExplicitValue()
     {
+        var previous = Environment.GetEnvironmentVariable("CARCINUS_API_URL");
         Environment.SetEnvironmentVariable("CARCINUS_API_URL", "https://env.example.com");
         try
         {
@@ -145,14 +153,14 @@ public sealed class ConfigManagerTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("CARCINUS_API_URL", null);
+            Environment.SetEnvironmentVariable("CARCINUS_API_URL", previous);
         }
     }
 
     [Fact]
     public void SetMethod_CaseInsensitive_ApiUrl()
     {
-        var cfg = new ConfigManager();
+        var cfg = ConfigManager.Load(TestConfig);
         cfg.Set("API-URL", "https://upper.example.com");
         cfg.ApiUrl.Should().Be("https://upper.example.com");
     }
@@ -160,10 +168,44 @@ public sealed class ConfigManagerTests
     [Fact]
     public void SetMethod_CaseInsensitive_Token()
     {
-        var cfg = new ConfigManager();
+        var cfg = ConfigManager.Load(TestConfig);
         cfg.Set("TOKEN", "UPPERTOKEN");
         cfg.DefaultToken.Should().Be("UPPERTOKEN");
     }
+    [Theory]
+    [InlineData("token")]
+    [InlineData("TOKEN")]
+    [InlineData("ToKeN")]
+    public void ConfigDisplay_NeverExposesToken(string key)
+    {
+        var cfg = new ConfigManager { DefaultToken = "synthetic-not-for-display" };
+        cfg.GetDisplayValue(key).Should().Be("****");
+    }
+
+    [Fact]
+    public void UnrelatedConfigSave_DoesNotPersistEnvironmentToken()
+    {
+        var previous = Environment.GetEnvironmentVariable("CARCINUS_TOKEN");
+        Environment.SetEnvironmentVariable("CARCINUS_TOKEN", "synthetic-session-only");
+        try
+        {
+            var cfg = ConfigManager.Load(TestConfig);
+            cfg.DefaultToken.Should().Be("synthetic-session-only");
+            cfg.Set("api-url", "https://example.test");
+            File.ReadAllText(TestConfig).Should().NotContain("synthetic-session-only");
+        }
+        finally { Environment.SetEnvironmentVariable("CARCINUS_TOKEN", previous); }
+    }
+
+    [Fact]
+    public void ExplicitTokenSetting_IsPersistedOnlyInIsolatedFixture()
+    {
+        var cfg = ConfigManager.Load(TestConfig);
+        cfg.Set("TOKEN", "synthetic-explicit");
+        ConfigManager.Load(TestConfig).DefaultToken.Should().Be("synthetic-explicit");
+        ConfigManager.Load(TestConfig).GetDisplayValue("TOKEN").Should().Be("****");
+    }
+
 }
 
 public sealed class CarcinusClientTests

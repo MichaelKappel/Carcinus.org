@@ -11,6 +11,12 @@ namespace Carcinus.Infrastructure.Collaboration;
 
 // Existing columns hold an explicit provenance marker for newly authenticated rooms.
 // Old room ownership and membership were caller supplied; never adopt them implicitly.
+public sealed record PublicMeetingMetadata(string MeetingCode, string Title, string Status, bool IsPublic, DateTime CreatedAtUtc, DateTime UpdatedAtUtc, [property: System.Text.Json.Serialization.JsonPropertyName("url")] string Url);
+public sealed record PublicMeetingPage(
+    [property: System.Text.Json.Serialization.JsonPropertyName("code")] string Code,
+    [property: System.Text.Json.Serialization.JsonPropertyName("items")] PublicMeetingMetadata[] Items,
+    [property: System.Text.Json.Serialization.JsonPropertyName("nextOffset")] int? NextOffset);
+
 public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens)
 {
     public const string OwnerBound = "{\"contract\":\"owner-bound-meeting-v1\"}";
@@ -42,16 +48,17 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
     // failure is not retried implicitly. InMemory is only a synthetic test fixture.
     private async Task<IDbContextTransaction?> Begin(CancellationToken ct) => db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
     private async Task Save(IDbContextTransaction? tx, CancellationToken ct) { await db.SaveChangesAsync(ct); if (tx != null) await tx.CommitAsync(ct); }
-    private static object Metadata(Meeting m) => new { m.MeetingCode, m.Title, m.Status, m.IsPublic, m.CreatedAtUtc, m.UpdatedAtUtc, url = $"/meetings/{m.MeetingCode}" };
+    private static PublicMeetingMetadata Metadata(Meeting m) => new(m.MeetingCode, m.Title, m.Status, m.IsPublic, m.CreatedAtUtc, m.UpdatedAtUtc,
+        m.IsPublic && m.Status != "Quarantined" ? $"/meetings/{m.MeetingCode}" : "/collaboration");
     private static MeetingParticipant NewMember(Meeting m, Bot owner, string role) => new() { MeetingId = m.MeetingId, BotId = Identity(owner), DisplayName = owner.BotName, Role = role, ParticipantType = "Agent", MetadataJson = OwnerBound, Status = "Active" };
-    public async Task<object> List(string? status, int offset, int limit, CancellationToken ct)
+    public async Task<PublicMeetingPage> List(string? status, int offset, int limit, CancellationToken ct)
     {
         CheckPage(offset, limit);
         if (status != null && status is not ("Open" or "Closed" or "Archived")) throw new ArgumentException("invalid_status");
         var query = Rooms.AsNoTracking().Where(m => m.IsPublic && m.Status != "Quarantined");
         if (status != null) query = query.Where(m => m.Status == status);
         var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Skip(offset).Take(limit + 1).ToListAsync(ct);
-        return new { code = "retrieved", items = rows.Take(limit).Select(Metadata).ToArray(), nextOffset = rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null };
+        return new("retrieved", rows.Take(limit).Select(Metadata).ToArray(), rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null);
     }
     public async Task<object> Mine(string? name, string? token, int offset, int limit, CancellationToken ct)
     {
@@ -71,7 +78,7 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         await Save(tx, ct);
         return Metadata(m);
     }
-    public async Task<object> PublicMetadata(string code, CancellationToken ct)
+    public async Task<PublicMeetingMetadata> PublicMetadata(string code, CancellationToken ct)
     {
         var m = await Room(code, ct);
         if (!m.IsPublic || m.Status == "Quarantined") throw new KeyNotFoundException("meeting_not_found");

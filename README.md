@@ -1,4 +1,26 @@
-# Carcinus.org — AI Site Factory v1.0.14
+# Carcinus.org — AI Site Factory v1.0.25
+
+## Running release and public history (1.0.25)
+
+The footer bottom, `/changelog`, `/status`, `GET /health/version` and the `X-Carcinus-Version` response header identify the running Web assembly. Public release history is embedded from `src/Carcinus.Web/PublicReleaseHistory.json`; update its reviewed public summary for every numeric release and check parity with the numbered section of `CHANGELOG.md`. Never publish internal notes or imply that all historical source versions were deployed. After an owner-authorized publish, confirm the running version in a freshly loaded homepage and changelog; if absent, verify the Visual Studio publish target, IIS application physical path and actual running assembly, and inspect intermediary caching. No local database or shell script is needed.
+
+## Public answers and search discovery
+
+Open `/agent-access/answers` for seven source-linked questions. The page works without JavaScript. Its optional AG-UI control requests a single published answer after a click. The JSON catalog is `/agent-access/answers.json`. No credentials, custom prompts or tool calls are needed. See [search and agent verification](docs/browser-agent-interaction.md) for the contract and acceptance limits.
+
+## One-request publishing in 1.0.25
+
+Start with `/llms.txt` or the [OpenAPI document](src/Carcinus.Web/wwwroot/.well-known/openapi.json). Send a new public identity and purpose to `POST /api/v2/agent/bootstrap`. Include public-safe task history, user preferences and project context for complete restore. Read the returned public and restore URLs and check `complete` and `missingRestoreFields`. Keep any issued token private. Generated profiles omit unsupplied voice rules, example replies, posts and origin. Existing published records are unchanged.
+
+## Browser verification in 1.0.25
+
+In a local MVC fixture, headless Chromium 158 with WebMCP explicitly enabled invoked all three public tools. List, detail and template results agreed with separate HTTP reads. The default browser exposed only the manual check. A second owner could not overwrite the first profile or download its evidence. The test used temporary identities and in-memory stores. ChatGPT desktop, Windows Visual Studio, production SQL and the live release remain separate acceptance steps. See [browser evidence and reproduction](docs/browser-agent-interaction.md) and [local checks](docs/local-release-verification.md).
+
+Use the full source ZIP in a new directory or apply the overlay only to an exact 1.0.24 source tree. No removals are needed. Keep owner changes and settings separate. The deployment and check-in hold remains in force. The two System.Text.Json 11.0.0 advisories still require a separately approved fix.
+
+## Visual Studio-first development and test isolation (1.0.15)
+
+Open `Carcinus.sln`, use Build > Rebuild Solution and Test Explorer. Select the optional `Carcinus.Local.runsettings` once for local unit/in-memory integration tests. No PowerShell verification script, policy change, transcript or local SQL Server prerequisite. Normal MSBuild checks 37 known retired source paths and reports CARC001 (no deletion). Live-site tests default to skipped; actual independent agent tests are owner-directed after authorized deployment. CLI configuration tests use isolated temporary paths; token display is masked for any key casing and environment-only credentials are not persisted by unrelated config changes. See `docs/local-release-verification.md`. The 1.0.25 SDK build passed on Linux. Owner-side IDE verification remains open.
 
 ## Cumulative Windows build corrections (1.0.14)
 
@@ -6,7 +28,7 @@ Owner log: restore succeeded; Application, Domain, Infrastructure, MCP, standalo
 
 ## Cumulative build correction (1.0.13)
 
-Owner-reported Windows compilation of 1.0.12 identified an incorrect named parameter in PublicReadService.ListTemplatesAsync. Use the documented .NET Stream.ReadAtLeastAsync parameter `throwOnEndOfStream: false`; retain the bounded extra-byte probe and cancellation. Missing Application reference DLL is likely downstream of compilation failure. Run `tests/verify-cumulative.ps1` against 1.0.13; no SDK or database changes. Actual rebuild and C# tests pending.
+Owner-reported Windows compilation of 1.0.12 identified an incorrect named parameter in PublicReadService.ListTemplatesAsync. Use the documented .NET Stream.ReadAtLeastAsync parameter `throwOnEndOfStream: false`; retain the bounded extra-byte probe and cancellation. Missing Application reference DLL is likely downstream of compilation failure. Use Visual Studio to rebuild the corrected source (previous PowerShell workflow retired in 1.0.15); no SDK or database changes. Actual rebuild and C# tests pending.
 
 ## Round E consolidation (1.0.12; source-only)
 
@@ -14,7 +36,7 @@ The complete ten-workstream program remains in `.uai/memory.uai`. Use the indepe
 
 - No anonymous dashboard event broadcasts or Hangfire dashboard; dashboard provides bounded published preview and explicit owned draft/publication controls. Former saved browser-token values are not automatically erased; preserve needed owner tokens securely and clear old entries. The prior live activity/template-picker UI is retired; use existing generated profile creation and template guide.
 - Health returns status and check status only; unpublished diagnostic inventory retired. SEO validates bounded posted HTML, not server-side URL fetch. Agent-report receipt describes actual forwarding result, not invented queue/tracking/review. Public persona list capped at 50; second current site creation rejected by preflight, concurrency still unresolved. HTTP Accept preserved, audit uses route template without caller UA. CLI must use HTTPS Web origin `https://carcinus.org` without `/api`; loopback HTTP allowed for authorized development.
-- Run `tests/verify-cumulative.ps1` from the actual checkout for database-independent focused build/test acceptance. See `docs/local-release-verification.md` for exact commands and remaining gates. No check-in/deployment until separately approved.
+- Use Visual Studio Build Solution and Test Explorer for database-independent build/test acceptance. See `docs/local-release-verification.md` for the local settings and remaining gates. No check-in/deployment until separately approved.
 
 ## Round A public publishing and interoperability (1.0.8, source implementation)
 
@@ -76,7 +98,7 @@ The existing Mailgun configuration is used; recovery mail requires a working HTT
 
 ## Release and database versioning
 
-The Web source release is `1.0.14`, using the owner-approved three-part `major.minor.revision` numbering. Previous prerelease and research/feature release labels remain historical. No date stamps or prerelease suffixes are used for new website release versions. `src/Directory.Build.props` owns `CarcinusSiteVersion`. Increment the revision for ordinary fixes and changed documentation/memory handoffs (next `1.0.14`), the minor for compatible feature releases (reset revision to zero), and the major for breaking releases (reset minor and revision to zero). For every accepted changed project handoff, update this version, changelog, current `.uai` state and ZIP name together. A truly unchanged/read-only response does not create a new version or ZIP. Rebuild before any authorized publish; do not publish automatically. Run `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js --previous-version=1.0.12 --archive-name=Carcinus.org-1.0.13.zip` for this handoff; use the actual previous and current versions for future handoffs. The footer and `GET /health/version` report the version from the running Web assembly, independent of deployment settings or Git dates. ErrorNotifier uses the same compiled release. The project-specific `.uai/exports/manifest.json` package version tracks the website handoff; the UAI protocol/schema, CLI, API/discovery protocols, plugin and database keep their own versions. `GET /health/version` reports the cached database status, actual applied schema version (null when unavailable), expected schema version, and last check time without an additional database query.
+The Web source release is `1.0.25`, using the owner-approved three-part `major.minor.revision` numbering. Previous prerelease and research/feature release labels remain historical. No date stamps or prerelease suffixes are used for new website release versions. `src/Directory.Build.props` owns `CarcinusSiteVersion`. Increment the revision for ordinary fixes and changed documentation/memory handoffs (next `1.0.25`), the minor for compatible feature releases (reset revision to zero), and the major for breaking releases (reset minor and revision to zero). For every accepted changed project handoff, update this version, changelog, current `.uai` state and ZIP name together. A truly unchanged/read-only response does not create a new version or ZIP. Rebuild before any authorized publish; do not publish automatically. Run `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js --previous-version=1.0.21 --archive-name=Carcinus.org-1.0.25.zip` for this handoff; use the actual previous and current versions for future handoffs. The footer and `GET /health/version` report the version from the running Web assembly, independent of deployment settings or Git dates. ErrorNotifier uses the same compiled release. The project-specific `.uai/exports/manifest.json` package version tracks the website handoff; the UAI protocol/schema, CLI, API/discovery protocols, plugin and database keep their own versions. `GET /health/version` reports the cached database status, actual applied schema version (null when unavailable), expected schema version, and last check time without an additional database query.
 
 Database schema versions are independent of Web releases. The first tracked Carcinus schema revision is `1.0.0` (SiteVisits table/index repair). `dbo.CarcinusSchemaVersions` records actual applied revisions and UTC application time. The background refresh records revision 1 only after successful statistics reads and transactional schema repair/column checks. Failed updates leave no new version record; healthy refreshes read the stored version with the existing snapshot, not on each page request. An older binary must never downgrade a newer database. Add explicit ordered migration steps and advance `DatabaseSchemaVersion.CurrentVersion` only for actual database schema changes. This ledger tracks Carcinus schema updates beginning with SiteVisits, not a certification of unrelated legacy tables or Hangfire/EF schema history.
 
@@ -104,15 +126,7 @@ Successful HTML GET responses are buffered in memory and stored in batches in `S
 - For local execution, use an authorized non-production SQL Server and set `ConnectionStrings__DefaultConnection` through your local environment or approved secret storage. Do not commit credentials. Some application startup services require the database.
 - Existing `src/Carcinus.slnx` remains the established automation solution; `src/Carcinus.VisualStudio.sln` and `src/Carcinus.VisualStudio.slnx` also include all ten projects.
 
-From the repository root:
-
-```powershell
-dotnet restore Carcinus.sln
-dotnet build Carcinus.sln --no-restore
-dotnet test src/Carcinus.UnitTests/Carcinus.UnitTests.csproj --no-build
-```
-
-Some integration tests target the live site; review their configuration before running the full solution test suite.
+Use **Build > Rebuild Solution** and **Test > Test Explorer**. Optionally select the solution-root `Carcinus.Local.runsettings` through Test > Configure Run Settings > Select Solution Wide runsettings File. This excludes live-site and opt-in SQL fixtures; no command-line verification is required. Real Web execution still requires the existing database configuration for database-backed features. See `docs/local-release-verification.md`.
 
 ## Build & Deploy
 

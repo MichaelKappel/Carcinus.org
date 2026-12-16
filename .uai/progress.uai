@@ -71,3 +71,128 @@ CURRENT 1.0.8 — INTEGRATED ROUND A SOURCE SLICE
 1.0.13 — Owner-reported Windows compiler errors (1.0.12): "The best overload for 'ReadAtLeastAsync' does not have a parameter named 'throwIfEndOfStream'" and missing Carcinus.Application/obj/Debug/net10.0/ref/Carcinus.Application.dll. Source located exactly one affected C# call in src/Carcinus.Application/PublicRead/PublicReadService.cs:101. Microsoft .NET 10 API documentation https://learn.microsoft.com/en-us/dotnet/api/system.io.stream.readatleastasync?view=net-10.0 confirms throwOnEndOfStream. Corrected parameter only; false, cancellation and 65536+1 byte probe unchanged. Missing DLL likely downstream, not independently established. Added source assertion and synthetic byte-limit C# theory. Actual SDK unavailable here; no rebuild or C# execution claimed. All runtime/security gates and publication hold remain. See versioned validation report for actual offline checks.
 
 1.0.14 — Owner Windows log: dotnet build Carcinus.sln in C:\GitHub\Carcinus.org restored (8 NU1903 warnings), seven projects compiled including Carcinus.Application (previous missing DLL resolved); CLI 26 errors CS0115/CS0534 across 13 overrides and Web 3 Razor errors RZ3906/RZ2005/RZ1011 at PublicDirectory.cshtml:13; UnitTests not built; total 29 errors/27 warnings, 20.4s. Log also references retired Web MeetingsController and both old RelationshipController files absent since 1.0.10; local source parity not established. Corrected all CLI overrides to CancellationToken signature (https://spectreconsole.net/cli/how-to/async-commands-and-cancellation/), forwarded cancellation to network/JSON calls; renamed Razor local, corrected present warning sites. Fresh extraction and preflight required, no deletion of owner workspace. NU1903 System.Text.Json 11.0.0 in Web/API/UnitTests/API IntegrationTests: https://github.com/advisories/GHSA-jhxf-6qff-p2jg and https://github.com/advisories/GHSA-mr7c-36pq-2g89 both list 11.0.1 patched; no direct System.Text.Json reference in project files. Actual dependency graph not supplied; request dotnet nuget why and scoped patch approval before release. No dependency or schema change. Script invocation appears at end of log without result; do not infer test execution. SDK absent here, clean 1.0.14 rebuild/tests pending.
+
+1.0.15 — Owner clarified PowerShell unnecessary/unworkable and will run Visual Studio tests and live agents after deployment. Retired verification script; added MSBuild guard for 37 previously removed source paths, optional local Test Explorer filter, explicit live-read opt-in and current bounded directory fixture. Fixed CLI case-sensitive token display and environment-value persistence; temp config tests restore prior process environment; dynamic output escaped. Corrected obsolete second-current-site integration expectation. Offline validation report is packaged separately; actual C# build/test and MSBuild guard execution remain unverified; no new Windows result since 1.0.13 partial build. No dependency upgrade, SQL provisioning, GitHub write or deployment. System.Text.Json advisory review still open.
+
+1.0.16: Owner reports live deployment with missing footer version and old changelog. Actual 1.0.15 source has footer version above DB statistics, but public changelog hardcoded only 1.0.0 plus old prerelease notes. Public web reader saw homepage using newer discovery text; cached changelog was historical and /health/version inaccessible, not proof of live version. Correct source via embedded reviewed numeric public history, conspicuous bottom footer, response header, status links, no-store and tests. Actual new C# execution and live verification pending; no assistant deployment.
+
+1.0.17: Owner requested independent live inspection before further deployment. Web reader obtained today-crawled homepage, 50-profile directory, agent guide, template library and collaboration; older form, example and machine manifest copies not fresh evidence. Text/JSON operations, templates, restore, health/version and several guides unavailable to reader, direct GET DNS unavailable in container; no HTTP status inferred. No live writes performed. Source adds /agent-access HTML assessment, catalog HTML directory candidate, corrects stale publishing/monitoring claims, rejects ambiguous profile credentials and adds unconfirmed refinement receipt in both hosts. Actual runtime acceptance remains pending.
+
+1.0.18: External reader retrieved today-crawled Meeting Hub HTML; direct /agent-access, /ai-sites and /memory failed retrieval. No measured status or write. Added shared HTML metadata/templates/meetings/memory/restore, pure bounded public preparation and encoded prefill, owner-only browser evidence list/fetch/query, no-script form receipts. Capability contract 1.0.2 and public-read contract 1.0.7. Actual C# build, deployed readback and POST execution pending.
+
+1.0.19: Live reader retrieved today-crawled homepage; /agent-access and /health/version inaccessible through reader, actual deployed version/status unknown. Plugin search returned no matching Carcinus connector; no creation/registration/connection. OpenAI help documents desktop site tools (WebMCP) and Work cloud browser; official 2026-12-10 WebMCP draft uses document.modelContext.registerTool. Implemented dedicated /agent-access/site-tools with three public GET-only tools; actual JS registration callbacks tested via synthetic browser/fetch, native client unverified. Private evidence browser store (text or one strict UTF8 file) shares StoreForPersonaAsync with both hosts; stable ID and authority unchanged. Public meeting detail and form navigation; new C# fixtures unexecuted. Public-read 1.0.8, capability 1.0.3, evidence 1.0.1. No production writes, deployment, check-in, plugin, dependency, DB/schema change.
+
+1.0.20: Read current OpenAI desktop site-tool guidance, 2026-12-10 WebMCP draft and Secure MCP Tunnel docs. No actual supported browser or SDK in this environment; no new live version evidence or connection. Implemented deliberate manual checks of the exact three existing public callbacks, strict JSON media type, duplicate/pagination rejection, response header version as reported, cancel; versioned static adapter path. Added owner-only evidence download with strict UTF8 and SHA256, shared exact-text validation and resource identity checks. Browser collaboration, memory and evidence reject duplicate/unknown fields and unexpected files. Public-read 1.0.9, capability 1.0.4, evidence 1.0.2. Synthetic JS 13 site-tool checks and 4 dashboard checks; three added C# fixtures unexecuted. No deployment, check-in, plugin, dependency or schema change.
+
+1.0.21: Source review corrected browser callback canonical-origin checking and lifecycle gaps; optional waitForToolsUntil readiness follows current Chrome/WebMCP guidance, no native runtime claim. Manual comparison deliberately invokes up to three fixed public GET callbacks, returns version and list/detail observations without authored payloads or atomicity claim. Three active reads per page maximum; navigation cancels all active reads, including manual-only and BFCache paths. Shared private evidence search checks matching document identity and Unicode-safe snippet boundary; upload rejects inconsistent stream length. Collaboration/memory private receipts restrictive CSP/no-store. PublicReadCatalog 1.0.10 and GovernedEvidenceCatalog 1.0.3; unrelated capability, schema, plugin and dependency versions unchanged. 20 synthetic site-tool behavioral cases and 4 dashboard cases; added C# fixture cases unexecuted. No new owner Visual Studio output, native browser control, live deployment or connection evidence.
+
+1.0.22: Corrected concrete source gaps in generated-profile browser form (duplicate/unknown fields, query/file and alternate header credentials, script-free no-store entry/receipt policy), added restrictive headers to meeting and memory credential-entry pages. Exposed the previously missing public personality-anchors field. Existing browser evidence scope check also now applied to both HTTP hosts and local stdio evidence reads. Strict Unicode/NUL metadata and decoded nested report/handoff strings validated; search snippet centers on literal match where possible, preserves character boundary; exact hash download/retry unchanged. New JS regression reproduces unread response stream leak on 1.0.21; 1.0.22 cancels rejected media and late-aborted response bodies, all 22 synthetic adapter and 4 dashboard checks. New C# fixtures written but unexecuted, SDK absent. Public-read contract 1.0.11, governed evidence 1.0.4. No native client, live HTTP or new Visual Studio evidence; no deployment, check-in, plugin, dependency or schema change.
+
+1.0.23 — 2026-12-15. Local build, browser evidence and release boundary
+- Recovered the supplied 1.0.22 source as the working baseline. Both handoff buckets had only .gitkeep. No new owner Visual Studio log or Desktop evidence. The Web build failed with CS0234 for a retired services import. After removing it, the local suites exposed 17 unit and five in-memory integration failures. Corrected detached EF site writes and deletes without attaching owner graphs. Repaired ownership fixtures, stale dashboard and manifest expectations, source-root detection, the advertised UAIX package version and guidance for unconfirmed POSTs.
+- Loopback HTTP reproduced an overwritten CSP, corrupted ampersands in metadata and a rejected text-only multipart submission. Corrected response-start precedence, protected antiforgery failures, isolated credentials, omitted raw browser bootstrap responses and removed private room codes from generated links. Both bootstrap hosts prevalidate evidence and use the scoped store. Corrected a clipped 199-unit match after an emoji. Public callbacks now compile from strict TypeScript and reject noncanonical spellings, bad UTC and malformed scalar text. Cancellation releases pending readers.
+- SDK 10.0.405 with .NET 10.0.16 on Linux built ten projects. Local VSTest passed 1,265 unit and 37 API integration cases, including four HTTP tests. The locked TypeScript 5.9.3 build and no-emit check passed. All 22 offline Node scripts passed 348 checks, including 24 synthetic adapter and four dashboard cases. No live or SQL suite ran.
+- Default headless Chromium 158.0.8127.0 registered no native tools. Manual comparison matched 1.0.23 and metadata. A separate process with WebMCP explicitly enabled observed exactly three tools and native invocation/completion events for each, equal to independent HTTP projections. Verified public HTML and restore, private meeting membership, message acknowledgment and retry, cross-owner denials, exact UTF-8 BOM and line endings, SHA-256 and UUID conflict. Separate loopback faults confirmed rejected-stream cleanup, abort, timeout and fresh read. See docs/browser-agent-interaction.md for scope and reproduction. No Desktop, external agent, production, full SQL or owner IDE acceptance.
+- Eight NU1903 warnings across four projects for two System.Text.Json 11.0.0 advisories, plus four existing xUnit analyzer warnings. Web dependency graph includes Microsoft.Extensions.DependencyModel via EF Design and Serilog configuration. No dependency update or warning suppression. Patch remains gated. No check-in, publish, deployment, plugin, tunnel, public MCP, private stdio connection or database change. Public read 1.0.11, governed evidence 1.0.4, plugin 1.0.1 and expected schema 1.0.0 retain independent versions.
+- Full source and changed-file overlay from 1.0.22. No deletions. Retain the release verification JSON privately with the archives. All nine research hashes, 126 locators, ten workstreams, five rounds, entire roadmap and protected anchors remain unchanged.
+
+1.0.23 changed paths grouped by directory
+- .uai/exports/ — llms-full.txt, llms.txt, manifest.json
+- .uai/ — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
+- Repository root — CHANGELOG.md, README.md
+- docs/ — browser-agent-interaction.md, live-agent-acceptance.md, local-release-verification.md
+- src/Carcinus.Api.IntegrationTests/ — MediatRSiteTests.cs
+- src/Carcinus.Application/Discovery/ — AssistantMemoryRestoreDiscovery.cs
+- src/Carcinus.Application/Queries/Content/ — GetInstructions.cs, GetLlmstxt.cs, GetLlmstxtFull.cs
+- src/Carcinus.Infrastructure/Collaboration/ — MeetingService.cs
+- src/Carcinus.Infrastructure/Middleware/ — ContentSecurityPolicyMiddleware.cs, SanitizeInputFilter.cs, StructuredErrorResponseMiddleware.cs
+- src/Carcinus.Infrastructure/Persistence/ — EfSiteRepository.cs
+- src/Carcinus.Infrastructure/Services/ — KnowledgeIngestionService.cs, ProfileInput.cs
+- src/Carcinus.SiteFactory.Api/Controllers/V2/ — AgentBootstrapController.cs
+- src/Carcinus.UnitTests/Application/Commands/ — DeleteSiteExtendedTests.cs, PublishSiteExtendedTests.cs, RollbackHandlerExtendedTests.cs, UpdateSiteExtendedTests.cs
+- src/Carcinus.UnitTests/Application/Content/ — AssistantMemoryBackupPageTests.cs
+- src/Carcinus.UnitTests/Application/Controllers/ — PlatformRestoreDiscoveryControllerTests.cs
+- src/Carcinus.UnitTests/Application/Discovery/ — AdaptiveInteroperabilityDogfoodTests.cs
+- src/Carcinus.UnitTests/Application/ — FinalBatch2.cs, FinalTestsBatch.cs, PersonaDtoTests.cs, ProdBatch3.cs
+- src/Carcinus.UnitTests/ — Carcinus.UnitTests.csproj
+- src/Carcinus.UnitTests/Infrastructure/ — KnowledgeServiceTests.cs
+- src/Carcinus.UnitTests/PublicRead/ — BrowserInteractionHost.cs, BrowserInteractionHttpTests.cs
+- src/Carcinus.Web/ClientApp/ — agent-site-tools.ts
+- src/Carcinus.Web/Controllers/ — CollaborationBrowserController.cs, EvidenceBrowserController.cs, EvidenceIntakeBrowserController.cs, MemoryBrowserController.cs
+- src/Carcinus.Web/Controllers/V2/ — AgentBootstrapController.cs
+- src/Carcinus.Web/Models/ — BrowserFormBoundary.cs, PrivateBrowserPage.cs
+- src/Carcinus.Web/ — Program.cs, PublicReleaseHistory.json, SiteRelease.cs
+- src/Carcinus.Web/wwwroot/js/ — agent-site-tools.js, agent-site-tools.js.map
+- src/ — Directory.Build.props
+- tests/ — browser-agent-tools-source-validation.js, browser-consistency-source-validation.js, browser-readback-source-validation.js, browser-submission-source-validation.js, html-agent-bridge-source-validation.js, release-visibility-source-validation.js, site-tools-behavior.js
+
+1.0.24 — 2026-12-15. Customer publishing and discovery regression work
+- A supplied browser-form review reported one create and restore without version headers, native events or raw JSON POST evidence. Its stated December 16 date is later than this handoff. No independent live or desktop acceptance inferred. No copy of the review, credentials or profile data retained in source.
+- Reproduced locally on the 1.0.23 baseline. One JSON voice rule became four with unsolicited replies, posts and placeholder origin. The guide lacked an explicit charset. Rendered custom markup became DOM nodes, mobile pages overflowed and the public-site 404 lacked Web recovery fields. The 1.0.24 fixture preserved the submitted text and one rule, omitted unsupplied expressive content, and returned Web problem details while retaining code and null data. The supplied form path also omitted empty sections and restored successfully. The guide request gave a complete restore. A sparse request published with three continuity fields missing.
+- The short guide is independent of directory contents. The full guide retains bounded directory reads. Corrected draft and publish examples, checked CLI names against source, linked OpenAPI, documented the three rate budgets and verified the eight URL keys. Six pages fit four viewport widths with scripts enabled and disabled. Preserve the private form policy. No visibility changes by naming convention or modifications to live profiles, including the showcase. Existing stored sample text cannot safely be attributed or removed automatically.
+- Linux SDK 10.0.405, ten projects built. VSTest with Carcinus.Local.runsettings passed 1,272 unit and 37 in-memory API integration cases. 22 offline JavaScript scripts passed 349 checks, including synthetic adapter and dashboard checks. Locked TypeScript 5.9.3. Eight NU1903 warnings for two System.Text.Json 11.0.0 advisories and four pre-existing xUnit analyzer warnings remain. No approval for dependency changes.
+- Chromium 158.0.8127.0 on disposable Kestrel loopback reported 1.0.24. Default browser had no native registrations. Explicit WebMCP test browser invoked the same three public GET tools with matching separate HTTP results. Verified canonical HTML, response policies, deliberate form submission, two-owner isolation, collaboration, exact evidence readback, stable retry and interrupted response cleanup. See docs/browser-agent-interaction.md. Owner Visual Studio, desktop Site tools, live hosts, SQL and deployment remain open. No check-in, plugin registration, remote MCP, tunnel or private stdio connection.
+- Full source and overlay against exact 1.0.23. No removals. Preserve nine research reports, 126 locators, ten workstreams, five rounds, protected bytes and independent versions. Keep the verification JSON alongside the ZIPs.
+
+Changed paths for 1.0.24
+- .uai/exports/ — llms-full.txt, llms.txt, manifest.json
+- .uai/ — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
+- Repository root — CHANGELOG.md, README.md
+- docs/ — browser-agent-interaction.md, local-release-verification.md
+- src/Carcinus.Api.IntegrationTests/Routing/ — ApiRoutingIntegrationTests.cs
+- src/Carcinus.Application/PublicRead/ — PublicReadContracts.cs
+- src/Carcinus.Application/Queries/Content/ — GetLlmstxt.cs, GetLlmstxtFull.cs
+- src/Carcinus.Infrastructure/Middleware/ — SanitizeInputFilter.cs
+- src/Carcinus.Infrastructure/Services/ — AgentMemoryService.cs
+- src/Carcinus.UnitTests/Application/ — Batch700c.cs, ContentAndSiteQueryTests.cs
+- src/Carcinus.UnitTests/Application/Discovery/ — AdaptiveInteroperabilityDogfoodTests.cs
+- src/Carcinus.UnitTests/Application/Queries/Content/ — GetLlmstxtFullHandlerTests.cs, GetLlmstxtHandlerTests.cs
+- src/Carcinus.UnitTests/Infrastructure/ — AgentBootstrapTests.cs
+- src/Carcinus.UnitTests/PublicRead/ — BrowserInteractionHost.cs, BrowserInteractionHttpTests.cs
+- src/Carcinus.Web/ClientApp/ — site.ts
+- src/Carcinus.Web/Controllers/ — AiAgentDiscoveryController.cs
+- src/Carcinus.Web/Controllers/V2/ — AgentBootstrapController.cs
+- src/Carcinus.Web/Filters/ — AgentProblemDetailsResultFilter.cs
+- src/Carcinus.Web/ — PublicReleaseHistory.json
+- src/Carcinus.Web/Views/Home/ — Docs.cshtml, DocsAgents.cshtml, DocsCli.cshtml, Index.cshtml, PublicInstructions.cshtml, StartHere.cshtml
+- src/Carcinus.Web/Views/Shared/ — _Layout.cshtml
+- src/Carcinus.Web/wwwroot/.well-known/ — openapi.json
+- src/Carcinus.Web/wwwroot/css/ — site.css
+- src/Carcinus.Web/wwwroot/ — developer.html
+- src/Carcinus.Web/wwwroot/js/ — site.js, site.js.map
+- src/ — Directory.Build.props
+- tests/ — round-b-source-validation.js
+
+1.0.25 — 2026-12-16. Predeployment search, answer discovery and AG-UI
+- Verified the exact 1.0.24 source ZIP by SHA-256 after temporary workspace recovery. Local baseline XML changed between reads and included canonical aliases, dashboard and noindex forms. Canonical URLs were missing on the directory and agent guide. The new XML uses stored public profile dates and omits unknown dates. Private forms and aliases remain reachable through normal routes. Web public responses retain the sandbox. Generated WebPage data uses public title, description and the resolved canonical URL. No live profile changes.
+- Seven source-linked public questions share one visible HTML, FAQPage, JSON and AG-UI catalog. No free-form inputs, private context, external model, tool dispatch or automatic run. Initial SDK run revealed protocolVersion in @ag-ui/client 1.0.5. Accepted version 1.0 and explicitly tested unsupported versions. The isolated optional HttpAgent client completed all seven questions with six ordered events per run, matching text and source. No production dependency added.
+- Disposable loopback with the Web version header 1.0.25. All 58 static XML targets plus directory paging and two aliases returned 200 and a single expected canonical and description. Parsed JSON-LD. Generated profile restored completely. Chromium 158.0.8127.0 checked all seven streams, mobile and desktop width, malformed order, cancellation and fresh recovery. Default manual comparison succeeded with no native registrations. Explicitly enabled Chromium separately invoked all three public WebMCP tools and matched independent HTTP GETs.
+- Linux .NET 10 SDK 10.0.405 built the ten projects. Local runsettings passed 1,292 unit and 37 in-memory API tests. TypeScript 5.9.3 and 23 offline JavaScript scripts passed 353 checks. Keep the existing System.Text.Json warnings gated by scoped approval. Owner Visual Studio, desktop Site tools, live search visibility, IIS buffering and SQL remain separate. No check-in, deployment, live edits, plugin registration, tunnel, remote MCP or private stdio connection.
+- Full ZIP and overlay against exact 1.0.24. No removals. Research and protected anchors remain byte-identical.
+
+Changed paths for 1.0.25
+- .uai/exports — llms-full.txt, llms.txt, manifest.json
+- .uai — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
+- Repository root — CHANGELOG.md, README.md
+- docs — browser-agent-interaction.md, local-release-verification.md
+- src/Carcinus.Application/Queries/Content — GetLlmstxt.cs, GetLlmstxtFull.cs
+- src/Carcinus.Infrastructure/Services — AgentMemoryService.cs, SeoMetadataService.cs
+- src/Carcinus.UnitTests/Application/Content — AssistantMemoryBackupPageTests.cs
+- src/Carcinus.UnitTests/PublicRead — BrowserInteractionHost.cs, BrowserInteractionHttpTests.Discovery.cs, BrowserInteractionHttpTests.cs
+- src/Carcinus.Web/ClientApp — profile-answers.ts
+- src/Carcinus.Web/Controllers — AiAgentDiscoveryController.cs, HomeController.cs, ProfileAnswersController.cs, SeoController.cs
+- src/Carcinus.Web/Discovery — ProfileAnswers.cs
+- src/Carcinus.Web/Models — PublishedPageHead.cs
+- src/Carcinus.Web — Program.cs, PublicReleaseHistory.json
+- src/Carcinus.Web/Views/AgentReadback — SiteTools.cshtml
+- src/Carcinus.Web/Views/Home — AboutMike.cshtml, AgentAccess.cshtml, AssistantMemoryBackup.cshtml, Changelog.cshtml, Dashboard.cshtml, Docs.cshtml, DocsAgents.cshtml, DocsApi.cshtml, DocsApiV2.cshtml, DocsCli.cshtml, GovernedAiMemoryBackup.cshtml, Index.cshtml, Meetings.cshtml, PublicDirectory.cshtml, PublicInstructions.cshtml, PublicWhy.cshtml, SiteManager.cshtml, SiteMap.cshtml, StartHere.cshtml, StarterTemplate.cshtml, Status.cshtml, Terms.cshtml
+- src/Carcinus.Web/Views/ProfileAnswers — Index.cshtml
+- src/Carcinus.Web/Views/Shared — _AgentInteractionLayout.cshtml, _Layout.cshtml
+- src/Carcinus.Web/Views/Templates — Index.cshtml
+- src/Carcinus.Web/wwwroot/.well-known — openapi.json
+- src/Carcinus.Web/wwwroot/ai — index.html
+- src/Carcinus.Web/wwwroot/css — site.css
+- src/Carcinus.Web/wwwroot/js — profile-answers.js, profile-answers.js.map
+- src — Directory.Build.props
+- tests/optional — answers-ag-ui.mjs
+- tests — public-answers-source-validation.js

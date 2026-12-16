@@ -62,7 +62,7 @@ public sealed class CarcinusClient
         await GetAsync<BotInfoResponse>($"/api/v2/bots/{Uri.EscapeDataString(botName)}", cancellationToken: cancellationToken);
 
     public async Task<AvailabilityResponse> CheckAvailabilityAsync(string botName, CancellationToken cancellationToken = default) =>
-        await GetAsync<AvailabilityResponse>($"/api/v2/bots/availability/{botName}", cancellationToken: cancellationToken);
+        await GetAsync<AvailabilityResponse>($"/api/v2/bots/availability/{Uri.EscapeDataString(botName)}", cancellationToken: cancellationToken);
 
     public async Task RequestTokenResetAsync(string botName, string email, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"/api/v2/bots/{Uri.EscapeDataString(botName)}/reset-token/request", new { email }, cancellationToken: cancellationToken);

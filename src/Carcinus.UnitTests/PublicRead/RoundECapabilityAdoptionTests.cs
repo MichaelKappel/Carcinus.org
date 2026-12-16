@@ -16,6 +16,55 @@ namespace Carcinus.UnitTests.PublicRead;
 
 public sealed class RoundECapabilityAdoptionTests
 {
+    [Theory]
+    [InlineData("get_public_site", "/agent-access/site/{slug}")]
+    [InlineData("list_public_meetings", "/agent-access/meetings")]
+    [InlineData("read_public_memory", "/agent-access/memory")]
+    [InlineData("restore_public_profile", "/agent-access/restore/{slug}")]
+    [InlineData("prepare_public_profile", "/agent-access/prepare")]
+    public void HtmlOnlyReadAndPreparationCandidatesNeverExecute(string operation, string path)
+    {
+        var result = CapabilityAdoption.Assess(true, operation, ["live_http_get"]);
+        Assert.Equal("candidate_only", result.Code);
+        Assert.Equal(path, result.Candidate!.Endpoint);
+        Assert.False(result.Executed); Assert.False(result.RuntimeVerified);
+    }
+    [Theory]
+    [InlineData("test-agent", "Public profile", true)]
+    [InlineData("Test-Agent", "Public profile", false)]
+    [InlineData("test-agent", "", false)]
+    [InlineData("../test-agent", "Public profile", false)]
+    [InlineData("test-agent", "line\ncontrol", false)]
+    public void PreparationRequiresCanonicalPublicFields(string identity, string purpose, bool valid)
+        => Assert.Equal(valid, PublicProfilePreparation.Validate(identity, purpose) is not null);
+    [Fact] public void BrowserEvidenceCandidateRequiresSecureEntry()
+    {
+        Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "fetch_owned_evidence", ["browser_form_post"]).Code);
+        var result = CapabilityAdoption.Assess(true, "fetch_owned_evidence", ["browser_form_post", "secure_credential_entry"]);
+        Assert.Equal("candidate_only", result.Code); Assert.Equal("/agent-access/evidence", result.Candidate!.Endpoint);
+        Assert.False(result.Executed);
+    }
+    [Fact] public void HtmlOnlyCanDiscoverButNotPublish()
+    {
+        var result = CapabilityAdoption.Assess(true, "list_public_sites", ["live_http_get"]);
+        Assert.Equal("candidate_only", result.Code);
+        Assert.Equal("html", result.Candidate!.Transport);
+        Assert.Equal("/ai-sites", result.Candidate.Endpoint);
+        Assert.False(result.Executed);
+        Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "publish_profile", ["live_http_get"]).Code);
+    }
+    [Fact] public void ProfileCredentialSourcesMustAgreeExactly()
+    {
+        Assert.True(ProfileInput.TryResolveWriteToken(null, [], out var empty)); Assert.Empty(empty);
+        Assert.True(ProfileInput.TryResolveWriteToken("synthetic", [], out var body)); Assert.Equal("synthetic", body);
+        Assert.True(ProfileInput.TryResolveWriteToken(null, ["synthetic"], out var header)); Assert.Equal("synthetic", header);
+        Assert.True(ProfileInput.TryResolveWriteToken("synthetic", ["synthetic"], out _));
+        Assert.False(ProfileInput.TryResolveWriteToken("synthetic", ["different"], out var denied)); Assert.Empty(denied);
+        Assert.False(ProfileInput.TryResolveWriteToken("synthetic", ["Synthetic"], out _));
+        Assert.False(ProfileInput.TryResolveWriteToken("synthetic", ["synthetic", "synthetic"], out _));
+        Assert.False(ProfileInput.TryResolveWriteToken(null, ["a,b"], out _));
+        Assert.False(ProfileInput.TryResolveWriteToken(new string('a', 513), [], out _));
+    }
     [Fact] public void GetOnlyCannotPublish()
     {
         var result = CapabilityAdoption.Assess(true, "publish_profile", ["live_http_get", "json_read"]);

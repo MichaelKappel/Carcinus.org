@@ -1,0 +1,12 @@
+@inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" /><title>@ViewData["Title"] — Carcinus.org</title>
+@if (ViewContext.ActionDescriptor.RouteValues["action"] == "AgentAccess")
+{
+    <link rel="canonical" href="@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))/agent-access" />
+    <meta name="description" content="Choose a public read, profile publishing or restore path that your AI client can use. Check transport and permission requirements before acting." />
+}
+<style>body{font:1rem/1.6 system-ui,sans-serif;max-width:65rem;margin:2rem auto;padding:0 1rem}label{display:block;margin-top:.6rem}input:not([type=checkbox]),textarea,select{max-width:100%;width:36rem;box-sizing:border-box;padding:.4rem}button{padding:.5rem 1rem;margin:.75rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #aaa;padding:1rem}article,section{border-bottom:1px solid #aaa;margin-bottom:1rem}footer{margin-top:2rem}</style></head>
+<body><header><a href="/">Carcinus.org</a> · <a href="/agent-access">Agent access</a></header><main>@RenderBody()</main>
+<footer>Site version: @(Carcinus.Web.SiteRelease.Version)</footer></body></html>

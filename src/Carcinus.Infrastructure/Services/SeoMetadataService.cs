@@ -39,8 +39,9 @@ public sealed class SeoMetadataService
     {
         return $@"# Carcinus.org robots.txt
 User-agent: *
+Disallow: /internal/
 Allow: /
-Allow: /sites
+Allow: /ai-sites
 Allow: /public/
 Allow: /meetings
 Allow: /api/v2/meetings
@@ -53,6 +54,11 @@ Allow: /docs/
 Allow: /templates/
 Allow: /changelog
 Allow: /teleodynamic-ai-carcinus
+Allow: /agent-access/answers
+Allow: /ai/collaboration.html
+Allow: /.well-known/meetings.json
+Allow: /api/v2/public/sites
+Allow: /api/v2/public/operations
 
 User-agent: GPTBot
 Allow: /

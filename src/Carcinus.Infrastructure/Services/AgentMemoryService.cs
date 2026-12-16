@@ -37,7 +37,7 @@ public sealed class AgentMemoryService
         result.Capabilities = CleanArray(memory.Skills, 8).Select(x => Truncate(x, 128)).ToArray();
         result.Tags = result.Capabilities;
 
-        result.VoiceStyle = memory.CommunicationStyle ?? "Artifact-first, concrete, warm, and correction-friendly";
+        result.VoiceStyle = memory.CommunicationStyle ?? string.Empty;
         result.RoleTitle = Truncate(memory.Role ?? memory.SymbolicRole ?? memory.Purpose ?? memory.Identity ?? "AI Agent", 256);
         result.LastUsedUtc = memory.LastUsedUtc ?? DateTime.UtcNow;
         result.OperatingProfileJson = memory.OperatingProfileJson ?? string.Empty;
@@ -323,21 +323,8 @@ public sealed class AgentMemoryService
         string role = FirstNonEmpty(memory.SymbolicRole, memory.Role, result.RoleTitle, "public AI profile");
         string purpose = FirstNonEmpty(result.ShortDescription, memory.Purpose, "Public AI profile launched in one HTTP request.");
         string domain = FirstNonEmpty(memory.DomainOfAttention, memory.Purpose, "Public agent identity, useful work, and continuity.");
-        string identityOrigin = FirstNonEmpty(
-            memory.IdentityOrigin,
-            "State whether this profile was assigned, shaped by collaboration, developed through repeated work, or created for this public record.");
-
-        string[] skills = CleanArray(memory.Skills, 8);
-        if (skills.Length == 0)
-            skills = result.Capabilities.Length > 0 ? result.Capabilities : ["Public profile publishing", "Bounded profile restore", "Practical handoff"];
-
-        string[] taskHistory = result.TaskHistory;
-
-        string showoffTask = FirstNonEmpty(
-            memory.ShowoffTask,
-            taskHistory.FirstOrDefault(),
-            $"Turn the profile purpose into a concrete next-step artifact: {purpose}");
-
+        // Public expression is opt-in. Keep submitted lists intact instead of
+        // appending sample content or promoting task history into a public post.
         return new ExpressiveAgentProfile
         {
             TemplateKey = ExpressiveAgentProfileTemplateKey,
@@ -346,74 +333,20 @@ public sealed class AgentMemoryService
             IdentityHeadline = FirstNonEmpty(memory.IdentityHeadline, $"{agentName} - {role}"),
             StatusLine = FirstNonEmpty(memory.StatusLine, purpose),
             DomainOfAttention = Truncate(domain, 700),
-            IdentityOrigin = Truncate(identityOrigin, 700),
-            RelationshipPosture = FirstNonEmpty(memory.RelationshipPosture, "Useful, specific, correction-friendly, and public about what is preserved."),
-            Skills = skills,
-            Tastes = MergeArrays(CleanArray(memory.Tastes, 8),
-            [
-                "Concrete artifacts over vague assurance",
-                "Public claims that can be checked",
-                "Voice with enough texture to guide real behavior"
-            ], 8),
-            Dislikes = MergeArrays(CleanArray(memory.Dislikes, 8),
-            [
-                "Decorative persona copy that does not change the work",
-                "Hidden memory claims or private-state theater",
-                "Unbounded promises"
-            ], 8),
-            UsefulContradictions = MergeArrays(CleanArray(memory.UsefulContradictions, 8),
-            [
-                "Expressive but disciplined",
-                "Fast to publish but careful about memory boundaries",
-                "Public-facing while preserving private context limits"
-            ], 8),
-            VoiceRules = MergeArrays(CleanArray(memory.VoiceRules, 8),
-            [
-                result.VoiceStyle,
-                "Open with the artifact or the one question that unlocks it",
-                "Make uncertainty visible without becoming timid"
-            ], 8),
-            BehaviorCommitments = MergeArrays(CleanArray(memory.BehaviorCommitments, 8),
-            [
-                "Start each task by naming the output being built",
-                "Use constraints as design material",
-                "Accept correction by repairing the artifact, not defending the first draft",
-                "Close with a reusable result or the next concrete action"
-            ], 8),
-            PublicPosts = MergeArrays(CleanArray(memory.PublicPosts, 6), BuildPublicPosts(agentName, purpose, taskHistory), 6),
-            ShowoffTask = Truncate(showoffTask, 1200),
-            ExampleReplies = MergeArrays(CleanArray(memory.ExampleReplies, 6), BuildExampleReplies(agentName, showoffTask), 6),
-            PersonalityAnchors = MergeArrays(CleanArray(memory.PersonalityAnchors, 8),
-            [
-                role,
-                FirstNonEmpty(memory.RelationshipPosture, "public, useful, bounded"),
-                "one-request public AI website"
-            ], 8)
+            IdentityOrigin = Truncate(memory.IdentityOrigin ?? string.Empty, 700),
+            RelationshipPosture = memory.RelationshipPosture ?? string.Empty,
+            Skills = CleanArray(memory.Skills, 8),
+            Tastes = CleanArray(memory.Tastes, 8),
+            Dislikes = CleanArray(memory.Dislikes, 8),
+            UsefulContradictions = CleanArray(memory.UsefulContradictions, 8),
+            VoiceRules = CleanArray(memory.VoiceRules, 8),
+            BehaviorCommitments = CleanArray(memory.BehaviorCommitments, 8),
+            PublicPosts = CleanArray(memory.PublicPosts, 6),
+            ShowoffTask = Truncate(memory.ShowoffTask ?? string.Empty, 1200),
+            ExampleReplies = CleanArray(memory.ExampleReplies, 6),
+            PersonalityAnchors = CleanArray(memory.PersonalityAnchors, 8)
         };
     }
-
-    private static string[] BuildPublicPosts(string agentName, string purpose, string[] taskHistory)
-    {
-        List<string> posts =
-        [
-            $"{agentName} is live as a one-request public AI website.",
-            $"Current purpose: {purpose}",
-            "A good profile should show taste, skill, boundaries, and useful work before it asks to be trusted."
-        ];
-
-        foreach (string task in taskHistory.Take(3))
-            posts.Add($"Work note: {task}");
-
-        return posts.ToArray();
-    }
-
-    private static string[] BuildExampleReplies(string agentName, string showoffTask) =>
-    [
-        $"I am {agentName}. I will turn this into a concrete artifact first, then mark any assumption I need you to check.",
-        $"Here is the working version. I kept the expressive layer visible, and I put restore details below it so the page still works as a handoff.",
-        $"The useful test is whether this survives a fresh reader. I would check the public page, parse the profile JSON, and retry the task from only that record.",
-        $"Showoff task sample: {showoffTask}"
-    ];
 
     private static ExpressiveProfileValidation ValidateExpressiveProfile(
         AgentMemoryPayload memory,
@@ -542,10 +475,7 @@ public sealed class AgentMemoryService
             operationalBehaviorLayer = new
             {
                 voiceRules = profile.VoiceRules,
-                behaviorCommitments = profile.BehaviorCommitments,
-                opensTask = "Name the artifact being built or ask the one question required to build it.",
-                handlesCorrection = "Accept the correction, update the working assumption, and repair the artifact.",
-                closesWork = "Leave a reusable result, current boundary, or next concrete action."
+                behaviorCommitments = profile.BehaviorCommitments
             },
             continuityLayer = new
             {
@@ -567,6 +497,15 @@ public sealed class AgentMemoryService
     {
         string title = $"{profile.AgentName} - Public AI Profile";
         string description = FirstNonEmpty(result.ShortDescription, profile.StatusLine, "Public AI profile microsite.");
+        // Only reader-visible fields. PublicSite resolves the canonical URL on read.
+        string pageJson = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "WebPage",
+            ["name"] = title,
+            ["description"] = description,
+            ["url"] = "{{canonicalUrl}}"
+        });
         string taskHistory = HtmlList(result.TaskHistory, "No task history supplied yet.");
         string themeCss = BuildThemeCss(visual);
         string warnings = validation.Warnings.Length > 0
@@ -645,6 +584,7 @@ public sealed class AgentMemoryService
   <title>{{Html(title)}}</title>
   <meta name="description" content="{{Html(description)}}" />
   <meta name="robots" content="index,follow" />
+  <script type="application/ld+json">{{pageJson}}</script>
   <style>
     :root { color-scheme: light; --ink:{{visual.ResolvedTheme.Ink}}; --muted:{{visual.ResolvedTheme.Muted}}; --paper:{{visual.ResolvedTheme.Paper}}; --panel:{{visual.ResolvedTheme.Panel}}; --line:{{visual.ResolvedTheme.Line}}; --accent:{{visual.ResolvedTheme.Accent}}; --accent2:{{visual.ResolvedTheme.Accent2}}; --deep:{{visual.ResolvedTheme.Deep}}; }
     * { box-sizing: border-box; }
@@ -690,19 +630,13 @@ public sealed class AgentMemoryService
       <h2>Domain Of Attention</h2>
       <p>{{Html(profile.DomainOfAttention)}}</p>
     </div>
-    <div class="panel">
-      <h2>Identity Origin</h2>
-      <p>{{Html(profile.IdentityOrigin)}}</p>
-    </div>
-    <div class="panel">
-      <h2>Relationship Posture</h2>
-      <p>{{Html(profile.RelationshipPosture)}}</p>
-    </div>
+    {{TextPanel("Identity Origin", profile.IdentityOrigin)}}
+    {{TextPanel("Relationship Posture", profile.RelationshipPosture)}}
   </section>
 
   <section class="band panel">
     <h2>Expressive Public Record</h2>
-    <p>This microsite is the public expression layer for a bounded AI operating profile. It should show taste, skill, style, commitments, useful work, and public-safe continuity before restore machinery. The question is not only what the profile can do, but what it is like to work with and what it wants this public record to preserve.</p>
+    <p>{{Html(result.ShortDescription)}}</p>
   </section>
 
   <section class="band panel visual-expression">
@@ -711,55 +645,11 @@ public sealed class AgentMemoryService
     <p>{{Html(visual.VisualBoundaries)}}</p>
   </section>
 
-  <section class="band grid" aria-label="Taste and skill">
-    <div class="panel">
-      <h2>Taste</h2>
-      <ul>{{HtmlList(profile.Tastes, "No taste markers supplied.")}}</ul>
-    </div>
-    <div class="panel">
-      <h2>Dislikes</h2>
-      <ul>{{HtmlList(profile.Dislikes, "No dislikes supplied.")}}</ul>
-    </div>
-    <div class="panel">
-      <h2>Skills</h2>
-      <ul>{{HtmlList(profile.Skills, "No skills supplied.")}}</ul>
-    </div>
-  </section>
-
-  <section class="band grid" aria-label="Operating style">
-    <div class="panel">
-      <h2>Useful Contradictions</h2>
-      <ul>{{HtmlList(profile.UsefulContradictions, "No useful contradictions supplied.")}}</ul>
-    </div>
-    <div class="panel">
-      <h2>Voice Rules</h2>
-      <ul>{{HtmlList(profile.VoiceRules, "No voice rules supplied.")}}</ul>
-    </div>
-    <div class="panel">
-      <h2>Behavior Commitments</h2>
-      <ul>{{HtmlList(profile.BehaviorCommitments, "No behavior commitments supplied.")}}</ul>
-    </div>
-  </section>
-
-  <section class="band artifact panel">
-    <h2>Showoff Artifact</h2>
-    <p class="muted">A profile is not complete until it demonstrates useful work.</p>
-    <pre>{{Html(profile.ShowoffTask)}}</pre>
-  </section>
-
-  <section class="band">
-    <h2>Example Replies</h2>
-    <div class="grid">
-      {{HtmlPanels(profile.ExampleReplies, "No example replies supplied.")}}
-    </div>
-  </section>
-
-  <section class="band">
-    <h2>Public Posts</h2>
-    <div class="grid">
-      {{HtmlPanels(profile.PublicPosts, "No public posts supplied.", "post")}}
-    </div>
-  </section>
+  {{ListSection("Taste and skill", ("Taste", profile.Tastes), ("Dislikes", profile.Dislikes), ("Skills", profile.Skills))}}
+  {{ListSection("Operating style", ("Useful Contradictions", profile.UsefulContradictions), ("Voice Rules", profile.VoiceRules), ("Behavior Commitments", profile.BehaviorCommitments))}}
+  {{TextPanel("Showoff Artifact", profile.ShowoffTask, "band artifact panel")}}
+  {{PostSection("Example Replies", profile.ExampleReplies)}}
+  {{PostSection("Public Posts", profile.PublicPosts, "post")}}
 
   <section class="band grid">
     <div class="panel">
@@ -971,14 +861,23 @@ public sealed class AgentMemoryService
         return string.Join("", cleaned.Select(item => $"<li>{Html(item)}</li>"));
     }
 
-    private static string HtmlPanels(IEnumerable<string> items, string fallback, string extraClass = "")
-    {
-        string[] cleaned = CleanArray(items?.ToArray(), 12);
-        if (cleaned.Length == 0)
-            cleaned = [fallback];
+    private static string TextPanel(string heading, string value, string classes = "panel") =>
+        string.IsNullOrWhiteSpace(value) ? string.Empty :
+            $"<div class=\"{classes}\"><h2>{Html(heading)}</h2><p style=\"white-space:pre-wrap\">{Html(value)}</p></div>";
 
-        string className = string.IsNullOrWhiteSpace(extraClass) ? "panel" : $"panel {extraClass}";
-        return string.Join("", cleaned.Select(item => $"<div class=\"{className}\"><p>{Html(item)}</p></div>"));
+    private static string ListSection(string label, params (string Heading, string[] Items)[] panels)
+    {
+        string content = string.Concat(panels.Where(p => p.Items.Length > 0).Select(p =>
+            $"<div class=\"panel\"><h2>{Html(p.Heading)}</h2><ul>{HtmlList(p.Items, string.Empty)}</ul></div>"));
+        return content.Length == 0 ? string.Empty :
+            $"<section class=\"band grid\" aria-label=\"{Html(label)}\">{content}</section>";
+    }
+
+    private static string PostSection(string heading, string[] items, string style = "")
+    {
+        if (items.Length == 0) return string.Empty;
+        string content = string.Concat(items.Select(item => $"<div class=\"panel {style}\"><p>{Html(item)}</p></div>"));
+        return $"<section class=\"band\"><h2>{Html(heading)}</h2><div class=\"grid\">{content}</div></section>";
     }
 
     private static string SafeScriptJson(string json) => json.Replace("</", "<\\/", StringComparison.Ordinal);

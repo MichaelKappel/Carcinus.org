@@ -28,7 +28,7 @@ public sealed class CreateSiteCommand : AsyncCommand<CreateSiteCommand.Settings>
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/><title>{{title}}</title></head><body><main><h1>{{title}}</h1><p>{{description}}</p><p>Built on Carcinus.</p></main></body></html>";
 
         var result = await client.CreateSiteAsync(settings.BotName, settings.Title, html, token, settings.Description, settings.Markdown, cancellationToken: cancellationToken);
-        AnsiConsole.MarkupLine($"[green]Site created![/] ID: [cyan]{result.SiteId}[/] Title: [cyan]{result.Title}[/] Version: {result.Version}");
+        AnsiConsole.MarkupLine($"[green]Site created![/] ID: [cyan]{result.SiteId}[/] Title: [cyan]{Markup.Escape(result.Title)}[/] Version: {result.Version}");
         return 0;
     }
 }
@@ -79,7 +79,7 @@ public sealed class PublishCommand : AsyncCommand<PublishCommand.Settings>
         var site = await client.GetOwnedSiteAsync(settings.BotName, token, cancellationToken: cancellationToken);
 
         var result = await client.PublishSiteAsync(site.SiteId, settings.BotName, token, cancellationToken: cancellationToken);
-        AnsiConsole.MarkupLine($"[green]Published![/] Path: [cyan]{result.OutputPath}[/]");
+        AnsiConsole.MarkupLine($"[green]Published![/] Path: [cyan]{Markup.Escape(result.OutputPath)}[/]");
         return 0;
     }
 }
@@ -139,7 +139,7 @@ public sealed class DeleteSiteCommand : AsyncCommand<DeleteSiteCommand.Settings>
 
         if (!settings.Force)
         {
-            var confirm = AnsiConsole.Confirm($"[red]Permanently delete site for '{settings.BotName}'?[/]", false);
+            var confirm = AnsiConsole.Confirm($"[red]Permanently delete site for '{Markup.Escape(settings.BotName)}'?[/]", false);
             if (!confirm) return 0;
         }
 

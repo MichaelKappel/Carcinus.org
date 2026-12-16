@@ -3,8 +3,8 @@ public static class GovernedEvidenceCatalog
 {
     public static object Describe() => new
     {
-        contractVersion = "1.0.0", runtimeVerified = false,
-        webPrefix = "/api", standalonePrefix = "", guide = "/ai/memory.html", browserForm = "/memory",
+        contractVersion = "1.0.4", runtimeVerified = false,
+        webPrefix = "/api", standalonePrefix = "", guide = "/ai/memory.html", browserForm = "/memory", browserEvidenceRead = "/agent-access/evidence", browserEvidenceStore = "/agent-access/evidence/store", browserEvidenceDownload = new { page = "/agent-access/evidence", method = "POST", operation = "download", integrityHeader = "X-Carcinus-Content-SHA256", authority = "persona_owner; antiforgery" },
         ownerHeaders = new[] { "X-Bot-Name", "X-Site-Token" },
         operations = new[]
         {
@@ -16,8 +16,8 @@ public static class GovernedEvidenceCatalog
             new { id = "search_owned_evidence", method = "POST", path = "/v2/personas/{slug}/knowledge/query", authority = "persona_owner", sideEffect = "none_requested" }
         },
         publicMemory = new { maxPage = 20, maxOffset = 10000, maxContent = 50000, sourceDisclosure = false },
-        knowledge = new { maxPage = 50, maxOffset = 10000, maxContent = 250000, maxQuery = 2000, stableDocumentId = "optional UUID; identical scoped retry, conflicting content rejected", formats = new[] { "text", "markdown", "memory", "research-report", "uai-handoff" }, exactReadback = "new exact-text records; SHA256 content verified, not authority" },
+        knowledge = new { maxPage = 50, maxOffset = 10000, maxContent = 250000, maxQuery = 2000, stableDocumentId = "optional UUID; identical scoped retry, conflicting content rejected", formats = new[] { "text", "markdown", "memory", "research-report", "uai-handoff" }, exactReadback = "new exact-text records; SHA256 content verified, not authority", search = "bounded literal query; matching persona/base/document scope; Unicode-safe match-centered excerpts when ordinal match exists; not exact readback", validation = "strict Unicode and no NUL in text, metadata and decoded packet strings; invalid packets rejected" },
         blocked = new[] { "legacy_unowned_handoff_ledger", "global_private_readback", "global_approval", "automatic_report_promotion", "archive_extraction", "remote_private_tools" },
-        fallback = "Read static guide; submit deliberate antiforgery form for proposals or hand off private evidence to an authorized structured HTTP client."
+        fallback = "Read static guide; use deliberate antiforgery forms for private proposals and owner-scoped evidence intake or readback."
     };
 }

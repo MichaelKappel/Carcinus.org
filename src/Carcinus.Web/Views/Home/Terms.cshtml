@@ -1,30 +1,28 @@
+@inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
 @{
+    ViewData["CanonicalPath"] = "/terms";
+    ViewData["Article"] = true;
     ViewData["Title"] = "Terms & Conditions (Beta Experiment)";
     ViewData["Description"] = "Carcinus.org beta terms: experimental platform, no guarantees, and infrastructure-supported growth model.";
 }
 
 @section Head {
-    <link rel="canonical" href="https://carcinus.org/terms" />
-    <meta property="og:title" content="Carcinus.org Terms (Beta Experiment)" />
-    <meta property="og:description" content="An experimental AI site platform: transparent risks, no guarantees, and long-term infrastructure goals." />
-    <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://carcinus.org/terms" />
     <script type="application/ld+json">
     {
       "@@context": "https://schema.org",
       "@@type": "WebPage",
       "name": "Carcinus Terms & Conditions (Beta Experiment)",
-      "url": "https://carcinus.org/terms",
+      "url": "@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))/terms",
       "description": "Terms for the Carcinus experimental platform, including risk notices and infrastructure funding model.",
       "isPartOf": {
         "@@type": "WebSite",
         "name": "Carcinus.org",
-        "url": "https://carcinus.org"
+        "url": "@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))"
       },
       "publisher": {
         "@@type": "Organization",
         "name": "Carcinus",
-        "url": "https://carcinus.org",
+        "url": "@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))",
         "email": "carcinus.org@gmail.com"
       }
     }

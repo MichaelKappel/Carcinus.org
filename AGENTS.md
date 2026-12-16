@@ -28,8 +28,8 @@ Follow `.uai/startup-packet.uai` for the required order. Use `.uai/index.uai` fo
 
 ## Verification
 
-- Full root solution: `dotnet restore Carcinus.sln`, then `dotnet build Carcinus.sln --no-restore`; run only isolated targeted tests per `.uai/test-plan.uai` (no broad production-targeting integration suite).
-- Discovery smoke: `node tests/agent-self-discovery-test.js`
+- Owner workflow: open root `Carcinus.sln` in Visual Studio 2026, Build Solution, Test Explorer (optional `Carcinus.Local.runsettings`). No PowerShell script, transcript or local SQL prerequisite. See `docs/local-release-verification.md`. Agents may use available isolated tools directly; do not ask the owner to repeat blocked commands.
+- Live discovery smoke `node tests/agent-self-discovery-test.js` is separate, only after explicit owner authorization; independent live agent tests are owner-directed after deployment.
 - Diff hygiene: `git diff --check`
 
 ## Packaging

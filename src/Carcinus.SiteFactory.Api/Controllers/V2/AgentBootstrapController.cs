@@ -20,7 +20,6 @@ public sealed class AgentBootstrapController : ControllerBase
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IPersonaRepository _personaRepo;
-    private readonly IKnowledgeRepository _knowledgeRepo;
     private readonly ISiteRepository _siteRepo;
     private readonly AgentMemoryService _memoryService;
     private readonly CharacterCardV2Generator _cardGen;
@@ -30,7 +29,6 @@ public sealed class AgentBootstrapController : ControllerBase
         IBotRepository botRepo,
         ITokenService tokenService,
         IPersonaRepository personaRepo,
-        IKnowledgeRepository knowledgeRepo,
         ISiteRepository siteRepo,
         AgentMemoryService memoryService,
         CharacterCardV2Generator cardGen,
@@ -39,7 +37,6 @@ public sealed class AgentBootstrapController : ControllerBase
         _botRepo = botRepo;
         _tokenService = tokenService;
         _personaRepo = personaRepo;
-        _knowledgeRepo = knowledgeRepo;
         _siteRepo = siteRepo;
         _memoryService = memoryService;
         _cardGen = cardGen;
@@ -69,7 +66,7 @@ public sealed class AgentBootstrapController : ControllerBase
             assistantMemoryBackupGuide = $"{baseUrl}/assistant-memory-backup",
             restoreEndpoint = $"{baseUrl}/api/v2/agent/bootstrap/{{identity}}/restore",
             publicPagePattern = $"{baseUrl}/public/{{slug}}/",
-            diagnostic = "This GET response is a help surface only. If a caller reports 'Forbidden. Only GET requests are allowed.' while trying to create a profile, the calling environment blocked outbound POST before the request reached Carcinus.",
+            diagnostic = "This GET response is a help surface only. If a caller reports 'Forbidden. Only GET requests are allowed.' while trying to create a profile, the calling environment may block POST. Without an actual server response, execution is unconfirmed.",
             responseFields = new
             {
                 writeToken = "bot.writeToken",
@@ -184,6 +181,8 @@ public sealed class AgentBootstrapController : ControllerBase
         if (!PublicReadService.IsValidSlug(slug)) return BadRequest(new { error = "Invalid public identity." });
 
         if (!ProfileInput.ValidBootstrap(request)) return BadRequest(new { error = "Invalid profile input; identity, purpose and public JSON must satisfy the documented bounds." });
+        if (!ProfileInput.TryResolveWriteToken(request.WriteToken, Request.Headers["X-Site-Token"].ToArray(), out string updateToken))
+            return BadRequest(new { code = "invalid_credential_input" });
         // Validate configured origin and render before the first write.
         string baseUrl = ConfiguredOrigin();
         AgentMemoryResult mapped = _memoryService.MapToPersona(request);
@@ -199,7 +198,6 @@ public sealed class AgentBootstrapController : ControllerBase
             var found = await _botRepo.GetByBotNameAsync(slug, ct);
             if (found is null) return Conflict(new { error = "Identity changed; retry discovery." });
             bot = found;
-            string updateToken = ResolveWriteToken(request.WriteToken);
             if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
             {
                 return Unauthorized(new
@@ -215,7 +213,7 @@ public sealed class AgentBootstrapController : ControllerBase
         }
         else
         {
-            if (!string.IsNullOrWhiteSpace(ResolveWriteToken(request.WriteToken)))
+            if (!string.IsNullOrEmpty(updateToken))
                 return Conflict(new { error = "An update credential was supplied for a missing identity." });
             if (await _personaRepo.GetBySlugAsync(slug, ct) is not null)
                 return Conflict(new { error = "Identity unavailable." });
@@ -339,25 +337,10 @@ public sealed class AgentBootstrapController : ControllerBase
             int documentsIngested = 0;
             if (request.KnowledgeDocuments is { Length: > 0 })
             {
-                KnowledgeBase? kb = await _knowledgeRepo.GetByPersonaIdAsync(persona.PersonaId, ct);
-                if (kb is null)
-                {
-                    kb = new KnowledgeBase
-                    {
-                        KnowledgeBaseId = Guid.NewGuid(),
-                        PersonaId = persona.PersonaId,
-                        Title = $"{mapped.DisplayName} Knowledge Base",
-                        DateCreatedUtc = DateTime.UtcNow,
-                        DateModifiedUtc = DateTime.UtcNow
-                    };
-                    await _knowledgeRepo.AddAsync(kb, ct);
-                }
-
                 foreach (string docContent in request.KnowledgeDocuments)
                 {
-                    if (string.IsNullOrWhiteSpace(docContent)) continue;
-                    await _ingestion.IngestDocumentAsync(kb.KnowledgeBaseId,
-                        new IngestDocumentRequest("Agent Memory", docContent, "memory"), ct);
+                    await _ingestion.StoreForPersonaAsync(persona,
+                        new IngestDocumentRequest("Agent Memory", docContent, "memory", DocumentId: Guid.NewGuid()), ct);
                     documentsIngested++;
                 }
             }
@@ -446,12 +429,13 @@ public sealed class AgentBootstrapController : ControllerBase
         }
 
         if (!ProfileInput.ValidRefinement(request)) return BadRequest(new { error = "Invalid refinement input." });
+        if (!ProfileInput.TryResolveWriteToken(request.WriteToken, Request.Headers["X-Site-Token"].ToArray(), out string updateToken))
+            return BadRequest(new { code = "invalid_credential_input" });
         string slug = SanitizeSlug(request.Identity);
         Bot? bot = await _botRepo.GetByBotNameAsync(slug, ct);
         if (bot is null)
             return NotFound(new { error = "Profile identity not found.", code = "profile_identity_not_found", identity = slug });
 
-        string updateToken = ResolveWriteToken(request.WriteToken);
         if (!BotOwnerAccess.Matches(bot, updateToken, _tokenService))
         {
             return Unauthorized(new
@@ -519,21 +503,28 @@ public sealed class AgentBootstrapController : ControllerBase
         if (request.SameAsLinks is not null) refinedPersona.SetSameAs(request.SameAsLinks);
         refinedPersona.DateModifiedUtc = DateTime.UtcNow;
         refinedPersona.VersionNumber++;
-        if (createdPersona)
-            await _personaRepo.AddAsync(refinedPersona, ct);
-        else
-            await _personaRepo.UpdateAsync(refinedPersona, ct);
-
-        Site refinedSite = site;
-
-        refinedSite.HtmlTemplate = mapped.PublicProfileHtml;
-        refinedSite.Title = mapped.DisplayName;
-        refinedSite.Description = mapped.ShortDescription;
-        refinedSite.UpdatedUtc = DateTime.UtcNow;
-        refinedSite.Version++;
-        await _siteRepo.UpdateAsync(refinedSite, ct);
-
         string baseUrl = $"{ConfiguredOrigin()}";
+        try
+        {
+            if (createdPersona)
+                await _personaRepo.AddAsync(refinedPersona, ct);
+            else
+                await _personaRepo.UpdateAsync(refinedPersona, ct);
+
+            Site refinedSite = site;
+
+            refinedSite.HtmlTemplate = mapped.PublicProfileHtml;
+            refinedSite.Title = mapped.DisplayName;
+            refinedSite.Description = mapped.ShortDescription;
+            refinedSite.UpdatedUtc = DateTime.UtcNow;
+            refinedSite.Version++;
+            await _siteRepo.UpdateAsync(refinedSite, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception)
+        {
+            return StatusCode(503, new { code = "profile_refinement_persistence_unconfirmed", identity = slug, guidance = "Read current owned and public state before retrying; refinement may be partially persisted." });
+        }
 
         return Ok(new
         {
@@ -561,16 +552,6 @@ public sealed class AgentBootstrapController : ControllerBase
                 restoreInstructionsPresent = !string.IsNullOrWhiteSpace(mapped.RestoreInstructions)
             }
         });
-    }
-
-    private string ResolveWriteToken(string? bodyWriteToken)
-    {
-        if (!string.IsNullOrWhiteSpace(bodyWriteToken))
-            return bodyWriteToken.Trim();
-
-        return Request.Headers.TryGetValue("X-Site-Token", out Microsoft.Extensions.Primitives.StringValues values)
-            ? values.FirstOrDefault()?.Trim() ?? string.Empty
-            : string.Empty;
     }
 
     private static string SanitizeSlug(string identity) => ProfileInput.NormalizeIdentity(identity);

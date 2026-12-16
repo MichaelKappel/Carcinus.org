@@ -42,9 +42,10 @@ public sealed class KnowledgeIngestionServiceTests
     public async Task Query_ReturnsResults()
     {
         Guid kbId = Guid.NewGuid();
+        Guid docId = Guid.NewGuid();
         List<KnowledgeChunk> chunks =
         [
-            new() { ChunkId = Guid.NewGuid(), DocumentId = Guid.NewGuid(), ChunkText = "Content about testing", Document = new KnowledgeDocument { KnowledgeBaseId = kbId } }
+            new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = "Content about testing", Document = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId } }
         ];
         _repo.SearchChunksAsync(kbId, "testing", 10, false, Arg.Any<CancellationToken>()).Returns(chunks);
 
@@ -53,6 +54,79 @@ public sealed class KnowledgeIngestionServiceTests
 
         response.Query.Should().Be("testing");
         response.Results.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task Query_RejectsMismatchedDocumentAndPreservesUnicodeExcerpt()
+    {
+        Guid kbId = Guid.NewGuid(), docId = Guid.NewGuid();
+        var doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
+        List<KnowledgeChunk> chunks =
+        [
+            new() { ChunkId = Guid.NewGuid(), DocumentId = Guid.NewGuid(), ChunkText = "wrong document", Document = doc },
+            new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = new string('a', 199) + "😀", Document = doc },
+            new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = "invalid\0text", Document = doc }
+        ];
+        _repo.SearchChunksAsync(kbId, "a", 10, false, Arg.Any<CancellationToken>()).Returns(chunks);
+        var result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("a"));
+        Assert.Equal(new string('a', 199), Assert.Single(result.Results).Snippet);
+        Assert.False(KnowledgeIngestionService.ValidQuery(new KnowledgeQueryRequest("a\0b")));
+        Assert.False(KnowledgeIngestionService.ValidQuery(new KnowledgeQueryRequest("\ud800")));
+    }
+
+    [Fact]
+    public async Task Query_ExcerptIncludesLateLiteralMatch()
+    {
+        Guid kbId = Guid.NewGuid(), docId = Guid.NewGuid();
+        var doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
+        var text = new string('a', 700) + "😀 Important finding" + new string('b', 300);
+        _repo.SearchChunksAsync(kbId, "Important finding", 10, false, Arg.Any<CancellationToken>()).Returns(new List<KnowledgeChunk>
+        {
+            new() { ChunkId = Guid.NewGuid(), DocumentId = docId, Document = doc, ChunkText = text }
+        });
+        var result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("Important finding"));
+        string snippet = Assert.Single(result.Results).Snippet;
+        Assert.Contains("Important finding", snippet);
+        Assert.True(snippet.Length <= 200);
+        Assert.True(KnowledgeIngestionService.ValidExactText(snippet));
+    }
+
+    [Fact]
+    public async Task FittingMatchSurvivesSurrogateAtStartOfExcerpt()
+    {
+        var query = new string('x', 199);
+        var doc = new KnowledgeDocument { DocumentId = Guid.NewGuid(), KnowledgeBaseId = Guid.NewGuid() };
+        _repo.SearchChunksAsync(doc.KnowledgeBaseId, query, 10, false, Arg.Any<CancellationToken>())
+            .Returns(new List<KnowledgeChunk>
+            {
+                new() { ChunkId = Guid.NewGuid(), DocumentId = doc.DocumentId, Document = doc, ChunkText = "😀" + query }
+            });
+        var response = await _svc.QueryAsync(doc.KnowledgeBaseId, new KnowledgeQueryRequest(query));
+        Assert.Equal(query, Assert.Single(response.Results).Snippet);
+    }
+
+    [Theory]
+    [InlineData("{\"item\":[\"\\u0000\"]}")]
+    [InlineData("{\"\\uD800\":1}")]
+    [InlineData("{\"item\":1,\"item\":2}")]
+    public void RejectsAmbiguousOrLossyOperatingProfiles(string json)
+    {
+        Assert.False(ProfileInput.ValidOperatingProfile(json));
+        Assert.True(ProfileInput.ValidOperatingProfile("{\"emoji\":\"\\uD83D\\uDE00\"}"));
+    }
+
+    [Fact]
+    public void EvidenceRejectsMalformedMetadataAndDecodedPacketStrings()
+    {
+        Assert.False(KnowledgeIngestionService.ValidDocument(new IngestDocumentRequest("bad\0title", "text")));
+        Assert.False(KnowledgeIngestionService.ValidDocument(new IngestDocumentRequest("title", "text", Tags: ["\ud800"])));
+        Assert.False(KnowledgeIngestionService.ValidQuery(new KnowledgeQueryRequest("term", Tags: ["a\0b"])));
+        const string packet = """
+            {"uai_version":"1.0","profile":"uai.carcinus.profile.project-handoff.v1","message_id":"test","source":{"id":"example"},"body":{"text":"\ud800"}}
+            """;
+        Assert.False(KnowledgeIngestionService.ValidPacket(packet));
+        Assert.True(KnowledgeIngestionService.ValidPacket(packet.Replace("\\ud800", "valid")));
+        Assert.False(KnowledgeIngestionService.ValidPacket(packet.Replace("\\ud800", "\\u0000")));
     }
 
     [Fact]

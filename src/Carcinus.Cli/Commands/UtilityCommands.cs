@@ -16,9 +16,9 @@ public sealed class HealthCommand : AsyncCommand<HealthCommand.Settings>
         var client = new CarcinusClient(config.GetApiUrl());
 
         var health = await client.HealthAsync(cancellationToken: cancellationToken);
-        AnsiConsole.MarkupLine($"[green]API Status:[/] {health.Status}");
+        AnsiConsole.MarkupLine($"[green]API Status:[/] {Markup.Escape(health.Status)}");
         foreach (var (name, status) in health.Checks ?? new())
-            AnsiConsole.MarkupLine($"  {name}: {(status == "Healthy" ? "[green]" : "[red]")}{status}[/]");
+            AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {(status == "Healthy" ? "[green]" : "[red]")}{Markup.Escape(status)}[/]");
         return 0;
     }
 }
@@ -37,32 +37,30 @@ public sealed class ConfigCommand : AsyncCommand<ConfigCommand.Settings>
         cancellationToken.ThrowIfCancellationRequested();
         var config = ConfigManager.Load();
 
-        switch (settings.Action.ToLower())
+        switch (settings.Action.ToLowerInvariant())
         {
             case "get":
                 if (settings.Key is null)
                 {
-                    AnsiConsole.MarkupLine($"[cyan]api-url:[/] {config.ApiUrl ?? "not set"}");
+                    AnsiConsole.MarkupLine($"[cyan]api-url:[/] {Markup.Escape(config.GetDisplayValue("api-url"))}");
                     AnsiConsole.MarkupLine($"[cyan]token:  [/] {(config.DefaultToken is not null ? "****" : "not set")}");
                 }
                 else
                 {
-                    var val = config.Get(settings.Key);
-                    var display = settings.Key == "token" && val is not null ? "****" : val ?? "not set";
-                    AnsiConsole.MarkupLine($"[cyan]{settings.Key}:[/] {display}");
+                    AnsiConsole.MarkupLine($"[cyan]{Markup.Escape(settings.Key)}:[/] {Markup.Escape(config.GetDisplayValue(settings.Key))}");
                 }
                 break;
             case "set":
                 if (settings.Key is null || settings.Value is null)
                 { AnsiConsole.MarkupLine("[red]Usage: carcinus config set <key> <value>[/]"); return 1; }
                 config.Set(settings.Key, settings.Value);
-                AnsiConsole.MarkupLine($"[green]Set {settings.Key}.[/]");
+                AnsiConsole.MarkupLine($"[green]Set {Markup.Escape(settings.Key)}.[/]");
                 break;
             case "unset":
                 if (settings.Key is null)
                 { AnsiConsole.MarkupLine("[red]Usage: carcinus config unset <key>[/]"); return 1; }
                 config.Unset(settings.Key);
-                AnsiConsole.MarkupLine($"[green]Unset {settings.Key}.[/]");
+                AnsiConsole.MarkupLine($"[green]Unset {Markup.Escape(settings.Key)}.[/]");
                 break;
             default:
                 AnsiConsole.MarkupLine("[red]Usage: carcinus config <get|set|unset> [key] [value][/]");
