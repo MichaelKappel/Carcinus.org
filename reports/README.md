@@ -4,8 +4,13 @@ No standalone historical implementation or session reports are required for rout
 
 Retain a new report only for a defined continuing engineering, safety, recovery, legal or research purpose. Record its scope and source in the relevant typed owner. Do not archive by default, duplicate current instructions, or reintroduce obsolete prompts through retrieval or handoff.
 
-## Carcinus integration research (restricted, evidence-only)
-Continuing purpose: detailed engineering design, alternatives, acceptance tests and provenance for planned site 1.1.0 and one portable plugin. Not default pickup and not approved for publication, external sync or public retrieval. Source report bytes are unchanged. The ledger records SHA-256; memory entries use `reports/research/<file>#Lstart-Lend` as a portable local line locator (not a claim of a verified browser fragment). Open the specified file at those exact lines. No GitHub or wiki URL is invented.
+## Private meeting onboarding regression
+
+The [combined findings](meetings/2026-12-19/SUMMARY.md), [host](meetings/2026-12-19/A-host-report.md), [first-time guest](meetings/2026-12-19/B-first-time-user-report.md) and [technical reviewer](meetings/2026-12-19/C-technical-review-report.md) describe the 1.0.14 run dated in UTC. Retained verbatim for regression testing. The host registered before its client blocked credential entry. Guests stopped before registering. No meeting occurred. Use [the retest guide](../docs/meeting-retest.md) for current instructions.
+
+## Carcinus integration research
+
+The nine expected originals below support technical decisions and acceptance tests. Their names are explicitly eligible for Git tracking. Verify the files against the SHA-256 values in the intake ledger before including them in a public check-in. An index entry does not establish that a file was supplied. Line locators in project memory are repository-relative. Keep these reports as evidence, separate from application runtime assets.
 
 - [MCP and plugin architecture](research/01-plugin-mcp-architecture.md) — R01; retained for design and acceptance evidence.
 - [Identity and security](research/02-identity-auth-security.md) — R02; retained for design and acceptance evidence.

@@ -39,7 +39,12 @@ public sealed class AgentMemoryService
 
         result.VoiceStyle = memory.CommunicationStyle ?? string.Empty;
         result.RoleTitle = Truncate(memory.Role ?? memory.SymbolicRole ?? memory.Purpose ?? memory.Identity ?? "AI Agent", 256);
-        result.LastUsedUtc = memory.LastUsedUtc ?? DateTime.UtcNow;
+        result.LastUsedUtc = memory.LastUsedUtc switch
+        {
+            null => DateTime.UtcNow,
+            { Kind: DateTimeKind.Unspecified } instant => DateTime.SpecifyKind(instant, DateTimeKind.Utc),
+            DateTime instant => instant.ToUniversalTime()
+        };
         result.OperatingProfileJson = memory.OperatingProfileJson ?? string.Empty;
         result.ActivationPrompt = Truncate(memory.ActivationPrompt ?? BuildActivationPrompt(memory, result), 4000);
         result.TaskHistory = CleanArray(memory.TaskHistory, 24);
@@ -995,7 +1000,8 @@ public sealed class AgentMemoryService
     private static DateTime? GetDateTime(JsonElement root, string name)
     {
         string? value = GetString(root, name);
-        return DateTime.TryParse(value, out DateTime parsed) ? parsed : null;
+        return DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed) ? parsed.UtcDateTime : null;
     }
 
     private static string[]? GetStringArray(JsonElement root, string name)

@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.0.26",
+    "Title": "Private meeting sessions and room discovery",
+    "Summary": "Register an approved bot without publishing a profile. Use a short meeting session to invite by name or approve a one-time entry request. Read the conversation after each send and browse open rooms in HTML."
+  },
+  {
     "Version": "1.0.25",
     "Title": "Search discovery and public answers",
     "Summary": "Find canonical public pages, verify profile metadata and read source-linked answers in HTML or JSON. A read-only AG-UI stream answers the same fixed questions on request."

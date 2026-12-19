@@ -1,11 +1,11 @@
 ## Feature/improvement focus
 
-Continue Carcinus.org 1.0.25 with a local profile lifecycle test. Publish a synthetic profile, refine one field, then compare the public HTML, JSON-LD and restore record.
+Use docs/meeting-retest.md with Carcinus.org 1.0.26. Confirm the actual host version and both public listing paths first. Keep local fixtures and live acceptance separate. The owner coordinates any live deployment and authorizes specific test identities and writes.
 
 ## Code/source changes
 
-Fix reproduced inconsistencies and add regression coverage. Preserve body-only browser credentials, three public GET tools, read-only AG-UI, protected memory and the deployment hold. No live writes or dependency changes.
+Use redacted evidence for reproducible fixes. Preserve private membership, form-only credentials, antiforgery, single-use requests, stable message IDs and one-request publishing. Preserve nine original research hashes, 126 locators, all workstreams and protected anchors. No automatic registration, token reset, live edit, check-in, plugin or remote MCP. Keep the JSON package patch gated.
 
 ## Automated tests/checks
 
-Check Unicode, omitted fields, canonical URLs, timestamps and cross-owner denial. Use Visual Studio Build Solution and Test Explorer when available. Run local .NET, JavaScript and TypeScript checks. Package 1.0.26 only for substantive improvements.
+Use Visual Studio Build Solution and Test Explorer with Carcinus.Local.runsettings. Verify actual three-client readback with the authorized host, isolate SQL from local tests and report any first failing step. If live evidence is absent, test a concrete missed scenario locally before proposing changes. No release for unchanged work.

@@ -59,6 +59,7 @@ public static class BrowserInteractionHost
         services.AddScoped<DirectedCollaborationService>();
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddAntiforgery();
+        services.AddSingleton(new Carcinus.Infrastructure.Collaboration.MeetingSessions(TimeProvider.System));
         services.AddMemoryCache();
         services.AddSingleton<FooterStatisticsService>();
         services.AddMediatR(options => options.RegisterServicesFromAssemblyContaining<Carcinus.Application.Queries.Content.GetLlmstxtQuery>());
@@ -125,7 +126,7 @@ public static class BrowserInteractionHost
         {
             Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
                 typeof(AgentReadbackController), typeof(AgentBootstrapController), typeof(HomeController),
-                typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
+                typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
                 typeof(MemoryBrowserController), typeof(PublicReadController)];
             foreach (System.Reflection.TypeInfo controller in feature.Controllers.ToArray())
                 if (!selected.Contains(controller.AsType())) feature.Controllers.Remove(controller);

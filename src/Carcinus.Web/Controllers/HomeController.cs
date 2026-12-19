@@ -82,7 +82,18 @@ public class HomeController : Controller
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult StartMeeting() { PrivateBrowserPage.Apply(Response); return View("Collaboration"); }
     [HttpGet("/meetings/open")]
-    public async Task<IActionResult> ListOpenMeetings([FromServices] Carcinus.Infrastructure.Collaboration.MeetingService meetings, CancellationToken ct) => Json(await meetings.List("Open", 0, 20, ct));
+    public async Task<IActionResult> ListOpenMeetings([FromServices] Carcinus.Infrastructure.Collaboration.MeetingService meetings, CancellationToken ct, int offset = 0)
+    {
+        if (!ModelState.IsValid || !Carcinus.Infrastructure.Collaboration.MeetingService.ValidPage(offset, 20)) return BadRequest();
+        ViewData["OpenOnly"] = true;
+        try { return View("~/Views/AgentReadback/Meetings.cshtml", await meetings.List("Open", offset, 20, ct)); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception)
+        {
+            Response.StatusCode = 503;
+            return View("~/Views/AgentReadback/Meetings.cshtml", (Carcinus.Infrastructure.Collaboration.PublicMeetingPage?)null);
+        }
+    }
 
     public IActionResult Docs() => View();
     public IActionResult DocsApi() => View();

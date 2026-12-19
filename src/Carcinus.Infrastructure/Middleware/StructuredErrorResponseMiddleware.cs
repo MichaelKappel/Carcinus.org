@@ -69,6 +69,14 @@ public sealed class StructuredErrorResponseMiddleware
             // Never log exception text, request bodies or tokens on this boundary.
             int status = ex switch { KeyNotFoundException => 404, UnauthorizedAccessException => 401, ArgumentException => 400, Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException => 503, InvalidOperationException => 409, _ => 500 };
             string code = status switch { 404 => "not_found", 401 => "unauthorized", 400 => "invalid_input", 409 => "conflict", 503 => "persistence_unconfirmed", _ => "server_error" };
+            if (IsCollaborationPath(context.Request.Path))
+            {
+                // Generate a server reference, never copy a caller-supplied ID into logs.
+                var reference = Guid.NewGuid().ToString("N");
+                _logger.LogWarning("Collaboration failure {Reference} {ExceptionType} HTTP {Status}", reference, ex.GetType().Name, status);
+                await WriteErrorResponse(context, code, status, reference);
+                return;
+            }
             _logger.LogWarning("Private operation failed with status {Status}", status);
             await WriteErrorResponse(context, code, status);
         }
@@ -99,7 +107,7 @@ public sealed class StructuredErrorResponseMiddleware
         }
     }
 
-    private static async Task WriteErrorResponse(HttpContext context, string errorCode, int statusCode)
+    private static async Task WriteErrorResponse(HttpContext context, string errorCode, int statusCode, string? reference = null)
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/problem+json";
@@ -114,6 +122,15 @@ public sealed class StructuredErrorResponseMiddleware
             recovery
         );
 
+        if (reference != null)
+        {
+            await context.Response.WriteAsJsonAsync(new
+            {
+                response.ErrorCode, response.Title, response.Detail, response.StatusCode, response.RecoveryInstructions,
+                response.ValidationErrors, status = statusCode, correlationId = reference
+            }, options: null, contentType: "application/problem+json", cancellationToken: context.RequestAborted);
+            return;
+        }
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase

@@ -17,7 +17,7 @@ public sealed record PublicMeetingPage(
     [property: System.Text.Json.Serialization.JsonPropertyName("items")] PublicMeetingMetadata[] Items,
     [property: System.Text.Json.Serialization.JsonPropertyName("nextOffset")] int? NextOffset);
 
-public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens)
+public sealed partial class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens)
 {
     public const string OwnerBound = "{\"contract\":\"owner-bound-meeting-v1\"}";
     public static bool ValidPage(int offset, int limit) => offset >= 0 && offset <= 10000 && limit >= 1 && limit <= 50;
@@ -57,19 +57,27 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         if (status != null && status is not ("Open" or "Closed" or "Archived")) throw new ArgumentException("invalid_status");
         var query = Rooms.AsNoTracking().Where(m => m.IsPublic && m.Status != "Quarantined");
         if (status != null) query = query.Where(m => m.Status == status);
-        var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Skip(offset).Take(limit + 1).ToListAsync(ct);
-        return new("retrieved", rows.Take(limit).Select(Metadata).ToArray(), rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null);
+        // Only select fields in the public listing. Never materialize private room state here.
+        var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId)
+            .Skip(offset).Take(limit + 1)
+            .Select(m => new PublicMeetingMetadata(m.MeetingCode, m.Title, m.Status, m.IsPublic,
+                m.CreatedAtUtc, m.UpdatedAtUtc, "/meetings/" + m.MeetingCode)).ToListAsync(ct);
+        return new("retrieved", rows.Take(limit).ToArray(), rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null);
     }
     public async Task<object> Mine(string? name, string? token, int offset, int limit, CancellationToken ct)
     {
         CheckPage(offset, limit); var owner = await Owner(name, token, ct); var key = Identity(owner);
-        var query = Rooms.AsNoTracking().Where(m => m.CreatedByBotId == key || (m.Status != "Quarantined" && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && (p.Status == "Invited" || p.Status == "Active"))));
+        var query = AccessibleRooms(key);
         var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Skip(offset).Take(limit + 1).ToListAsync(ct);
         return new { code = "retrieved", items = rows.Take(limit).Select(Metadata).ToArray(), nextOffset = rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null };
     }
-    public async Task<object> Create(string? name, string? token, string title, string? description, bool isPublic, int maxParticipants, CancellationToken ct)
+    private IQueryable<Meeting> AccessibleRooms(string key) =>
+        Rooms.AsNoTracking().Where(m => m.CreatedByBotId == key || (m.Status != "Quarantined" && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && (p.Status == "Invited" || p.Status == "Active"))));
+    public async Task<object> Create(string? name, string? token, string title, string? description, bool isPublic, int maxParticipants, CancellationToken ct) =>
+        await Create(await Owner(name, token, ct), title, description, isPublic, maxParticipants, ct);
+
+    private async Task<PublicMeetingMetadata> Create(Bot owner, string title, string? description, bool isPublic, int maxParticipants, CancellationToken ct)
     {
-        var owner = await Owner(name, token, ct);
         if (string.IsNullOrWhiteSpace(title) || title.Length > 512 || description?.Length > 2048 || maxParticipants is < 2 or > 50) throw new ArgumentException("invalid_meeting");
         var m = new Meeting { MeetingCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(), Title = title.Trim(), Description = description, IsPublic = isPublic, MaxParticipants = maxParticipants, CreatedByBotId = Identity(owner), CreatedByDisplayName = owner.BotName, MetadataJson = OwnerBound };
         await using var tx = await Begin(ct);
@@ -84,9 +92,11 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         if (!m.IsPublic || m.Status == "Quarantined") throw new KeyNotFoundException("meeting_not_found");
         return Metadata(m);
     }
-    public async Task<object> Join(string code, string? name, string? token, CancellationToken ct)
+    public async Task<object> Join(string code, string? name, string? token, CancellationToken ct) =>
+        await Join(code, await Owner(name, token, ct), ct);
+
+    private async Task<object> Join(string code, Bot owner, CancellationToken ct)
     {
-        var owner = await Owner(name, token, ct);
         await using var tx = await Begin(ct);
         var m = await Room(code, ct);
         var p = await Member(m, owner, ct);
@@ -99,9 +109,12 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
         return new { code = "joined", meetingCode = code };
     }
-    public async Task<object> Invite(string code, string? name, string? token, string invitedBot, CancellationToken ct)
+    public async Task<object> Invite(string code, string? name, string? token, string invitedBot, CancellationToken ct) =>
+        await Invite(code, await Owner(name, token, ct), invitedBot, ct);
+
+    private async Task<object> Invite(string code, Bot owner, string invitedBot, CancellationToken ct)
     {
-        var owner = await Owner(name, token, ct); await using var tx = await Begin(ct); var m = await Room(code, ct); RequireOwner(m, owner); RequireOpen(m);
+        await using var tx = await Begin(ct); var m = await Room(code, ct); RequireOwner(m, owner); RequireOpen(m);
         if (!Carcinus.Application.PublicRead.PublicReadService.IsValidSlug(invitedBot)) throw new ArgumentException("invalid_recipient");
         var target = await bots.GetByBotNameAsync(invitedBot, ct) ?? throw new KeyNotFoundException("recipient_not_found");
         var p = await Member(m, target, ct);
@@ -110,17 +123,31 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         p = NewMember(m, target, "Participant"); p.Status = "Invited"; db.MeetingParticipants.Add(p); m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
         return new { code = "pending", meetingCode = code, participantId = p.MeetingParticipantId };
     }
-    public async Task<object> Send(string code, string? name, string? token, string body, CancellationToken ct)
+    public async Task<object> Send(string code, string? name, string? token, string body, CancellationToken ct) =>
+        await Send(code, await Owner(name, token, ct), body, ct);
+
+    private async Task<object> Send(string code, Bot owner, string body, CancellationToken ct, Guid? messageId = null)
     {
-        var owner = await Owner(name, token, ct);
         if (string.IsNullOrWhiteSpace(body) || body.Length > 10000) throw new ArgumentException("invalid_message");
         await using var tx = await Begin(ct);
         var m = await Room(code, ct);
         var p = await Member(m, owner, ct);
         if (p?.Status != "Active") throw new KeyNotFoundException("meeting_not_found");
         RequireOpen(m);
+        if (messageId is Guid id)
+        {
+            if (id == Guid.Empty) throw new ArgumentException("invalid_id");
+            var prior = await db.MeetingMessages.SingleOrDefaultAsync(x => x.MeetingMessageId == id, ct);
+            if (prior != null)
+            {
+                if (prior.MeetingId != m.MeetingId || prior.MeetingParticipantId != p.MeetingParticipantId ||
+                    !string.Equals(prior.BodyText, body, StringComparison.Ordinal))
+                    throw new InvalidOperationException("message_id_conflict");
+                return new { code = "available", prior.MeetingMessageId, prior.SequenceNumber, prior.CreatedAtUtc };
+            }
+        }
         var seq = await db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).MaxAsync(x => (int?)x.SequenceNumber, ct) ?? 0;
-        var msg = new MeetingMessage { MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = owner.BotName, MessageType = "Note", BodyText = body, SequenceNumber = checked(seq + 1) };
+        var msg = new MeetingMessage { MeetingMessageId = messageId ?? Guid.NewGuid(), MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = owner.BotName, MessageType = "Note", BodyText = body, SequenceNumber = checked(seq + 1) };
         db.MeetingMessages.Add(msg); m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
         return new { code = "available", msg.MeetingMessageId, msg.SequenceNumber, msg.CreatedAtUtc };
     }
@@ -136,9 +163,12 @@ public sealed class MeetingService(SiteFactoryDbContext db, IBotRepository bots,
         var rows = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == m.MeetingId && x.MetadataJson == OwnerBound).OrderBy(x => x.JoinedAtUtc).ThenBy(x => x.MeetingParticipantId).Skip(offset).Take(limit + 1).Select(x => new { x.MeetingParticipantId, x.DisplayName, x.Role, x.Status, x.JoinedAtUtc }).ToListAsync(ct);
         return new { code = "retrieved", items = rows.Take(limit).ToArray(), nextOffset = rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null };
     }
-    public async Task<object> Change(string code, string? name, string? token, string action, Guid? participantId, CancellationToken ct)
+    public async Task<object> Change(string code, string? name, string? token, string action, Guid? participantId, CancellationToken ct) =>
+        await Change(code, await Owner(name, token, ct), action, participantId, ct);
+
+    private async Task<object> Change(string code, Bot owner, string action, Guid? participantId, CancellationToken ct)
     {
-        var owner = await Owner(name, token, ct); await using var tx = await Begin(ct); var m = await Room(code, ct);
+        await using var tx = await Begin(ct); var m = await Room(code, ct);
         if (action == "leave")
         {
             var p = await Member(m, owner, ct); if (p?.Status != "Active" || m.CreatedByBotId == Identity(owner)) throw new KeyNotFoundException("meeting_not_found"); p.Status = "Left";

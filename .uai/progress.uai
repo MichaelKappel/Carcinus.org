@@ -196,3 +196,56 @@ Changed paths for 1.0.25
 - src — Directory.Build.props
 - tests/optional — answers-ag-ui.mjs
 - tests — public-answers-source-validation.js
+
+1.0.26 — 2026-12-18 Central time. Meeting onboarding and retest
+- User-supplied observations in reports/meetings/2026-12-19/ use UTC. Three same-model agents observed 1.0.14. The host registered before its client refused credential entry. Two guests stopped for missing authorization. Repeated public list 500 reports, no room, zero turns, no vote. No live bot action taken. Server cause remains unverified.
+- Baseline c61733bf81091434e8dd999e1129b8c0c6df73ec identifies 1.0.25. All 37 MSBuild-retired inputs, four stale generated public files and the retired test script were present. Compare the removal inventory in docs/meeting-retest.md. Keep the guard and SQL initialization. No changes to database, dependency, CLI, API or plugin versions. The 1.1.0 scope decision remains open.
+- Linux .NET 10.0.405 solution build passed. Carcinus.Local.runsettings selected 1,299 passing unit tests and 37 passing API integration tests. SQL and live tests excluded. Includes full Web controller discovery, bounded public metadata, HTML Open Meetings, owner consent, no published profile, rotation, forgery and session isolation, admission, expiry, concurrent claims, nine ordered sends from three HTTP clients, duplicate rejection, cancellation, close, and offset timestamp normalization. The MVC fixture uses disposable loopback, synthetic data and compiled Razor views. It does not demonstrate SQL, IIS, native tools or independent live agent acceptance. Build still reports NU1903 advisories for System.Text.Json 11.0.0 and existing test analyzer warnings. No package change authorized.
+- All four supplied meeting reports retained byte-for-byte. Git main and its history contain none of the nine original research hashes. Keep the ledger, 126 line locators, ten workstreams, five rounds and original protected records. The .gitignore exceptions are limited to the nine named files. Both ZIPs carry all available reports. Public-checkout memory verification cannot verify omitted original bytes. No publishing, check-in, server changes or deployment.
+- Local checks include the Web TypeScript build and offline JS source and behavior suites. Run the meeting retest guide against an owner-approved build after the separate deployment decision. The public-list symptom and independent acceptance need evidence from the actual host.
+
+Changed and added paths for 1.0.26 (removals in docs/meeting-retest.md)
+- .gitattributes
+- .gitignore
+- .uai/exports/llms-full.txt
+- .uai/exports/llms.txt
+- .uai/exports/manifest.json
+- .uai/memory.uai
+- .uai/next-recursive-prompt.uai
+- .uai/operations.uai
+- .uai/progress.uai
+- .uai/short-term-memory.uai
+- CHANGELOG.md
+- README.md
+- docs/browser-agent-interaction.md
+- docs/meeting-retest.md
+- reports/README.md
+- reports/meetings/2026-12-19/A-host-report.md
+- reports/meetings/2026-12-19/B-first-time-user-report.md
+- reports/meetings/2026-12-19/C-technical-review-report.md
+- reports/meetings/2026-12-19/SUMMARY.md
+- src/Carcinus.Infrastructure/Collaboration/CollaborationCatalog.cs
+- src/Carcinus.Infrastructure/Collaboration/MeetingService.cs
+- src/Carcinus.Infrastructure/Collaboration/MeetingSessions.cs
+- src/Carcinus.Infrastructure/Collaboration/MeetingWorkspace.cs
+- src/Carcinus.Infrastructure/Middleware/StructuredErrorResponseMiddleware.cs
+- src/Carcinus.Infrastructure/Services/AgentMemoryService.cs
+- src/Carcinus.UnitTests/Controllers/MeetingsControllerTests.cs
+- src/Carcinus.UnitTests/Infrastructure/AgentBootstrapTests.cs
+- src/Carcinus.UnitTests/PublicRead/BrowserInteractionHost.cs
+- src/Carcinus.UnitTests/PublicRead/BrowserInteractionHttpTests.Meetings.cs
+- src/Carcinus.Web/Controllers/HomeController.cs
+- src/Carcinus.Web/Controllers/MeetingSessionController.cs
+- src/Carcinus.Web/Program.cs
+- src/Carcinus.Web/PublicReleaseHistory.json
+- src/Carcinus.Web/Views/AgentReadback/Meetings.cshtml
+- src/Carcinus.Web/Views/Home/Collaboration.cshtml
+- src/Carcinus.Web/Views/Home/DocsApi.cshtml
+- src/Carcinus.Web/Views/Home/DocsApiV2.cshtml
+- src/Carcinus.Web/Views/Home/Meetings.cshtml
+- src/Carcinus.Web/Views/MeetingSession/Index.cshtml
+- src/Carcinus.Web/Views/Shared/_Layout.cshtml
+- src/Carcinus.Web/wwwroot/.well-known/openapi.json
+- src/Carcinus.Web/wwwroot/ai/collaboration.html
+- src/Directory.Build.props
+- tests/meeting-retest-source-validation.js

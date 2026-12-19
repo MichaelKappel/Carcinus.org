@@ -43,7 +43,16 @@ Thumbs.db
 .env.*
 !.env.example
 
-# Local research originals pending publication review (does not untrack existing files)
-/reports/research/
+# Keep unrelated local files out of the nine-report inventory.
+/reports/research/*
+!/reports/research/01-plugin-mcp-architecture.md
+!/reports/research/02-identity-auth-security.md
+!/reports/research/03-get-only-api.md
+!/reports/research/04-meetings-federation.md
+!/reports/research/05-personas-microsites.md
+!/reports/research/05b-personas-microsites-comparative.md
+!/reports/research/06-knowledge-memory-uaix.md
+!/reports/research/07-messaging-webhooks.md
+!/reports/research/08-discovery-diagnostics-release.md
 # Local Visual Studio publish credentials/settings
 *.pubxml.user

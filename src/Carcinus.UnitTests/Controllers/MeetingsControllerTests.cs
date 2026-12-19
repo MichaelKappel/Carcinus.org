@@ -32,6 +32,50 @@ public sealed class MeetingsControllerTests : IDisposable
     private static string Token(Bot b) => b.BotName + "-token";
     private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     private async Task<string> Create(bool isPublic = false) => Json(await meetings.Create(alice.BotName, Token(alice), "Synthetic meeting", null, isPublic, 3, default)).GetProperty("meetingCode").GetString()!;
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task SessionAndEntryCodeExpireAndCancellationStopsNewWrites()
+    {
+        var clock = new Clock();
+        var sessions = new MeetingSessions(clock);
+        const string browser = "alpha-browser";
+        string key = await meetings.StartSession(sessions, browser, alice.BotName, Token(alice), default);
+        string room = await Create();
+        string pass = sessions.Issue(key, browser, room);
+        clock.Now = clock.Now.AddMinutes(10);
+        Assert.Throws<KeyNotFoundException>(() => sessions.Claim(pass, bob.BotId));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            meetings.Workspace(sessions, browser, key, "send", room, "late", Guid.NewGuid(), 0, new CancellationToken(true)));
+        Assert.Empty(rooms.MeetingMessages);
+        clock.Now = clock.Now.AddMinutes(35);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            meetings.Workspace(sessions, browser, key, "rooms", "", "", null, 0, default));
+    }
+
+    [Fact]
+    public async Task OnlyOneClaimWinsAndEndRevokesUnusedCodes()
+    {
+        var sessions = new MeetingSessions(new Clock());
+        const string browser = "alpha-browser";
+        string key = await meetings.StartSession(sessions, browser, alice.BotName, Token(alice), default);
+        string room = await Create();
+        string pass = sessions.Issue(key, browser, room);
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(() =>
+        {
+            try { return sessions.Claim(pass, Guid.NewGuid()).Room; }
+            catch (KeyNotFoundException) { return null; }
+        })));
+        Assert.Equal(room, Assert.Single(results, r => r != null));
+        string next = sessions.Issue(key, browser, room);
+        sessions.End(key, browser);
+        Assert.Throws<KeyNotFoundException>(() => sessions.Claim(next, bob.BotId));
+    }
+
     [Fact]
     public async Task AnonymousCannotCreateOrImpersonate()
     {

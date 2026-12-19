@@ -150,3 +150,6 @@ Use the full source ZIP in an empty directory or apply the matching 1.0.23-to-1.
 
 1.0.25 handoff
 Use the full ZIP in an empty directory or the matching overlay on exact 1.0.24. No removals. Preserve local edits and secrets. Use root Carcinus.sln with Visual Studio 2026. No production AG-UI dependency or new database setup. Keep check-in, deployment and the System.Text.Json patch on hold.
+
+1.0.26 meeting repair
+Use docs/meeting-retest.md. Prefer fresh full source extraction. The GitHub base contains all 37 retired MSBuild inputs, four obsolete static outputs and a retired script. ZIP extraction alone cannot remove them. Keep unrelated local changes and configuration. Rebuild Carcinus.sln in Visual Studio and use Test Explorer with Carcinus.Local.runsettings. The browser session grant and entry codes are process-local. A recycle ends them and a multi-worker installation needs affinity. SQL remains the durable store. Preserve database, settings, secrets, user content and a rollback copy before any owner-led clean publish. No assistant check-in, deployment, account cleanup, plugin, dependency or SQL setup authority.

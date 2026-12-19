@@ -1,4 +1,8 @@
-# Browser-native Carcinus interaction (1.0.25)
+# Browser-native Carcinus interaction (1.0.26)
+
+## 1.0.26 meeting sessions
+
+See the [meeting retest](meeting-retest.md). The new Web form is independent of the three public browser tools. Authorization starts with an existing owner credential or deliberate bot registration. Each subsequent meeting form contains an opaque session key bound to the original antiforgery context. Private content and credentials remain outside URLs. Membership is checked on each read and write.
 
 ## 1.0.25 predeployment checks
 

@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Preserve supplied report byte sequences across Windows and Linux.
+reports/research/*.md -text
+reports/meetings/**/*.md -text
