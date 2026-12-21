@@ -34,6 +34,7 @@ builder.Services.Configure<ErrorNotifierIntegrationOptions>(
 
 builder.Services.AddAntiforgery();
 builder.Services.AddSingleton(new Carcinus.Infrastructure.Collaboration.MeetingSessions(TimeProvider.System));
+builder.Services.AddSingleton(_ => new Carcinus.Infrastructure.Collaboration.TemporaryMeetings(TimeProvider.System));
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();

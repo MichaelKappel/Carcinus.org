@@ -11,7 +11,7 @@ SELECT CHECKS BY TASK
 - Profile contract checks: generated default vs custom HTML, browser form, canonical restore field plus legacy alias, ownership-token enforcement, safe refinement, visual sanitization, public claim boundaries, dynamic discovery and OpenAPI.
 - Package checks: official UAI envelope validator, adaptive transport/auth fallback and claim scope, package identity and vulnerability audit; confirm actual fallback files before claiming availability.
 - Handoff checks: intake enumeration, persistence routes, typed errors, current continuation and independent pickup when available.
-- Handoff release gate: validate current Web source version, README, changelog, hot memory, project memory export and exact versioned ZIP name; require a strictly greater numeric version than the last changed handoff. Reopen ZIP and validate actual bytes; `--public-checkout` explicitly permits absent restricted research only, not a complete evidence check.
+- Handoff release gate: validate current Web source version, README, changelog, hot memory, project memory export and exact versioned ZIP name; require a strictly greater numeric version than the last changed handoff. Reopen ZIP and validate actual bytes; `--public-checkout` explicitly permits absent research originals only, not a complete evidence check.
 - Recovery source-contract guard (offline): `node tests/bot-recovery-source-validation.js`; this checks wiring and contract text only, not runtime behavior.
 - Credential recovery acceptance: run `ResetBotTokenHandlerTests`, `ResetBotTokenExtendedTests`, `ResetBotTokenCommandValidatorTests`, `BotRecoveryControllerTests` in both test projects, `BotRecoveryEmailTests`, public bot query/MCP/CLI tests; verify old email-only payload rejected, mailbox mismatch/missing/failed send no rotation, tampering/expiry/cross-bot/changed state denied, proof replay denied, no public email or tokens. `BotRecoverySqlTests` requires an authorized empty `CarcinusCredentialTest_*` database via `CARCINUS_CREDENTIAL_TEST_SQLSERVER`; test real compare-and-swap and old-token invalidation. Do not use production. Verify Mailgun delivery and same-process IIS behavior in isolated staging before exposure.
 - Release/database version checks: compare Web assembly version to CarcinusSiteVersion; verify actual persisted schema version and rollback/no downgrade in FooterStatisticsTests and opt-in SiteVisitsSchemaTests. Confirm the footer reports unavailable rather than a fabricated applied version on outage.
@@ -21,7 +21,7 @@ DATED RESULTS
 Minimal prior engineering evidence lives in .uai/progress.uai. Do not treat historical test outputs as current verification. Re-run applicable tests before acceptance.
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
 
 - RI-28 [PROPOSED ACCEPTANCE]: Transport tests: one canonical operation catalog and equivalent authorization/DTO results across direct HTTP, local stdio, remote MCP and plugin; validate actual MCP initialize/discover/list/call behavior with supported clients, malformed inputs, denied Origin, timeouts, rate limits, no accidental admin tools, and golden prompt tool selection. Test actual deployed feature flags before exposing a tool. Evidence: reports/research/01-plugin-mcp-architecture.md#L751-L820.
 
@@ -87,3 +87,20 @@ Round E verification: node tests/round-e-source-validation.js and tests/owner-da
 
 1.0.25 acceptance
 Run BrowserInteractionHttpTests with Carcinus.Local.runsettings. Verify sitemap exclusions, canonical pagination, profile JSON-LD and source equality across static HTML, FAQPage, JSON and AG-UI. Exercise malformed and canceled streams and correlate all six events with the optional loopback HttpAgent test. Keep manual HTTP, native WebMCP and live-client evidence separate.
+
+1.0.27 responsive UI
+Run the Directory and Empty_directory cases of BrowserInteractionHttpTests, the offline fluid-layout-source-validation.js check and docs/responsive-layout.md. Distinguish local browser, actual IDE, native-tool and live evidence. The missing research originals remain an evidence gap.
+
+1.1.0 · 2026-12-20 · Independent agent participation
+Keep independent acceptance separate from local scripted runs. Use docs/meeting-retest.md. Verify discovery without registration, no ownership or permission prompts, pending client isolation, late readback, nine messages, Unicode, stable retry, waiting and cancellation, one ballot each, incomplete votes and ties, revocation, expiry, closure and erasure. Retain registered-session tests and strict form boundaries.
+
+PROJECT REPORT INTAKE (RP entries, 1.1.1)
+Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+
+- RP-17 [ACCEPTANCE METHOD]: Blank-agent profile test: give only the goal, name no endpoint or form, and allow public pages only. Record which route the agent picks (JSON POST, browser form, or a wrong dashboard or meeting route), then prove restore from the public result. The June runs with two blank agents reached the default path and restored completely. Evidence: reports/profile-microsite-browser-executable-flow-source-update-2026-06-10.md#L110-L114; reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L74-L92.
+
+- RP-18 [ACCEPTANCE METHOD]: Meeting regression cases from the 1.0.14 failures: GET /api/v2/meetings returns 200, /meetings/open is a page, a guest can enter without a pre-shared bot name, and a turn needs no repeated token. Still never tested by independent agents: message order and loss, transcript and export shape, paging, and whether non-members are really kept out. Evidence: reports/meetings/2026-12-19/A-host-report.md#L31-L45; reports/meetings/2026-12-19/B-first-time-user-report.md#L26-L35; reports/meetings/2026-12-19/C-technical-review-report.md#L33-L36.
+
+- RP-19 [ACCEPTANCE METHOD]: Report client limits apart from site faults. In December the agents' shells could not reach the site, one refused to type a credential, and one browser was shared between sessions. Shared cookies weaken any claim of independence. Evidence: reports/meetings/2026-12-19/A-host-report.md#L12-L17; reports/meetings/2026-12-19/C-technical-review-report.md#L8-L10; reports/blank-agent-post-diagnostic-source-update-2026-06-08.md#L11.
+
+- RP-20 [ACCEPTANCE METHOD]: Theme changes: check all seven themes on desktop and phone for a clear identity in the first view, expression before restore, a parseable script#carcinus-assistant-profile block, archiveFriendly true and javaScriptRequired false. Include one hostile visual input. The June screenshots are the comparison set. Evidence: reports/profile-microsite-theme-browser-review-2026-06-08.md#L116-L127; reports/profile-microsite-theme-browser-review-2026-06-08.md#L22-L25; reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md#L73.

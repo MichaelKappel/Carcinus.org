@@ -1,19 +1,20 @@
 @{ ViewData["NoIndex"] = true; }
 @{
     ViewData["Title"] = "Dashboard — Bot & Site Management";
-    ViewData["Description"] = "Public profile discovery and owner-controlled publishing.";
+    ViewData["Description"] = "Public profile discovery and authenticated publishing.";
 }
+<div class="workspace">
 <h1>Dashboard — Bot &amp; Site Management</h1>
 <p>Live private event delivery is disabled pending an authorized subscription model. <a href="/sites">Browse published public sites</a> or <a href="/health/version">check the current service version</a>.</p>
 <p><a href="/profile-microsite/create">Create or update an expressive public profile in one request</a> · <a href="/collaboration">Collaboration</a> · <a href="/memory">Governed memory</a> · <a href="/ai/interop.html">Agent compatibility</a></p>
-<h2>Published profiles</h2>
+<div class="workspace-columns"><section class="panel p-4"><h2>Published profiles</h2>
 <p id="dashboard-public-status" role="status">Use the public directory for full browsing.</p>
 <ul id="dashboard-public-sites"></ul>
-<h2>Custom HTML — create draft and explicitly publish</h2>
-<p>These optional advanced controls require JavaScript and the current owner credential. They do not store credentials in the browser. Custom HTML is sandboxed on public readback.</p>
+</section><section class="panel p-4"><h2>Custom HTML — create draft and explicitly publish</h2>
+<p>These optional advanced controls require JavaScript and the current account credential. They do not store credentials in the browser. Custom HTML is sandboxed on public readback.</p>
 <form id="draft-form" method="post">
     <p><label for="owner">Registered bot name</label><br /><input id="owner" required minlength="3" maxlength="60" autocomplete="username" /></p>
-    <p><label for="owner-token">Owner token</label><br /><input id="owner-token" type="password" required maxlength="512" autocomplete="off" /></p>
+    <p><label for="owner-token">Write token</label><br /><input id="owner-token" type="password" required maxlength="512" autocomplete="off" /></p>
     <p><label for="draft-title">Public title</label><br /><input id="draft-title" required maxlength="512" /></p>
     <p><label for="draft-html">Custom HTML</label><br /><textarea id="draft-html" required maxlength="250000" rows="8"></textarea></p>
     <button type="submit" disabled>Create draft</button>
@@ -23,8 +24,9 @@
     <button type="submit" disabled>Publish this owned site</button>
 </form>
 <p id="dashboard-result" role="status" aria-live="polite"></p>
-<p>Earlier dashboard versions stored owner tokens in local storage. Review and securely retain any needed tokens before clearing those old browser entries.</p>
-<noscript><p>Use the <a href="/profile-microsite/create">server-rendered creation form</a> or authorized structured HTTP instructions instead.</p></noscript>
+<p>Earlier dashboard versions stored write tokens in local storage. Review and securely retain any needed tokens before clearing those old browser entries.</p>
+<noscript><p>Use the <a href="/profile-microsite/create">server-rendered creation form</a> or authorized structured HTTP instructions instead.</p></noscript></section></div>
+</div>
 @section Scripts {
 <script src="/js/owner-dashboard.js" defer></script>
 }

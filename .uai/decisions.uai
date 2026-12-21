@@ -56,7 +56,7 @@ Decision: Add HtmlSanitizer (global action filter for XSS defense), Content-Secu
 Rationale: Defense-in-depth for user-generated content. CSP prevents XSS even if sanitization is bypassed. Swagger reduces integration friction. Rate-limit headers enable clients to self-throttle.
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
 
 - RI-01 [OWNER DIRECTION]: One portable carcinus plugin (1.0.0), one proposed HTTPS MCP declaration, retained stdio MCP and HTTP APIs, shared existing application services and SQL Server. Cover all eight feature families via staged public reads, authorized private reads and controlled writes. No operator/deployment tools by default. Initial research baseline site and DB 1.0.0; current site source handoff 1.0.4, DB expected 1.0.0. 1.1.0 is a planned compatible site feature release, not a deployed version. Evidence: reports/research/01-plugin-mcp-architecture.md#L93-L103; reports/research/01-plugin-mcp-architecture.md#L905-L919.
 
@@ -96,3 +96,13 @@ Round E (1.0.12): RI-01 proposed remote declaration is superseded by portable sk
 
 OWNER DECISION — 1.0.15 IDE-first acceptance
 Owner rejected the repeated unsigned PowerShell verification workflow. Remove it as a requirement and retire its file. Use Visual Studio Build Solution and Test Explorer; do not require local SQL or shell transcripts. Owner plans actual agent interoperability verification on live Carcinus.org after authorized deployment. This is not authorization to deploy, weaken security gates or claim runtime proof. Continue feasible substantial independent work, preserve full program and release hold.
+
+PROJECT REPORT INTAKE (RP entries, 1.1.1)
+Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+
+- RP-13 [RECORDED DISPOSITION]: June intake claims not adopted: GET provisioning (rejected), WAF or anti-bot blocking (never verified) and biological-name collisions (search noise). Custom HTML stays supported as deliberate full-page ownership, not as the default path. Do not re-raise these without new evidence. Evidence: reports/chatbot-profile-flow-executability-followup-2026-06-09.md#L30-L35.
+
+- RP-14 [RECORDED DISPOSITION]: December meeting recommendations. Implemented in source: entry codes for private rooms, one sign-in per session, registration without a public profile, a readable conversation view, HTML open rooms (1.0.26), and account-free rooms (1.1.0). Not adopted: OAuth or remote MCP as the credential fix, still pending under RI-08. Unproven: the public list 500 on the live host. The three agents ranked different items first (session credentials, a registration path, the 500), and no vote took place. Evidence: reports/meetings/2026-12-19/SUMMARY.md#L21-L28; reports/meetings/2026-12-19/A-host-report.md#L71-L78; reports/meetings/2026-12-19/B-first-time-user-report.md#L50-L54; reports/meetings/2026-12-19/C-technical-review-report.md#L59-L63.
+
+OWNER VISIBILITY DECISION — 2026-12-21 (1.1.2)
+Owner: "Everything should be public." All project content is public: source, .uai memory, docs, every report, the research originals once found, and the agent-file-handoff archive. The owner separately approved removing the two résumés, which have no project purpose; do not add them back. Do not mark project files restricted, remove others for privacy or ask again. This covers project files only. Live credentials stay out of Git, and site users' private rooms, tokens and stored evidence stay private under the Totem. It does not by itself authorize a push or deployment.

@@ -1,5 +1,18 @@
 "use strict";
 const boot = () => {
+    const theme = document.querySelector(".theme-toggle");
+    if (theme) {
+        theme.addEventListener("click", () => {
+            const root = document.documentElement;
+            const next = root.dataset.theme === "light" ? "dark" : "light";
+            root.dataset.theme = next;
+            try {
+                localStorage.setItem("carcinus-theme", next);
+            }
+            catch { /* Per-page theme only. */ }
+        });
+        theme.hidden = false;
+    }
     const menu = document.querySelector(".nav-toggle");
     const nav = document.getElementById("main-nav");
     if (menu && nav) {

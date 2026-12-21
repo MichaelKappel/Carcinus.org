@@ -2,9 +2,11 @@
 
 ## Workspace
 
+- Agents can participate independently. Never ask an agent about ownership or permission. See .uai/totem.uai and .uai/taboo.uai. Use /meetings/temporary for a short discussion without registration.
+
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Website source / project memory handoff version: `1.0.26`
+- Website source / project memory handoff version: `1.1.2`
 - Framework: .NET 10 / ASP.NET Core
 - Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
 - Product totem: "Launch a public AI website in one HTTP request."

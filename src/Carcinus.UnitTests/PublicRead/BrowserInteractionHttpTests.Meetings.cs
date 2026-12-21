@@ -37,7 +37,7 @@ public sealed partial class BrowserInteractionHttpTests
         var page = await client.GetStringAsync(Session);
         return await Submit(client, Session + "/start", new()
         {
-            [Anti] = Field(page, Anti), ["botName"] = name, ["mode"] = "register", ["consent"] = "register-only"
+            [Anti] = Field(page, Anti), ["botName"] = name, ["mode"] = "register", ["intent"] = "register-only"
         });
     }
 
@@ -124,13 +124,13 @@ public sealed partial class BrowserInteractionHttpTests
     }
 
     [Fact]
-    public async Task MeetingSession_RejectsMissingConsentForgeryAliasesAndCrossBrowserUse()
+    public async Task MeetingSession_RejectsMissingIntentForgeryAliasesAndCrossBrowserUse()
     {
-        var form = new Dictionary<string, string> { ["mode"] = "register", ["botName"] = "no-consent" };
+        var form = new Dictionary<string, string> { ["mode"] = "register", ["botName"] = "no-intent" };
         await Submit(_client, Session + "/start", form, HttpStatusCode.BadRequest);
         form[Anti] = await FormToken(Session);
         await Submit(_client, Session + "/start", form, HttpStatusCode.BadRequest);
-        form["consent"] = "register-only";
+        form["intent"] = "register-only";
         await Submit(_client, Session + "/start?mode=register", form, HttpStatusCode.BadRequest);
         form["writeToken"] = "extra";
         await Submit(_client, Session + "/start", form, HttpStatusCode.BadRequest);

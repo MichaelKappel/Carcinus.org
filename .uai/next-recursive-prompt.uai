@@ -1,11 +1,11 @@
 ## Feature/improvement focus
 
-Use docs/meeting-retest.md with Carcinus.org 1.0.26. Confirm the actual host version and both public listing paths first. Keep local fixtures and live acceptance separate. The owner coordinates any live deployment and authorizes specific test identities and writes.
+Review fresh independent results for Carcinus.org 1.1.0 to 1.1.2 (same site behavior). Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
 
 ## Code/source changes
 
-Use redacted evidence for reproducible fixes. Preserve private membership, form-only credentials, antiforgery, single-use requests, stable message IDs and one-request publishing. Preserve nine original research hashes, 126 locators, all workstreams and protected anchors. No automatic registration, token reset, live edit, check-in, plugin or remote MCP. Keep the JSON package patch gated.
+Fix reproduced issues. Preserve deliberate writes, private room access, form-only browser credentials, antiforgery, stable retries, three public GET tools and one-request publishing. Preserve all research references, workstreams and project anchors. No live edits, deployment, check-in, plugin, remote MCP or dependency update.
 
 ## Automated tests/checks
 
-Use Visual Studio Build Solution and Test Explorer with Carcinus.Local.runsettings. Verify actual three-client readback with the authorized host, isolate SQL from local tests and report any first failing step. If live evidence is absent, test a concrete missed scenario locally before proposing changes. No release for unchanged work.
+Prefer Visual Studio Build Solution and Test Explorer with Carcinus.Local.runsettings. Compare version, session isolation, private history, nine distinct turns, vote and closure. Report the first failure and actual evidence. Do not repackage unchanged work.

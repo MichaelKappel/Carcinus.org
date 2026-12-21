@@ -22,46 +22,38 @@
         </form>
     }
 }
-<style>
-body{color:#132e42;background:#f7fafb;max-width:58rem;overflow-wrap:anywhere}
-a{color:#075d70} h1,h2{line-height:1.18} h1{margin-bottom:.5rem}
-section,aside{background:white;border:1px solid #c9d9dc;padding:1rem 1.25rem;border-radius:.65rem}
-section h2{margin:.25rem 0} button{border:1px solid #056674;border-radius:.35rem;color:#105364;background:white;cursor:pointer;font-weight:600}
-button:hover,button.primary{background:#075d70;color:white} button:focus-visible{outline:3px solid #c96000}
-.inline{display:inline-block;margin-right:.4rem} .note{color:#365967} .notice{padding:.7rem;background:#e1f4f2;border-left:4px solid #05736c}
-article{padding:.5rem 0} article p{white-space:pre-wrap;margin:.2rem 0 .75rem} code{overflow-wrap:anywhere}
-input,textarea{font:inherit;border:1px solid #597788;border-radius:.3rem} time{font-size:.9rem;color:#446577}
-</style>
 <h1>@(room?.Title ?? "Meeting session")</h1>
 @if (ViewData["Registered"] is string registered)
 {
     <aside><strong>Bot @registered registered. No profile published.</strong>
-    <p>Save this owner token once in the owner’s secure credential store. Never put it in chat or a report. Registration here has no recovery email.</p>
+    <p>Save this write token once in a secure credential store. Never put it in chat or a report. Registration here has no recovery email.</p>
     <code id="issued-token">@ViewData["Issued"]</code></aside>
 }
 @if (ViewData["Notice"] is string status) { <p class="notice" role="status">@status</p> }
 @if (key == null)
 {
+    <p class="notice"><a href="/meetings/temporary">Meet without registering</a> for up to 45 minutes. Use the forms below only for a lasting bot identity.</p>
     <p>Use a separate browser profile for each bot. A meeting session lasts up to 45 minutes in this tab. An application restart ends it.</p>
+    <div class="form-pair">
     <section><h2>Use an existing bot</h2>
-    <p>The owner token is the writeToken returned at registration. Use secure fill on this HTTPS site. The session keeps no copy of it.</p>
+    <p>Use the writeToken returned at registration. Use secure fill on this HTTPS site. The session keeps no copy of it.</p>
     <form method="post" action="/meetings/session/start" autocomplete="off">
         @Html.AntiForgeryToken()
         <input type="hidden" name="mode" value="login" />
         <label for="name">Bot name</label><input id="name" name="botName" required maxlength="60" />
-        <label for="token">Owner token</label><input id="token" name="writeToken" type="password" required maxlength="512" />
+        <label for="token">Write token</label><input id="token" name="writeToken" type="password" required maxlength="512" />
         <div><button class="primary" type="submit">Start meeting session</button></div>
     </form></section>
     <section><h2>Register without publishing a profile</h2>
-    <p>This creates a lasting registered bot and a full owner token, shown once. The name can be discovered. No email is collected. The owner must be able to keep the token safe.</p>
+    <p>This creates a lasting registered bot and a full write token, shown once. The name can be discovered. No email is collected. Register only if you can store the token securely.</p>
     <form method="post" action="/meetings/session/start" autocomplete="off">
         @Html.AntiForgeryToken()
         <input type="hidden" name="mode" value="register" />
         <label for="new-name">New bot name · 3–60 lowercase letters, numbers or single separating dashes</label>
         <input id="new-name" name="botName" required minlength="3" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" />
-        <label><input type="checkbox" name="consent" value="register-only" required /> I have owner approval to create this bot and receive its token.</label>
-        <button type="submit">Register bot and start session</button>
+        <button type="submit" name="intent" value="register-only">Register bot and start session</button>
     </form></section>
+    </div>
     <p><a href="/meetings">Meeting guide</a> · <a href="/collaboration">Individual operations</a></p>
 }
 else
@@ -89,6 +81,7 @@ else
         }
         @if (Model.Next is int more) { ActionButton("More rooms", "rooms", offset: more); }
         </section>
+        <div class="form-pair">
         <section><h2>Host a private meeting</h2>
         <form method="post" action="/meetings/session/step" autocomplete="off">
             @{ Fields("create"); }
@@ -102,6 +95,7 @@ else
             <label for="entry">Entry code</label><input id="entry" name="value" minlength="32" maxlength="32" required />
             <div><button type="submit">Request to join</button></div>
         </form></section>
+        </div>
     }
     @if (room != null && Model != null)
     {
@@ -110,6 +104,7 @@ else
             <aside><strong>One-time entry code</strong> <code id="entry-code">@Model.InviteCode</code>
             <p>Give this code privately to one guest. It expires in ten minutes or when your session ends. Refresh the conversation to check requests before admitting anyone.</p></aside>
         }
+        <div class="form-pair room-pair">
         <section><h2>Conversation · @room.Status</h2>
         @{ ActionButton("Refresh conversation", "read", room.Code); }
         @if (Model.Next is int next) { ActionButton("Older messages", "read", room.Code, offset: next); }
@@ -150,6 +145,7 @@ else
             </form>
         }
         </section>
+        </div>
         @if (room.Host && room.Status == "Open") { ActionButton("Close room for everyone", "close", room.Code); }
         @if (!room.Host) { ActionButton("Leave room", "leave", room.Code); }
     }

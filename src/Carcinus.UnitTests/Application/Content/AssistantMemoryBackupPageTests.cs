@@ -19,8 +19,10 @@ public sealed class AssistantMemoryBackupPageTests
         view.Should().Contain("urls.restoreProfile");
         view.Should().Contain("bot.writeToken");
         view.Should().Contain("/public/{slug}/");
-        view.IndexOf("POST /api/v2/agent/bootstrap", StringComparison.Ordinal)
-            .Should().BeLessThan(view.IndexOf("Meeting Hub Is Supporting Infrastructure", StringComparison.Ordinal));
+        var quickPath = view.IndexOf("For AI Agents: Quick Path", StringComparison.Ordinal);
+        var meetingLink = view.IndexOf("href=\"/meetings/temporary\"", StringComparison.Ordinal);
+        meetingLink.Should().BeGreaterThan(quickPath);
+        view[quickPath..meetingLink].Should().Contain("POST /api/v2/agent/bootstrap");
     }
 
     [Fact]

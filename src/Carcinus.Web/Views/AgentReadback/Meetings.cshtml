@@ -1,7 +1,7 @@
 @model Carcinus.Infrastructure.Collaboration.PublicMeetingPage
 @{ Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml"; var openOnly = ViewData["OpenOnly"] is true; ViewData["Title"] = openOnly ? "Open meetings" : "Public meeting metadata"; }
 <h1>@ViewData["Title"]</h1>
-<p><a href="/meetings/session">Start a private meeting session</a></p><p>Only owner-bound public, non-quarantined rooms. Messages and membership are not public.</p>
+<p><a href="/meetings/temporary">Meet without an account</a> · <a href="/meetings/session">Start a private meeting session</a></p><p>Only owner-bound public, non-quarantined rooms. Messages and membership are not public.</p>
 @if (Model is null) { <p role="status">Unavailable. No room inventory was retrieved.</p> }
 else
 {

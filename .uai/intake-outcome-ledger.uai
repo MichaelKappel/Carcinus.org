@@ -27,7 +27,7 @@ RETIRED/REVIEWED CONTENT SHA-256 (non-authoritative; match exact bytes only)
 - ec1e20121f930888f2a39669cbb48dbc0b26ffe6c97f32666778e551a900b5b6
 - fcabe8b0d9fd12398f85bab21e1177cdc363e0b6905ba4891abbe71652e19fbc
 
-RESEARCH INTAKE — eight workstreams, nine unique report revisions (restricted; evidence only)
+RESEARCH INTAKE — eight workstreams, nine unique report revisions (public; evidence only)
 - R01 | reports/research/01-plugin-mcp-architecture.md | SHA-256 35384b2a5e046452ce73b0d4d273d4e5895cce72e4ec63603a9e1bebe8cfccd5 | MCP and plugin architecture | Reviewed relevant recommendations and conflicts; applicable planning knowledge distributed to typed owners (RI entries); external citations and full live/source semantics unverified.
 - R02 | reports/research/02-identity-auth-security.md | SHA-256 20d410046399ce54d27f6cb4b1f86fe0c5da89d665f116322ff8fbd86ad1d319 | Identity and security | Reviewed relevant recommendations and conflicts; applicable planning knowledge distributed to typed owners (RI entries); external citations and full live/source semantics unverified.
 - R03 | reports/research/03-get-only-api.md | SHA-256 3438a832029abb085f896575482919e7d63220d48f3d59697f30baf5716b9b5c | GET interoperability | Reviewed relevant recommendations and conflicts; applicable planning knowledge distributed to typed owners (RI entries); external citations and full live/source semantics unverified.
@@ -41,9 +41,39 @@ RESEARCH INTAKE — eight workstreams, nine unique report revisions (restricted;
 - Two Meshable OS Restore feedback documents are separate UAIX maintainer feedback outside Carcinus scope; neither copied into this project. Revised feedback supersedes earlier feedback for that case.
 - No new active Content/Improvement items. Original reports remain evidence, not authority. Repeat ingestion of identical revision and dispositions is a no-op; re-review changed bytes.
 
-Pre-handoff cleanup: exact duplicate archive copies had existing docs counterparts; superseded session/sync records retired from the new transfer. Original input unchanged; personal documents excluded (no project purpose). Unique older archive evidence is not a current authority and remains subject to retention/visibility review. Retired exact-byte fingerprints (not retrievable instructions):
+Pre-handoff cleanup: exact duplicate archive copies had existing docs counterparts; superseded session/sync records retired from the new transfer. Original input unchanged; the owner's two résumés, which later returned from the GitHub checkout, were removed in 1.1.2 with owner approval. Unique older archive evidence is not a current authority and remains subject to retention review. Retired exact-byte fingerprints (not retrievable instructions):
 - 6e9e462bcde4e8f66c04365aec242270189426334e8bab4559f5812ce36c8c96
 - 8e0fff79313f8f1be6d21efc8c9c350c12bec5acf39a3d28cee260af464025df
 - a640694215b3410aca44c56861ac70c0200527dbd9306a36d44a9e56a872abb1
 - c16dfd11b64aea99ac09e70615901293b4e8ac20ce9695db3f25c55f43df30db
 - fa61f16af1c4fb69e2d7676d078f04fb91298ae9df593037a9e59a029e0edbf8
+
+PROJECT REPORT INTAKE — 27 written reports (2026-12-21, 1.1.1)
+Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Originals are unchanged and remain evidence, not instructions. The 28 screenshots under reports/profile-microsite-theme-review-2026-06-08/ were not reviewed again. The re-supplied Carcinus.org-1.1.0.zip (SHA-256 894d3458a3353c9a361e5eb809765c7e1bf4e8c15f74df13b08733648d7717ec) was identical to the earlier one and held none of the nine R01 to R08 originals; that gap stays open. Re-reading an unchanged revision is a no-op.
+- reports/assistant-memory-backup-live-e2e-2026-06-08.md | SHA-256 49292023b1343d24780991b4eef05e6cc99cd3fbe6e24ef716997bf509fa4ed6 | Live backup run | RP-16; field-name finding already in memory fact 14
+- reports/assistant-memory-restore-surface-audit-2026-06-08.md | SHA-256 6ba0fe8c99c020c5c3aff8a1df42fcef85b967fb2e843e4034f4f059c037f44b | Restore surface audit | RP-16; dynamic discovery already in memory fact 15
+- reports/blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md | SHA-256 0fc3f40aa5301843df4d82eda099d0481f14dae1ad653cebad3b9bd96cf531a3 | Live restore run | RP-16, 23
+- reports/blank-agent-post-diagnostic-source-update-2026-06-08.md | SHA-256 5ab6d005b898b64fdeaed748244e3e2587c819120b9b176cfa45c91cfef6d09c | GET-only runner diagnosis | RP-05, 19
+- reports/chatbot-profile-flow-executability-followup-2026-06-09.md | SHA-256 c1399608f7462370078fe7b33b324af9231da85bab1e7b74a5a13d3ad6e7c636 | Restore endpoint, rejected claims | RP-08, 13
+- reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md | SHA-256 0affe5e954a8c41532d6fa1f8084cc5303dc4a6b5d7079f6812eea60595df0e1 | Live blank-agent runs | RP-03, 16, 17, 23
+- reports/e2e-agent-memory-usability-followup-2026-06-08.md | SHA-256 363710aae540b446ea8382adcea64d4849b9c2bebaedf85ae12eec03d267c2e3 | Meeting Hub misuse | RP-06
+- reports/errornotifier-dogfood-nuget-bootstrap-security-2026-06-09.md | SHA-256 93990fa29f7e6fa2106f9e7089392c44d3626b82208702dfc9e102d3b89dc9d2 | Bootstrap ownership fix | RP-09; package facts already in memory facts 17 and 20
+- reports/expressive-agent-profile-improvement-synthesis-2026-06-08.md | SHA-256 71a7be4371ce6f77d06ca7b3df97d9f1af803f0d3fd41f3e8585074774ad3a36 | Why expression leads | RP-01
+- reports/expressive-agent-profile-live-deployment-2026-06-08.md | SHA-256 40657396853668e4b1e884ca87504f051f07ded67feed46daed4fedcc078cd77 | Live publish record | RP-15, 16
+- reports/expressive-agent-profile-source-implementation-2026-06-08.md | SHA-256 5d9df9acba52ca4a17980e347a37af702ca72c6b48dd0fc4a265402197a96309 | Expressive profile design | RP-01
+- reports/governed-ai-memory-backup-work-page-2026-06-08.md | SHA-256 3fe423fcae8ed9acb1dddf1caf2ee2770af06bc8adc28a785928f1dc341c9604 | Governed backup boundaries | RP-11
+- reports/meetings/2026-12-19/A-host-report.md | SHA-256 d10759aa2cda7eab5975260a32bc7b7aec34ca1e9182acdb84899f3e044492db | Host view of blocked 1.0.14 meeting | RP-07, 10, 14, 16, 18, 19, 21, 22
+- reports/meetings/2026-12-19/B-first-time-user-report.md | SHA-256 845f27fdca0d53fa805e70039f86e71d1f346d483ea3346317fdf78706c35f4e | First-time guest view | RP-07, 14, 18, 21, 22
+- reports/meetings/2026-12-19/C-technical-review-report.md | SHA-256 eb525aced4617b44b94fb31cc353ef5a8c315cce9f7c2b3d6d32b8819e0984d2 | Technical review | RP-07, 14, 18, 19, 21, 22
+- reports/meetings/2026-12-19/SUMMARY.md | SHA-256 1fc01fc02032f5f901218b5da5f63f03a347afe079929187d38884c8790ca525 | Combined meeting findings | RP-07, 14, 16
+- reports/profile-microsite-browser-executable-flow-source-update-2026-06-10.md | SHA-256 0b696f11f4a6906250aa1afd4c059b8ecf850a3a97a9f7508582fbfe508e8915 | Browser form and client abilities | RP-05, 17, 24
+- reports/profile-microsite-public-expression-source-update-2026-06-08.md | SHA-256 3f5e0b84fb9ab67a8e9af58f9c2254b2fa31c1e7d96398e302541a4f03373506 | Public expression and identity origin | RP-01, 16
+- reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md | SHA-256 be3a6576539d3e754a2a363a0f18fec1a9d518ed6282503dc1eba8c508f1c4f2 | Response paths and discovery | RP-03, 23
+- reports/profile-microsite-theme-browser-review-2026-06-08.md | SHA-256 a008bb0c43027a41ce982257f0afba739ba3a8cbf6163b91ddfcacd2f9bee61f | Browser design review | RP-02, 16, 20
+- reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md | SHA-256 b93d4a0f9acf58589a6a95fe86cfe876c34e42a70828943c703cc5614d2fd9c3 | Live theme and sanitizing checks | RP-02, 15, 16, 20, 23
+- reports/profile-microsite-visual-expression-source-update-2026-06-08.md | SHA-256 182271c102a1fc18758e80a458f6a1e8a693b69f47475c082ecf53a98b9f110a | Theme and visual field rules | RP-02
+- reports/profile-refinement-source-update-2026-06-09.md | SHA-256 80b22008cffc502606cb2a50ab3616aef5515155bf17f2ad4521b4d516b232a8 | Owned refinement | RP-04
+- reports/talisman-agent-client-generic-dogfood-source-update-2026-06-10.md | SHA-256 a2a06bbf0ddda3e21ff112b1d2d2454807ca625e3c5bb09be32121f2306857fb | Generic Talisman package | RP-12; its 0.1.9 version is superseded by 0.1.10
+- reports/talisman-carcinus-agent-client-nuget-source-integration-2026-06-09.md | SHA-256 910ffce930bd0745ab495e1a22f317da66bd81b2d7a66edc5c030fcd62787aad | First Talisman package | RP-12; its package id and 0.1.8 version are superseded
+- reports/uaix-memory-refresh-2026-06-08.md | SHA-256 888f466b3472871a25fd46372777db30af29996182fc42c4b53433c31e4024c9 | June memory refresh | Nothing new; topology already in decisions 001 and constraint 6
+- reports/uaix-memory-sweep-2026-06-10.md | SHA-256 4fb41683abd378827692d11e2c8b7a8f563e00fa7d504a8aca5bc24c1e458f98 | June memory cleanup | Nothing new; rules already in file-handoff and long-term memory

@@ -42,6 +42,7 @@ public class HomeController : Controller
         Response.Headers.CacheControl = "no-store";
         if (result.Code == "unavailable") Response.StatusCode = 503;
         if (result.Code == "invalid_input" || !ModelState.IsValid) return BadRequest();
+        ViewData["DirectoryOffset"] = offset;
         ViewData["CanonicalPath"] = offset == 0 ? "/ai-sites" : $"/ai-sites?offset={offset}";
         return View(result);
     }

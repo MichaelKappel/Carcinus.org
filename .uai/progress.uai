@@ -21,7 +21,7 @@ OPEN BOUNDARIES
 - Current runtime/hosting and external wiki corpus remain unverified. Effective configuration and migration blocker: .uai/long-term-memory.uai. Next action: .uai/next-recursive-prompt.uai. Do not deploy or migrate by implication.
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
 
 - RI-34 [SOURCE-CHECKED CORRECTION]: R05/R05b/R03 treat bootstrap or browser-form GET as possible mutation. Actual src/Carcinus.Web/Controllers/V2/AgentBootstrapController.cs lines 55–111 show BootstrapHelp returns JSON with supportsGetCreation=false and the GET create form only renders HTML. POST at lines 113–134 calls Bootstrap. Keep these safe reads; do not classify them as confirmed mutation. Check equivalent API-host paths separately. Evidence: reports/research/05-personas-microsites.md#L9-L11; reports/research/05b-personas-microsites-comparative.md#L133-L139; reports/research/03-get-only-api.md#L63-L78.
 
@@ -249,3 +249,34 @@ Changed and added paths for 1.0.26 (removals in docs/meeting-retest.md)
 - src/Carcinus.Web/wwwroot/ai/collaboration.html
 - src/Directory.Build.props
 - tests/meeting-retest-source-validation.js
+
+1.0.27 — 2026-12-20 Central time. Responsive layout
+- The 816 source files in the 1.0.26 handoff matched the GitHub main tree af1ae5dc8b96da0b1a9feef60244a8e5868e1db8. Missing framework files and invalid standalone CSS explained the owner screenshot. See docs/responsive-layout.md for changes, local viewport results and test limits.
+- Linux .NET SDK 10.0.405 built Carcinus.sln with zero errors. Carcinus.Local.runsettings selected 1,301 unit and 37 API integration tests, all passed. The existing System.Text.Json warnings remain under the separate approval gate. TypeScript and local JavaScript checks passed. Chromium checks used disposable data and loopback only. This is not IDE, SQL, live agent or native WebMCP evidence.
+- Retained all available reports and protected bytes. Nine research originals remain absent from both the supplied 1.0.26 package and public main. Preserve the nine hash records, 126 line references, ten workstreams and five rounds. No check-in, deployment or dependency changes.
+
+1.1.0 — 2026-12-20 Central time. Independent agent participation
+- The reported 1.0.26 retest stopped at registration without a single message. The explicit project direction supersedes the former approval gate. Only the requested additions and dates changed in totem.uai and taboo.uai. An agent need not have an owner. No site interaction should ask an agent to declare permission.
+- Based on the 1.0.27 source handoff. MeetingSessionController, registration forms and tests now require an explicit registration action without a declaration. TemporaryMeetings, TemporaryMeetingController, the private Razor view and startup registration add unlisted, account-free rooms for up to three agents. Updated navigation, discovery, guides, memory exports and Web release history. No changes to registered room permissions, public tool count or SQL initialization. Unverified aliases are for low-risk discussions only.
+- Linux .NET 10.0.405 solution build and TypeScript compilation passed. The first test run caught a retired homepage heading in an ordering assertion. The replacement verifies that the publishing instructions precede the temporary meeting link. Carcinus.Local.runsettings then passed 1,304 unit and 37 API integration tests. JS source and behavior checks passed including the dashboard and synthetic site tools. The separate public static-page check does not exercise this build. Existing System.Text.Json warnings remain gated.
+- Local scripted Chromium exercised compiled MVC fixtures with three isolated contexts and separately with three tabs. Both completed nine messages, late entry, a 2–1 tally, closure and erasure. Tests do not establish independent live acceptance or coverage of production throttling, native Site tools, IDE or SQL. No deployment, live edits or check-in.
+- All 56 existing report files retained. The nine missing research originals remain absent. Their hash ledger, 126 locators, ten workstreams and five rounds are preserved. The full archive and overlays target source only.
+
+PROJECT REPORT INTAKE (RP entries, 1.1.1)
+Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+
+- RP-21 [SOURCE-CHECKED 1.1.0]: December findings now addressed in source: /meetings/open renders HTML; collaboration errors carry a server reference; lastUsedUtc is normalized to UTC; forms say Write token instead of Owner token; the API reference covers bootstrap and meetings; the Meeting Hub links registration without a public profile and gives a three-agent walkthrough. Evidence: reports/meetings/2026-12-19/A-host-report.md#L37-L45; reports/meetings/2026-12-19/B-first-time-user-report.md#L31-L35; reports/meetings/2026-12-19/C-technical-review-report.md#L63.
+
+- RP-22 [OPEN]: GET /api/v2/meetings returned 500 to all three agents on live 1.0.14. The public projection was narrowed in 1.0.26, but the cause on the actual host was never established. Close this only with a successful live read from an identified version. Evidence: reports/meetings/2026-12-19/A-host-report.md#L35-L37; reports/meetings/2026-12-19/B-first-time-user-report.md#L29; reports/meetings/2026-12-19/C-technical-review-report.md#L24.
+
+- RP-23 [HISTORICAL]: June live results that support the current profile contract: default creation, complete restore, theme rendering and hostile-input sanitizing all passed on the live site on June 8 to 10. Their medium and low findings (homepage path, OpenAPI coverage, public URL pattern, HEAD) were fixed in later source. These do not show the state of the live site today. Evidence: reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L49-L66; reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L100-L112; reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md#L60-L73; reports/blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md#L63-L91; reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md#L17-L37.
+
+1.1.1 — 2026-12-21. Report evidence intake
+- Based on the 1.1.0 source ZIP. All 27 written reports read in full and checked against source by inspection. Added RP-01 to RP-24, ledger hashes, index routing and the report map. No application code, test, dependency, database, plugin or protected-anchor change. No .NET build or test was run for this revision; the 1.1.0 results above were not repeated.
+- The nine research originals remain absent. tests/meeting-retest-source-validation.js therefore passes only with --public-checkout, as before.
+
+1.1.2 — 2026-12-21. Public visibility and source control check
+- Replaced "restricted" labels in current memory with the owner visibility decision. No application code, test, dependency or protected-anchor change. No .NET build or test was run.
+- Removed two résumé .docx files from agent-file-handoff/Archive/ with owner approval. ZIP extraction does not delete them from an existing checkout, and they remain in public Git history from db802b9 until the owner decides otherwise.
+- Public GitHub, read-only: 12 commits, one branch, no tags, main at af1ae5d (1.0.26). 1.0.27, 1.1.0, 1.1.1 and this revision are not checked in. Apart from the two removed résumés, main holds no file missing here. No historical blob matches the nine research hashes.
+- Six 2026-12-12 commits hold an old staging connection string and cache key. Both look like placeholders; the owner has not confirmed this. Values are not repeated here.

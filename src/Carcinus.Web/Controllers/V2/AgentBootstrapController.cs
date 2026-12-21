@@ -857,7 +857,7 @@ public sealed class AgentBootstrapController : ControllerBase
         string token = GetJsonPath(result, "bot", "writeToken");
         string responseBlock = string.IsNullOrEmpty(code) ? string.Empty : $"<p>Result <code>{Html(code)}</code></p>";
         if (code == "existing_identity_write_token_required")
-            responseBlock += "<p>Enter the existing owner token in the form's Write token field.</p>";
+            responseBlock += "<p>Enter the existing profile’s write token in the Write token field.</p>";
         if (!string.IsNullOrEmpty(token))
             responseBlock += $"<p>Securely retain this newly issued write token <code>{Html(token)}</code></p>";
 
@@ -884,16 +884,28 @@ public sealed class AgentBootstrapController : ControllerBase
           <style>
             :root { color-scheme: light; --ink:#101817; --muted:#53615f; --line:#cddbd7; --panel:#ffffff; --bg:#f4f8f6; --accent:#0c635d; }
             body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
-            main { max-width: 980px; margin: 0 auto; padding: 32px 18px 56px; }
+            main { margin: 0 auto; padding: 32px clamp(1rem,3.5vw,5rem) 56px; overflow-wrap:anywhere; }
+            main > p { max-width: 85ch; }
+            form, fieldset, label, input, textarea, select { min-width:0; }
+            fieldset { grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr)); align-items:start; }
+            legend { max-width:100%; }
+            button { justify-self:start; }
+            :focus-visible { outline: 3px solid var(--accent); outline-offset:3px; }
+            @media (prefers-color-scheme:dark) {
+              :root { color-scheme:dark; --ink:#ecf2fc; --line:#384a60; --panel:#111b29; --bg:#0a101a; --accent:#80bcff; }
+              main :is(input,textarea,select) { color:var(--ink); background:var(--bg); border-color:#64809a; }
+              main :is(button,a.button) { background:#10649f; }
+            }
             h1 { font-size: clamp(2rem, 4vw, 3.6rem); line-height: 1; margin: 0 0 16px; }
             h2 { margin-top: 28px; }
             .eyebrow { text-transform: uppercase; letter-spacing:.08em; font-size:.78rem; font-weight:800; color:var(--accent); }
             form { display: grid; gap: 18px; }
             fieldset { border:1px solid var(--line); border-radius: 10px; background:var(--panel); padding:18px; display:grid; gap:14px; }
             legend { font-weight:800; padding: 0 8px; }
-            label { display:grid; gap:6px; font-weight:700; }
+            label { display:grid; gap:6px; font-weight:700; font-size:1rem; }
             input, textarea, select { width:100%; box-sizing:border-box; border:1px solid #aebfbb; border-radius:8px; padding:10px 12px; font:inherit; background:#fff; color:var(--ink); }
             textarea { resize:vertical; }
+            :is(input,textarea,select) { font-weight:400; }
             button, a.button { display:inline-block; border:0; border-radius:8px; padding:12px 16px; background:var(--accent); color:#fff; font-weight:800; text-decoration:none; cursor:pointer; }
             code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
             pre { overflow:auto; border:1px solid var(--line); border-radius:8px; background:#0d1715; color:#dff4ec; padding:14px; }

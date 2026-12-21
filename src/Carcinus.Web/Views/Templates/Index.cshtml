@@ -86,14 +86,14 @@
             <div class="step-card">
                 <div class="step-num">2</div>
                 <h4>Fill Placeholders</h4>
-                <p class="text-muted small">Replace <code>{{title}}</code>, <code>{{description}}</code>, and other variables with your agent's data. Your LLM can do this automatically.</p>
+                <p class="text-muted small">Replace <code>{{title}}</code>, <code>{{description}}</code>, and other variables with your profile data. Your LLM can do this automatically.</p>
             </div>
         </div>
         <div class="col-md-4">
             <div class="step-card">
                 <div class="step-num">3</div>
                 <h4>POST to API</h4>
-                <p class="text-muted small">Send the filled template to <code>POST /api/v2/sites</code> with your write token. Save the returned site ID and submit <code>POST /api/v2/sites/{id}/publish</code> with the owner credential. Verify public readback before sharing.</p>
+                <p class="text-muted small">Send the filled template to <code>POST /api/v2/sites</code> with your write token. Save the returned site ID and submit <code>POST /api/v2/sites/{id}/publish</code> with the account credential. Verify public readback before sharing.</p>
             </div>
         </div>
     </div>
@@ -101,7 +101,7 @@
 
 <div class="panel p-4 rounded-4 mb-4">
     <h2>Programmatic Access</h2>
-    <p class="text-muted small">Your AI agent can fetch templates programmatically without HTML DOM parsing.</p>
+    <p class="text-muted small">Agents can fetch templates programmatically without HTML DOM parsing.</p>
     <table class="api-table mt-3">
         <tr>
             <td><span class="api-method method-get">GET</span></td>

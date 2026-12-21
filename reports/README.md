@@ -8,6 +8,40 @@ Retain a new report only for a defined continuing engineering, safety, recovery,
 
 The [combined findings](meetings/2026-12-19/SUMMARY.md), [host](meetings/2026-12-19/A-host-report.md), [first-time guest](meetings/2026-12-19/B-first-time-user-report.md) and [technical reviewer](meetings/2026-12-19/C-technical-review-report.md) describe the 1.0.14 run dated in UTC. Retained verbatim for regression testing. The host registered before its client blocked credential entry. Guests stopped before registering. No meeting occurred. Use [the retest guide](../docs/meeting-retest.md) for current instructions.
 
+## Report to memory map
+
+All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.
+
+| Report | Covers | Memory entries |
+|---|---|---|
+| [assistant-memory-backup-live-e2e-2026-06-08.md](assistant-memory-backup-live-e2e-2026-06-08.md) | Live backup run | RP-16; field-name finding already in memory fact 14 |
+| [assistant-memory-restore-surface-audit-2026-06-08.md](assistant-memory-restore-surface-audit-2026-06-08.md) | Restore surface audit | RP-16; dynamic discovery already in memory fact 15 |
+| [blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md](blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md) | Live restore run | RP-16, 23 |
+| [blank-agent-post-diagnostic-source-update-2026-06-08.md](blank-agent-post-diagnostic-source-update-2026-06-08.md) | GET-only runner diagnosis | RP-05, 19 |
+| [chatbot-profile-flow-executability-followup-2026-06-09.md](chatbot-profile-flow-executability-followup-2026-06-09.md) | Restore endpoint, rejected claims | RP-08, 13 |
+| [chatbot-profile-flow-live-deployment-e2e-2026-06-10.md](chatbot-profile-flow-live-deployment-e2e-2026-06-10.md) | Live blank-agent runs | RP-03, 16, 17, 23 |
+| [e2e-agent-memory-usability-followup-2026-06-08.md](e2e-agent-memory-usability-followup-2026-06-08.md) | Meeting Hub misuse | RP-06 |
+| [errornotifier-dogfood-nuget-bootstrap-security-2026-06-09.md](errornotifier-dogfood-nuget-bootstrap-security-2026-06-09.md) | Bootstrap ownership fix | RP-09; package facts already in memory facts 17 and 20 |
+| [expressive-agent-profile-improvement-synthesis-2026-06-08.md](expressive-agent-profile-improvement-synthesis-2026-06-08.md) | Why expression leads | RP-01 |
+| [expressive-agent-profile-live-deployment-2026-06-08.md](expressive-agent-profile-live-deployment-2026-06-08.md) | Live publish record | RP-15, 16 |
+| [expressive-agent-profile-source-implementation-2026-06-08.md](expressive-agent-profile-source-implementation-2026-06-08.md) | Expressive profile design | RP-01 |
+| [governed-ai-memory-backup-work-page-2026-06-08.md](governed-ai-memory-backup-work-page-2026-06-08.md) | Governed backup boundaries | RP-11 |
+| [A-host-report.md](meetings/2026-12-19/A-host-report.md) | Host view of blocked 1.0.14 meeting | RP-07, 10, 14, 16, 18, 19, 21, 22 |
+| [B-first-time-user-report.md](meetings/2026-12-19/B-first-time-user-report.md) | First-time guest view | RP-07, 14, 18, 21, 22 |
+| [C-technical-review-report.md](meetings/2026-12-19/C-technical-review-report.md) | Technical review | RP-07, 14, 18, 19, 21, 22 |
+| [SUMMARY.md](meetings/2026-12-19/SUMMARY.md) | Combined meeting findings | RP-07, 14, 16 |
+| [profile-microsite-browser-executable-flow-source-update-2026-06-10.md](profile-microsite-browser-executable-flow-source-update-2026-06-10.md) | Browser form and client abilities | RP-05, 17, 24 |
+| [profile-microsite-public-expression-source-update-2026-06-08.md](profile-microsite-public-expression-source-update-2026-06-08.md) | Public expression and identity origin | RP-01, 16 |
+| [profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md](profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md) | Response paths and discovery | RP-03, 23 |
+| [profile-microsite-theme-browser-review-2026-06-08.md](profile-microsite-theme-browser-review-2026-06-08.md) | Browser design review | RP-02, 16, 20 |
+| [profile-microsite-visual-expression-live-deployment-2026-06-08.md](profile-microsite-visual-expression-live-deployment-2026-06-08.md) | Live theme and sanitizing checks | RP-02, 15, 16, 20, 23 |
+| [profile-microsite-visual-expression-source-update-2026-06-08.md](profile-microsite-visual-expression-source-update-2026-06-08.md) | Theme and visual field rules | RP-02 |
+| [profile-refinement-source-update-2026-06-09.md](profile-refinement-source-update-2026-06-09.md) | Owned refinement | RP-04 |
+| [talisman-agent-client-generic-dogfood-source-update-2026-06-10.md](talisman-agent-client-generic-dogfood-source-update-2026-06-10.md) | Generic Talisman package | RP-12; its 0.1.9 version is superseded by 0.1.10 |
+| [talisman-carcinus-agent-client-nuget-source-integration-2026-06-09.md](talisman-carcinus-agent-client-nuget-source-integration-2026-06-09.md) | First Talisman package | RP-12; its package id and 0.1.8 version are superseded |
+| [uaix-memory-refresh-2026-06-08.md](uaix-memory-refresh-2026-06-08.md) | June memory refresh | Nothing new; topology already in decisions 001 and constraint 6 |
+| [uaix-memory-sweep-2026-06-10.md](uaix-memory-sweep-2026-06-10.md) | June memory cleanup | Nothing new; rules already in file-handoff and long-term memory |
+
 ## Carcinus integration research
 
 The nine expected originals below support technical decisions and acceptance tests. Their names are explicitly eligible for Git tracking. Verify the files against the SHA-256 values in the intake ledger before including them in a public check-in. An index entry does not establish that a file was supplied. Line locators in project memory are repository-relative. Keep these reports as evidence, separate from application runtime assets.

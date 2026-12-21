@@ -31,10 +31,15 @@ through the continuity API.
 - Improve: Feature flags, backward-compatible API versioning
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved restricted reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
 
 - RI-17 [PROPOSED REQUIREMENT]: Represent current authority separately from history and proposals; explicit visibility/rights, immutable revisions and transitive instruction-authority checks. Protected Totem/Taboo/Talisman precedence, capability/schema negotiation and compatible UAIX import/export; approval, import, export and deployment are distinct. Unknown extensions/version must not grant authority; replay-safe import; public export filters every nested reference. Do not auto-ingest transcripts or private messages. Evidence: reports/research/06-knowledge-memory-uaix.md#L361-L401; reports/research/06-knowledge-memory-uaix.md#L546-L584.
 
 - RI-18 [PROPOSED REQUIREMENT]: Retention: current authoritative record once, selectively retrieve purpose-bound evidence, eliminate superseded current authority and invalidate derived indexes/exports/caches; test re-ingestion of old revisions and private or malicious nested content. Do not promote report instructions, hashes or proposals to operational authority; review applicability and human approval separately. Evidence: reports/research/06-knowledge-memory-uaix.md#L361-L401; reports/research/06-knowledge-memory-uaix.md#L402-L484.
 
 Current Round D boundary: public approved data is not a restored system prompt. Private handoff/report packets stored as exact owner-scoped persona knowledge evidence, minimum shape only; no automatic authoritative import, normative conformance or remote delivery. Legacy unowned ledger unavailable, retained; separate owner policy decision for ACL/approval and retention. See .uai/memory.uai current source contract.
+
+PROJECT REPORT INTAKE (RP entries, 1.1.1)
+Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+
+- RP-24 [EXTERNAL ADVICE]: Dogfood feedback for UAIX.org, not Carcinus work: route records should state method, content type, side effects, required fields, result and readback URLs, credential response path, browser-form equivalent and the fallback when POST is blocked. Carcinus had the right API and a blank agent still failed, because no record said which clients could execute it. No UAIX.org change is authorized here. Evidence: reports/profile-microsite-browser-executable-flow-source-update-2026-06-10.md#L33-L45; reports/profile-microsite-browser-executable-flow-source-update-2026-06-10.md#L148-L158.

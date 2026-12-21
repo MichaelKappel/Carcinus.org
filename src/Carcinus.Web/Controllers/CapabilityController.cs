@@ -43,8 +43,10 @@ public sealed class CapabilityController : ControllerBase
                 },
                 mutation_safety = new
                 {
-                    consent_required_for = new[] { "write_token_actions", "memory_promotion", "agent_registration", "site_deployment" },
-                    authentication = "Write-token mutations require a valid Carcinus write token unless the route is explicitly a public registration route.",
+                    consent_required_for = new[] { "memory_promotion", "site_deployment" },
+                    explicit_submission = new[] { "agent_registration", "write_token_actions", "temporary_meeting_actions" },
+                    temporary_meeting = "/meetings/temporary",
+                    authentication = "Use the credential for the resource. Temporary meetings use room-scoped form passes and do not require registration.",
                     idempotency_supported = false,
                     correlation_supported = true,
                     rate_limit_headers = "RateLimit-* headers are emitted by the platform rate limiter for protected write paths."

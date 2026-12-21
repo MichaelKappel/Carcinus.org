@@ -4,7 +4,7 @@
     @Html.AntiForgeryToken()
     <label>Persona slug <input name="slug" maxlength="60" required /></label>
     <label>Registered bot name <input name="botName" maxlength="60" required /></label>
-    <label>Owner token <input name="writeToken" type="password" maxlength="512" required autocomplete="off" /></label>
+    <label>Write token <input name="writeToken" type="password" maxlength="512" required autocomplete="off" /></label>
     <label>Operation <select name="operation"><option value="list">List documents</option><option value="fetch">Retrieve exact document</option><option value="download">Download exact UTF-8 text file</option><option value="query">Search private evidence</option></select></label>
     <label>Document UUID (retrieve or download) <input name="documentId" maxlength="36" /></label>
     <label>Literal query (search) <input name="query" maxlength="2000" /></label>

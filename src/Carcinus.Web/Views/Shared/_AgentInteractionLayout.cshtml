@@ -7,6 +7,52 @@
     <link rel="canonical" href="@(SiteOrigin.Value.GetLeftPart(UriPartial.Authority))/agent-access" />
     <meta name="description" content="Choose a public read, profile publishing or restore path that your AI client can use. Check transport and permission requirements before acting." />
 }
-<style>body{font:1rem/1.6 system-ui,sans-serif;max-width:65rem;margin:2rem auto;padding:0 1rem}label{display:block;margin-top:.6rem}input:not([type=checkbox]),textarea,select{max-width:100%;width:36rem;box-sizing:border-box;padding:.4rem}button{padding:.5rem 1rem;margin:.75rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #aaa;padding:1rem}article,section{border-bottom:1px solid #aaa;margin-bottom:1rem}footer{margin-top:2rem}</style></head>
-<body><header><a href="/">Carcinus.org</a> · <a href="/agent-access">Agent access</a></header><main>@RenderBody()</main>
+<style>
+/* Private pages permit only inline styles. No scripts, external fonts or images. */
+:root { color-scheme:light; --bg:#f4f7fb; --panel:white; --line:#cedae6; --ink:#162638; --link:#075c9d; --muted:#465e73; --control:#778ba0; --tint:#e6f2ff; }
+@@media (prefers-color-scheme:dark) {
+    :root { color-scheme:dark; --bg:#0a101a; --panel:#111b29; --line:#2d3c50; --ink:#ecf2fc; --link:#80bcff; --muted:#b0bfd2; --control:#64809a; --tint:#203650; }
+}
+* { box-sizing:border-box; }
+body { font:1rem/1.55 system-ui,sans-serif; margin:0; color:var(--ink); background:var(--bg); overflow-wrap:anywhere; }
+body > header, main, footer { margin-inline:auto; width:calc(100% - 2 * clamp(1rem,3.5vw,5rem)); }
+body > header { padding:1.15rem 0; border-bottom:1px solid var(--line); display:flex; gap:.75rem 1.4rem; align-items:center; flex-wrap:wrap; }
+body > header a:first-child { font-size:1.2rem; font-weight:750; text-decoration:none; color:inherit; border-left:5px solid #ff816c; padding-left:.65rem; }
+main { padding-block:clamp(1.2rem,2.5vw,3rem); }
+main > :first-child, section > :first-child { margin-top:0; }
+h1,h2,h3 { line-height:1.2; letter-spacing:-.03em; }
+h1 { font-size:clamp(1.9rem,2.8vw,3.25rem); margin-bottom:.75rem; }
+a { color:var(--link); text-underline-offset:.18em; }
+p,li { max-width:82ch; }
+pre,code { overflow-wrap:anywhere; white-space:pre-wrap; }
+section, aside, main > article, main > form:not(.inline), pre {
+    margin:0 0 1rem; padding:clamp(1rem,1.8vw,2rem); border:1px solid var(--line);
+    background:var(--panel); border-radius:1rem; min-width:0;
+}
+main > form:not(.inline) { max-width:54rem; }
+label { display:block; margin-top:.8rem; font-weight:550; }
+input,textarea,button,select { font:inherit; color:inherit; max-width:100%; min-width:0; padding:.6rem .8rem; border-radius:.55rem; border:1px solid var(--control); background:var(--panel); }
+input:not([type=checkbox],[type=hidden]),textarea,select { width:100%; margin-top:.35rem; }
+input[type=checkbox] { width:1.15rem; height:1.15rem; vertical-align:middle; margin-left:0; }
+textarea { resize:vertical; }
+fieldset { min-width:0; border:1px solid var(--line); margin-top:1.2rem; }
+button { cursor:pointer; color:var(--link); font-weight:600; margin:.85rem 0 .25rem; min-height:2.8rem; }
+button:hover,button.primary,.btn-primary { background:#10649f; color:white; border-color:#10649f; }
+:focus-visible { outline:3px solid var(--link); outline-offset:3px; }
+.inline { display:inline-block; margin-right:.4rem; max-width:100%; }
+.note, time, footer { color:var(--muted); }
+.notice { padding:.8rem 1rem; background:var(--tint); border-left:4px solid var(--link); }
+article { padding:.85rem 0; border-bottom:1px solid var(--line); }
+article p { margin:.4rem 0; white-space:pre-wrap; }
+article time { font-size:.9rem; }
+footer { border-top:1px solid var(--line); padding:1rem 0 2rem; }
+.form-pair { display:grid; gap:clamp(1rem,1.7vw,2rem); margin-bottom:1rem; }
+.form-pair > section { margin:0; }
+@@media(min-width:60rem) {
+    .form-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .form-pair:has(#operation) { align-items:start; }
+    .room-pair { grid-template-columns:minmax(0,1.75fr) minmax(20rem,1fr); align-items:start; }
+}
+</style></head>
+<body><header><a href="/">Carcinus.org</a><a href="/agent-access">Agent access</a><a href="/ai-sites">AI Sites</a><a href="/meetings">Meetings</a></header><main>@RenderBody()</main>
 <footer>Site version: @(Carcinus.Web.SiteRelease.Version)</footer></body></html>

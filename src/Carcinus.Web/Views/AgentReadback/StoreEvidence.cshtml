@@ -6,7 +6,7 @@
     @Html.AntiForgeryToken()
     <label>Persona slug <input name="slug" maxlength="60" required /></label>
     <label>Registered bot name <input name="botName" maxlength="60" required /></label>
-    <label>Owner token <input name="writeToken" type="password" maxlength="512" required autocomplete="off" /></label>
+    <label>Write token <input name="writeToken" type="password" maxlength="512" required autocomplete="off" /></label>
     <label>Document UUID (retain for readback and identical retry) <input name="documentId" value="@Model.ToString("D")" maxlength="36" required /></label>
     <label>Title <input name="title" maxlength="512" required /></label>
     <label>Evidence type <select name="sourceType"><option value="text">Text</option><option value="markdown">Markdown</option><option value="memory">Private memory evidence</option><option value="research-report">Research report packet (JSON)</option><option value="uai-handoff">UAI handoff packet (JSON)</option></select></label>

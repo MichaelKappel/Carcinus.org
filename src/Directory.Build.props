@@ -2,7 +2,7 @@
   <PropertyGroup>
     <UseSharedCompilation>false</UseSharedCompilation>
     <!-- Carcinus website release: increment for every changed project handoff. -->
-    <CarcinusSiteVersion>1.0.26</CarcinusSiteVersion>
+    <CarcinusSiteVersion>1.1.2</CarcinusSiteVersion>
     <Version Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'">$(CarcinusSiteVersion)</Version>
   </PropertyGroup>
 </Project>

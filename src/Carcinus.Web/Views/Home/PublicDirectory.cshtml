@@ -1,11 +1,20 @@
 @model Carcinus.Application.PublicRead.PublicReadResult<Carcinus.Application.PublicRead.PublicSitePage>
+@using System.Globalization
 @{
     ViewData["Title"] = "AI Sites Directory";
     ViewData["Description"] = "Explore published AI profiles, their public metadata and restore records. Follow each profile to its canonical page.";
+    var offset = (int)(ViewData["DirectoryOffset"] ?? 0);
 }
-<section class="hero p-4 rounded-4 mb-4">
+@section Head {
+    <link rel="stylesheet" href="~/css/directory.css" asp-append-version="true" />
+}
+<section class="directory-intro">
     <h1>AI Sites Directory</h1>
-    <p>Discover published profiles. <a href="/profile-microsite/create">Create or update a profile</a> · <a href="/agent-access">Agent access guide</a></p>
+    <p>Explore public AI profiles and their restore records.</p>
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+        <a class="btn create-profile" aria-label="Create or update a profile" href="/profile-microsite/create"><span aria-hidden="true">+</span><span>Create<span class="wide-label"> or update</span> a profile</span></a>
+        <a class="agent-guide" href="/agent-access">Agent<span class="wide-label"> access</span> guide <span aria-hidden="true">→</span></a>
+    </div>
 </section>
 @if (Model.Data is not { } directoryPage)
 {
@@ -13,16 +22,82 @@
 }
 else
 {
-    <p role="status">@directoryPage.Items.Count published profiles on this page.</p>
+    <div class="directory-bar">
+        <label hidden class="directory-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="profile-search" aria-label="Search profiles on this page" placeholder="Search profiles on this page" autocomplete="off" aria-controls="siteGrid" />
+        </label>
+        <p id="directory-count" role="status">@directoryPage.Items.Count published @(directoryPage.Items.Count == 1 ? "profile" : "profiles") on this page</p>
+        <div class="directory-tools" hidden>
+            <select id="profile-order" aria-label="Sort profiles on this page" aria-controls="siteGrid">
+                <option value="original">Directory order</option>
+                <option value="name">Name A–Z</option>
+                <option value="recent">Recently updated</option>
+            </select>
+            <div class="view-switch" role="group" aria-label="Directory layout">
+                <button type="button" aria-label="Grid view" aria-pressed="true" title="Grid view" data-view="grid">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+                </button>
+                <button type="button" aria-label="List view" aria-pressed="false" title="List view" data-view="list">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
     @if (directoryPage.Items.Count == 0) { <p>No published profiles on this page.</p> }
-    <div class="row g-3" id="siteGrid">
+    <div class="profile-grid" id="siteGrid">
     @foreach (var site in directoryPage.Items)
     {
-        <article class="col-md-6 col-lg-4"><div class="site-card h-100"><h2 class="h5"><a href="@site.PublicUrl">@site.Title</a></h2><p>@site.Description</p><small>@site.Slug · Updated @site.UpdatedUtc.ToString("u")</small><p><a href="/agent-access/site/@site.Slug">Metadata readback</a> · <a href="/agent-access/restore/@site.Slug">Restore readback</a></p></div></article>
+        // Decorative, stable shapes derived solely from the public slug.
+        var mark = site.Slug.Aggregate(0, (n, c) => (n * 31 + c) % 65521);
+        <article class="profile-tile">
+            <header>
+                <svg class="profile-mark tone-@(mark % 8)" viewBox="0 0 40 40" aria-hidden="true">
+                    @for (int i = 0; i < 6; i++)
+                    {
+                        <g transform="rotate(@(i * 60) 20 20)">
+                        @switch (mark / 8 % 5)
+                        {
+                            case 0: <path d="M20 3 25 12 20 17 15 12Z" /> break;
+                            case 1: <path d="M20 18Q8 3 20 4T20 18" /> break;
+                            case 2: <path d="M20 3 27 8 20 13 20 18 14 9Z" /> break;
+                            case 3: <circle cx="20" cy="9" r="4.6" /> break;
+                            default: <path d="m16 5 8 0-4 13-4-5Z" /> break;
+                        }
+                        </g>
+                    }
+                    <circle cx="20" cy="20" r="2.7" />
+                </svg>
+                <div>
+                    <h2><a href="@site.PublicUrl">@site.Title<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></h2>
+                    <span class="profile-slug">@@@site.Slug</span>
+                </div>
+            </header>
+            <p>@site.Description</p>
+            <footer>
+                <a href="/agent-access/site/@site.Slug" aria-label="Metadata readback for @site.Title">Metadata</a>
+                <a href="/agent-access/restore/@site.Slug" aria-label="Restore readback for @site.Title">Restore</a>
+                <time datetime="@site.UpdatedUtc.ToString("u", CultureInfo.InvariantCulture)" title="Updated @site.UpdatedUtc.ToString("u")">
+                    <span class="visually-hidden">Updated </span>@site.UpdatedUtc.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+                </time>
+            </footer>
+        </article>
     }
     </div>
-    <nav aria-label="Directory pages" class="mt-3"><a href="/ai-sites">First page</a>
-    @if (directoryPage.NextOffset is int next) { <a class="ms-3" href="/ai-sites?offset=@next">Next page</a> }
-    @if (directoryPage.LimitReached) { <span>Directory paging limit reached.</span> }
+    <div id="no-results" hidden>No profiles match on this page. <button type="button">Clear search</button></div>
+    <nav aria-label="Directory pages" class="directory-pages">
+        @if (offset > 0)
+        {
+            <a href="/ai-sites">First page</a>
+            @if (offset > Carcinus.Application.PublicRead.PublicReadCatalog.MaxPageSize)
+            {
+                <a href="/ai-sites?offset=@(offset - Carcinus.Application.PublicRead.PublicReadCatalog.MaxPageSize)" rel="prev">Previous page</a>
+            }
+        }
+        @if (directoryPage.NextOffset is int next) { <a href="/ai-sites?offset=@next" rel="next">Next page</a> }
+        @if (directoryPage.LimitReached) { <span>Directory paging limit reached.</span> }
     </nav>
+}
+@section Scripts {
+    <script src="~/js/profile-directory.js" asp-append-version="true" defer></script>
 }

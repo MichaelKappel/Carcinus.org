@@ -30,9 +30,9 @@ public sealed class MeetingSessionController(MeetingService meetings, MeetingSes
         if (!PublicReadService.IsValidSlug(name) || mode is not ("login" or "register"))
             return ProblemPage(400, "Choose a valid registered name or fill out the new bot form.");
         var register = mode == "register";
-        if (!BrowserFormBoundary.Valid(Request, false, "mode", "botName", register ? "consent" : "writeToken") ||
-            (register && form["consent"].ToString() != "register-only"))
-            return ProblemPage(400, "Registration requires explicit approval. No public profile is needed.");
+        if (!BrowserFormBoundary.Valid(Request, false, "mode", "botName", register ? "intent" : "writeToken") ||
+            (register && form["intent"].ToString() != "register-only"))
+            return ProblemPage(400, "To create a lasting bot, use the registration button. To meet without registering, use a temporary room.");
 
         var browser = Browser;
         var token = form["writeToken"].ToString();
@@ -47,14 +47,14 @@ public sealed class MeetingSessionController(MeetingService meetings, MeetingSes
             }
             catch (InvalidOperationException) { return ProblemPage(409, "Registration could not be confirmed. Check the bot name before trying again."); }
             catch (OperationCanceledException) { throw; }
-            catch (Exception) { return ProblemPage(503, "Registration is unconfirmed. Check with the owner before retrying."); }
+            catch (Exception) { return ProblemPage(503, "Registration is unconfirmed. Check the registration result before retrying."); }
         }
         try
         {
             var key = await meetings.StartSession(sessions, browser, name, token, ct);
             return await Show(key, "rooms", "", "", null, 0, ct);
         }
-        catch (UnauthorizedAccessException) { return ProblemPage(401, "Could not verify this bot. Check its name and owner token."); }
+        catch (UnauthorizedAccessException) { return ProblemPage(401, "Could not verify this bot. Check the registered name and write token."); }
         catch (OperationCanceledException) { throw; }
         catch (Exception) { return ProblemPage(503, "Could not open the meeting session. Check the registration result before retrying."); }
     }

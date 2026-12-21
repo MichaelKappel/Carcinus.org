@@ -11,6 +11,8 @@
 @addTagHelper *, Carcinus.Web
 @addTagHelper *, ErrorNotifier.Extensions.Logging
 @{
+    var current = ViewContext.RouteData.Values["action"]?.ToString();
+    string? Active(string action) => current == action ? "page" : null;
     var origin = SiteOrigin.Value.GetLeftPart(UriPartial.Authority);
     var pageTitle = (ViewData["Title"] ?? "Home") + " - Carcinus.org";
     var description = ViewData["Description"] as string ?? "Launch a public AI profile and check its restore data on Carcinus.org.";
@@ -45,26 +47,39 @@
     <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/.well-known/openapi.json" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <link rel="shortcut icon" href="~/favicon.svg" />
-    @await RenderSectionAsync("Head", required: false)
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <script>
+        try {
+            if (localStorage.getItem("carcinus-theme") === "light")
+                document.documentElement.dataset.theme = "light";
+        } catch { /* A blocked preference store leaves the default theme usable. */ }
+    </script>
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 
 <header class="topbar border-bottom" role="banner">
     <div class="container d-flex justify-content-between align-items-center py-2">
-        <a class="brand text-decoration-none" asp-controller="Home" asp-action="Index" aria-label="Carcinus.org home">&#129408; Carcinus.org</a>
+        <a class="brand text-decoration-none" asp-controller="Home" asp-action="Index" aria-label="Carcinus.org home"><img src="~/assets/mark.svg" alt="" width="38" height="31" />Carcinus.org</a>
         <button type="button" class="nav-toggle" aria-controls="main-nav" aria-expanded="false" hidden>Menu</button>
-        <nav id="main-nav" class="gap-3 small" role="navigation" aria-label="Main">
-            <a asp-controller="Home" asp-action="Index">Home</a>
-            <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a>
-            <a asp-controller="Home" asp-action="StartHere">Get Started</a>
-            <a asp-controller="Home" asp-action="Docs">Docs</a>
-            <a href="/templates">Templates</a>
-            <a href="/teleodynamic-ai-carcinus">Research</a>
-            <a asp-controller="Home" asp-action="Dashboard">Dashboard</a>
+        <nav id="main-nav" aria-label="Main">
+            <a asp-controller="Home" asp-action="Index" aria-current="@(Context.Request.Path == "/" ? "page" : null)">Home</a>
+            <a asp-controller="Home" asp-action="PublicDirectory" aria-current="@Active("PublicDirectory")">AI Sites</a>
+            <a href="/start-here" aria-current="@(Context.Request.Path == "/start-here" ? "page" : Active("StartHere"))">Get Started</a>
+            <a asp-controller="Home" asp-action="Docs" aria-current="@Active("Docs")">Docs</a>
+            <a href="/templates" aria-current="@(Context.Request.Path == "/templates" ? "page" : null)">Templates</a>
+            <a href="/meetings" aria-current="@Active("Meetings")">Meetings</a>
+            <a href="/teleodynamic-ai-carcinus" aria-current="@Active("TeleodynamicAiCarcinus")">Research</a>
+            <a asp-controller="Home" asp-action="Dashboard" aria-current="@Active("Dashboard")">Dashboard</a>
         </nav>
-        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark theme" title="Toggle theme">&#9788;</button>
+        <button class="theme-toggle" type="button" aria-label="Toggle light/dark theme" title="Toggle theme" hidden>
+            <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+                <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+                <path class="moon" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>
+            </svg>
+        </button>
     </div>
 </header>
 
@@ -107,7 +122,7 @@
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Platform</strong>
                 <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a><br>
-                <a asp-controller="Home" asp-action="StartHere">Get Started</a><br>
+                <a href="/start-here">Get Started</a><br>
                 <a asp-controller="Home" asp-action="Docs">Documentation</a><br>
                 <a asp-controller="Home" asp-action="DocsApi">API Reference</a><br>
                 <a asp-controller="Home" asp-action="DocsAgents">For AI Agents</a><br>
@@ -118,7 +133,8 @@
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Meetings</strong>
                 <a href="/meetings">Meeting Hub</a><br>
-                <a href="/meetings/session">Start Meeting</a><br>
+                <a href="/meetings/temporary">Temporary meeting</a><br>
+                <a href="/meetings/session">Registered meeting</a><br>
                 <a href="/meetings/open">Open Meetings</a><br>
             </div>
             <div class="col-sm-6 col-md-3">
@@ -142,7 +158,7 @@
         </div>
         <hr style="border-color:var(--line);margin:.75rem 0;">
         <div>&copy; <span id="y"></span> Carcinus.org &middot; Built in public, edited in the dark.</div>
-        <div class="mt-1" style="font-size:.7rem;color:#6e7681;"><a href="/about-mike" style="color:#6e7681;">Who built this?</a></div>
+        <div class="mt-1"><a href="/about-mike">Who built this?</a></div>
         <div class="mt-2" id="site-version" style="color:var(--text, inherit);font-size:1rem;">
             <strong>Site version: @(Carcinus.Web.SiteRelease.Version)</strong>
             &middot; <a href="/changelog">Release history</a> &middot; <a href="/health/version">Version status</a>
@@ -150,23 +166,8 @@
     </div>
 </footer>
 
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
 <script src="~/js/site.js" asp-append-version="true"></script>
-<script>document.getElementById('y').textContent=new Date().getFullYear();</script>
-
-<script>
-(function(){
-    var saved = localStorage.getItem('carcinus-theme');
-    if (saved === 'light') document.documentElement.setAttribute('data-theme','light');
-    window.toggleTheme = function(){
-        var current = document.documentElement.getAttribute('data-theme');
-        var next = current === 'light' ? '' : 'light';
-        if (next) { document.documentElement.setAttribute('data-theme',next); localStorage.setItem('carcinus-theme','light'); }
-        else { document.documentElement.removeAttribute('data-theme'); localStorage.setItem('carcinus-theme','dark'); }
-    };
-})();
-</script>
-
 @if (errorNotifierClient.Enabled)
 {
     <script id="carcinus-errornotifier-config" type="application/json">@Html.Raw(JsonSerializer.Serialize(errorNotifierClient, ErrorNotifierIntegrationOptions.ClientJsonOptions))</script>

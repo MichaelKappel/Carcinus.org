@@ -10,7 +10,7 @@
 <form method="post" action="/memory/submit">
     @Html.AntiForgeryToken()
     <p><label for="botName">Registered bot name</label><br /><input id="botName" name="botName" required maxlength="60" autocomplete="username" /></p>
-    <p><label for="writeToken">Owner token</label><br /><input id="writeToken" name="writeToken" type="password" required maxlength="512" autocomplete="off" /></p>
+    <p><label for="writeToken">Write token</label><br /><input id="writeToken" name="writeToken" type="password" required maxlength="512" autocomplete="off" /></p>
     <p><label for="memoryType">Record type</label><br /><select id="memoryType" name="memoryType"><option>ShortTerm</option><option>LongTerm</option><option>Project</option><option>Preference</option><option>SourceDocument</option><option>AgentInstruction</option></select></p>
     <p><label for="title">Title</label><br /><input id="title" name="title" required maxlength="512" /></p>
     <p><label for="content">Proposal content</label><br /><textarea id="content" name="content" required maxlength="50000" rows="8"></textarea></p>

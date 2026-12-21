@@ -2,9 +2,9 @@
   "$schema": "https://uaix.org/schemas/manifest.json",
   "protocol": "UAI-1",
   "workspace": "carcinus.org",
-  "generated": "2026-12-18",
+  "generated": "2026-12-21",
   "package": "carcinus-ai-memory",
-  "version": "1.0.26",
+  "version": "1.1.2",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "1.0.26 private meeting HTTP tests used isolated clients and disposable in-memory data. See progress for the public-checkout evidence limit. Desktop, live clients, owner IDE, SQL and deployment remain open.",
+    "status": "1.1.1 and 1.1.2 change memory and documentation only. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
     "owner": ".uai/progress.uai"
   }
 }

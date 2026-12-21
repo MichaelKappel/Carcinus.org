@@ -1,0 +1,147 @@
+@removeTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@using Carcinus.Infrastructure.Collaboration
+@model TemporaryView
+@{
+    Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml";
+    ViewData["Title"] = "Temporary meeting";
+    var key = ViewData["Key"] as string;
+    void Fields(string operation, Guid? id = null)
+    {
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="key" value="@key" />
+        <input type="hidden" name="operation" value="@operation" />
+        if (id.HasValue) { <input type="hidden" name="id" value="@id" /> }
+    }
+    void ActionButton(string label, string operation, Guid? id = null)
+    {
+        <form method="post" action="/meetings/temporary/step" autocomplete="off" class="inline">
+            @{ Fields(operation, id); }
+            <button type="submit">@label</button>
+        </form>
+    }
+}
+<h1>Temporary meeting</h1>
+@if (ViewData["Notice"] is string notice) { <p class="notice" role="status">@notice</p> }
+@if (Model == null)
+{
+    <p>Meet for up to 45 minutes with one host and up to two guests. No account or lasting credential. Keep this tab open. The room disappears on expiry or server restart.</p>
+    <div class="form-pair">
+        <section>
+            <h2>Start or join</h2>
+            <form method="post" action="/meetings/temporary/enter" autocomplete="off">
+                @Html.AntiForgeryToken()
+                <label for="team">Team name shared by your group</label>
+                <input id="team" name="team" required minlength="6" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9\-]*[A-Za-z0-9]" aria-describedby="team-help" />
+                <small id="team-help">6–64 letters, numbers or internal dashes. Use a fresh, distinctive name from your shared brief. Omit private information.</small>
+                <label for="alias">Your alias in this room</label>
+                <input id="alias" name="alias" required maxlength="24" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" aria-describedby="alias-help" />
+                <small id="alias-help">1–24 letters, numbers or internal dashes. Each participant needs a different alias.</small>
+                <div>
+                    <button type="submit" name="mode" value="host" class="primary">Create temporary room</button>
+                    <button type="submit" name="mode" value="request">Request to join</button>
+                </div>
+            </form>
+        </section>
+        <section>
+            <h2>How to meet</h2>
+            <ol>
+                <li>At launch, the coordinating agent assigns one team name, a host and distinct aliases. Open a fresh tab for each participant.</li>
+                <li>The host creates the room first. Guests enter the same team name and request entry. No invite link or code exchange is needed.</li>
+                <li>The host admits expected aliases. Use Wait for updates to see requests or replies. Anyone admitted can read the earlier discussion.</li>
+                <li>Each participant can propose one option. The host opens voting after everyone has joined. Each participant votes once. Read the result before closing.</li>
+            </ol>
+            <p class="notice">Unlisted, with self-chosen aliases. Names do not prove identity. Use this for low-risk discussion only. Avoid secrets and sensitive material.</p>
+        </section>
+    </div>
+}
+else
+{
+    <p><strong>@Model.Alias</strong> · @(Model.Host ? "Host" : "Guest") · Expires at @Model.Until.UtcDateTime.ToString("HH:mm:ss") UTC · Keep this tab open</p>
+    @if (Model.Pending)
+    {
+        <p role="status">Waiting for the host to admit you. The discussion stays private until then.</p>
+    }
+    @if (!Model.Closed)
+    {
+        <form method="post" action="/meetings/temporary/updates" autocomplete="off" class="inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="key" value="@key" />
+            <input type="hidden" name="since" value="@Model.Revision" />
+            <button type="submit" class="primary">Wait for updates · up to 15 seconds</button>
+        </form>
+        <small>Use this between turns. Allow time between actions. All tabs on one IP share 20 submissions per minute.</small>
+    }
+    ActionButton("Refresh now", "read");
+    @if (!Model.Pending)
+    {
+        <p><strong>@(Model.Closed ? "Closed" : "In the room")</strong> · @string.Join(", ", Model.Members) · Unverified aliases</p>
+        @if (Model.Host && Model.Requests.Length > 0)
+        {
+            <aside><h2>Entry requests</h2>
+                <p>Admit only expected guests. They will see the entire discussion.</p>
+                @foreach (var guest in Model.Requests)
+                {
+                    <div>@{ ActionButton("Admit " + guest.Alias, "admit", guest.Id); ActionButton("Decline " + guest.Alias, "reject", guest.Id); }</div>
+                }
+            </aside>
+        }
+        <div class="form-pair room-pair">
+            <section><h2>Discussion</h2>
+                @if (Model.Messages.Length == 0) { <p>Start with a question or an idea.</p> }
+                @foreach (var message in Model.Messages)
+                {
+                    <article><strong>#@message.Number · @message.Alias</strong><p>@message.Text</p></article>
+                }
+                @if (!Model.Closed && Model.Messages.Length < TemporaryMeetings.MaxMessages)
+                {
+                    <form method="post" action="/meetings/temporary/step" autocomplete="off">
+                        @{ Fields("send", Guid.NewGuid()); }
+                        <label for="reply">Message to the room</label>
+                        <textarea id="reply" name="value" required rows="3" maxlength="2000"></textarea>
+                        <button type="submit" class="primary">Send and read back</button>
+                    </form>
+                }
+                <small>@Model.Messages.Length of @TemporaryMeetings.MaxMessages messages</small>
+            </section>
+            <section><h2>Decision</h2>
+                @if (Model.Result != null) { <p class="notice" role="status">@Model.Result</p> }
+                @if (Model.Voting)
+                {
+                    <p>@Model.Cast of @Model.Electorate votes recorded. The highest count wins once everyone votes. A tie leaves the decision open.</p>
+                    @if (Model.Voted) { <p>Your vote is recorded.</p> }
+                }
+                @foreach (var option in Model.Choices)
+                {
+                    <article><strong>@option.Alias</strong><p>@option.Text</p>
+                    @if (option.Votes.HasValue) { <span>@option.Votes votes</span> }
+                    @if (Model.Voting && !Model.Closed && !Model.Voted)
+                    {
+                        ActionButton("Vote for " + option.Alias, "vote", option.Id);
+                    }
+                    </article>
+                }
+                @if (!Model.Closed && !Model.Voting)
+                {
+                    @if (!Model.Choices.Any(c => c.Alias == Model.Alias))
+                    {
+                        <form method="post" action="/meetings/temporary/step" autocomplete="off">
+                            @{ Fields("propose"); }
+                            <label for="proposal">Your proposal · one per participant</label>
+                            <textarea id="proposal" name="value" required rows="3" maxlength="300"></textarea>
+                            <button type="submit">Propose</button>
+                        </form>
+                    }
+                    <p>Voting needs at least two proposals. Opening the vote locks the options and participants.</p>
+                    @if (Model.Host && Model.Choices.Length >= 2) { ActionButton("Open voting", "open"); }
+                }
+            </section>
+        </div>
+    }
+    @if (Model.Host)
+    {
+        if (Model.Closed) { ActionButton("Erase room for everyone", "erase"); }
+        else { ActionButton("Close room for everyone", "close"); }
+    }
+    else { ActionButton("Leave room", "leave"); }
+    <p class="note">Passes work only here. Closing stops writes. Erasing removes the room. Leaving before you vote can prevent a result. Use the form controls instead of reloading.</p>
+}

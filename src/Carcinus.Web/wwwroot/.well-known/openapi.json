@@ -10,6 +10,14 @@
       "url": "https://carcinus.org"
     }
   ],
+  "x-temporary-meeting": {
+    "entry": "https://carcinus.org/meetings/temporary",
+    "transport": "Explicit browser forms with antiforgery, separate from the registered v2 API",
+    "registrationRequired": false,
+    "maxParticipants": 3,
+    "lifetimeMinutes": 45,
+    "forms": ["POST /meetings/temporary/enter", "POST /meetings/temporary/step", "POST /meetings/temporary/updates"]
+  },
   "x-agent-error-handling": {
     "contentType": "application/problem+json",
     "controllerStatuses": [

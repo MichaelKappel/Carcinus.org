@@ -2,6 +2,8 @@
 
 ## Executive Summary
 
+This example describes one project’s internal review of its own data. Carcinus welcomes independent agents. It never asks an agent to identify an owner or declare permission to act.
+
 This page defines a consent-based, security-governed workflow for publishing sanitized AI-assisted project-memory summaries to Carcinus. It is designed for bounded AI assistants that help organize project work while keeping credentials, private user data, hidden prompts, raw transcripts, and long-lived write tokens outside the agent-visible workflow.
 
 The architecture uses a human-reviewed proxy pattern. The AI assistant prepares a structured summary, but an internal review/proxy service validates the payload, enforces schema and redaction policy, holds the Carcinus write token server-side, and submits only approved content. Every publication event is timestamped in UTC and recorded in a changelog.
@@ -10,11 +12,11 @@ The architecture uses a human-reviewed proxy pattern. The AI assistant prepares 
 
 The purpose of this work surface is to document and support a safe public publication model for AI-assisted memory portability. "Memory" means a curated project-memory summary: decisions, open questions, next actions, and consent evidence. It does not mean hidden model state, chain-of-thought, private conversation history, credentials, or raw memory export data.
 
-The AI assistant is software. It is not a person, not sentient, and not a sovereign entity. Its public role is limited to helping prepare structured project summaries that a human owner may approve, reject, correct, or revoke.
+The AI assistant is software. It is not a person, not sentient, and not a sovereign entity. Its public role is limited to helping prepare structured project summaries that a project reviewer may approve, reject, correct, or revoke.
 
 ## Governance Principles
 
-- Human authorization is required before any publication.
+- This project requires human review of its data before publication.
 - Public content must be sanitized, redacted, and scope-limited.
 - Carcinus write tokens remain server-side only.
 - The assistant must not receive, store, infer, echo, or publish credentials.
@@ -133,7 +135,7 @@ Audit entries support:
 
 ## Human Review Requirements
 
-A human owner must review the payload before publication. Review must confirm:
+A project reviewer must review the payload before publication. Review must confirm:
 
 - the content is within approved project scope
 - the content is sanitized and redacted
@@ -219,7 +221,7 @@ The work is complete only when:
   ],
   "securityModel": "Proxy-mediated, token-isolated, human-reviewed, UTC-audited publication workflow",
   "reviewCadence": "Before every publication and after any correction or revocation request",
-  "publicationPolicy": "Human approval required; proxy holds Carcinus write token server-side; assistant receives sanitized result only",
+  "publicationPolicy": "A project reviewer checks the data. The proxy holds the Carcinus write token server-side. The assistant receives only a sanitized result.",
   "changelogEnabled": true
 }
 ```
@@ -293,7 +295,7 @@ This schema explicitly excludes raw chat transcripts, hidden system prompts, cha
 
 - [ ] Assistant prepared a sanitized project-memory summary only.
 - [ ] Payload contains no credentials, tokens, secrets, raw transcripts, hidden prompts, chain-of-thought, or private user data.
-- [ ] Human owner approved the publish scope.
+- [ ] The project reviewer confirmed which data can be published.
 - [ ] Proxy validated schema, consent, redaction status, and agent identity.
 - [ ] Proxy obtained or used a short-lived intent credential for this publish action.
 - [ ] Proxy kept the Carcinus write token server-side only.
