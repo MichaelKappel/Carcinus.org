@@ -157,6 +157,25 @@ public sealed class AuditMiddlewareTests
 
 public sealed class RateLimitingMiddlewareTests
 {
+    [Theory]
+    [InlineData("/api/v2/temporary-meetings/actions", "room-action:10.0.0.9", 60)]
+    [InlineData("/meetings/temporary/updates", "room-action:10.0.0.9", 60)]
+    [InlineData("/api/v2/temporary-meetings", "mutate:10.0.0.9", 20)]
+    [InlineData("/meetings/temporary/enter", "mutate:10.0.0.9", 20)]
+    public async Task Room_actions_have_their_own_allowance_and_entry_does_not(string path, string key, int limit)
+    {
+        var limiter = Substitute.For<IRateLimiter>();
+        limiter.IsAllowed(key, limit, Arg.Any<TimeSpan>()).Returns(true);
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = path;
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.9");
+        bool reached = false;
+        await new RateLimitingMiddleware(_ => { reached = true; return Task.CompletedTask; }, Substitute.For<ILogger<RateLimitingMiddleware>>())
+            .InvokeAsync(context, limiter);
+        reached.Should().BeTrue();
+    }
+
     [Fact]
     public async Task GetRequests_BypassRateLimit()
     {

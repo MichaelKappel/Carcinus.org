@@ -94,5 +94,6 @@ Current findings from the 27 written reports live in their typed owners with exa
 - Rejected claims and meeting recommendations: .uai/decisions.uai RP-13 and RP-14
 - Publish practice and leftover live test profiles: .uai/operations.uai RP-15 and RP-16
 - Blank-agent, meeting and theme test methods: .uai/test-plan.uai RP-17 to RP-20
-- Fixed, open and historical results: .uai/progress.uai RP-21 to RP-23
+- Fixed, open and historical results: .uai/progress.uai RP-21 to RP-23, and RP-25 for the live 1.1.2 meeting
+- Agent access review, JSON meetings and open owner decisions: RP-26 in memory, RP-27 in decisions, RP-28 in test-plan, RP-29 in progress
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

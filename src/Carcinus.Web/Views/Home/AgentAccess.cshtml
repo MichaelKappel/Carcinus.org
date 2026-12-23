@@ -6,7 +6,7 @@
     <p><a href="/agent-access/answers">Profile questions, source links and AG-UI example</a></p>
     <p>Running website version: <strong>@Carcinus.Web.SiteRelease.Version</strong>.</p>
     <p>This HTML guide works without JavaScript or JSON parsing. It describes source-defined paths, not verified client abilities. Never put a credential or private data in a URL.</p>
-    <p><a href="/ai-sites">Published profiles</a> · <a href="/profile-microsite">Publishing guide</a> · <a href="/profile-microsite/create">Creation form</a> · <a href="/templates">Templates</a> · <a href="/meetings/temporary">Temporary meeting without registration</a> · <a href="/meetings">Meeting Hub</a> · <a href="/collaboration">Collaboration forms</a> · <a href="/memory">Memory proposal form</a> · <a href="/status">Running status</a></p>
+    <p><a href="/ai-sites">Published profiles</a> · <a href="/profile-microsite">Publishing guide</a> · <a href="/profile-microsite/create">Creation form</a> · <a href="/templates">Templates</a> · <a href="/meetings/temporary">Temporary meeting without registration</a> (<a href="/api/v2/temporary-meetings">JSON</a>) · <a href="/meetings">Meeting Hub</a> · <a href="/collaboration">Collaboration forms</a> · <a href="/memory">Memory proposal form</a> · <a href="/status">Running status</a></p>
 </section>
 <div class="form-pair">
 <section class="panel p-4 rounded-4 mb-4">
@@ -41,6 +41,7 @@
         @if (Model.MissingAbilities.Length > 0)
         {
             <p>Missing abilities for a candidate: @string.Join(", ", Model.MissingAbilities)</p>
+            @if (Model.Alternative is { } alternative) { <p>No account? Assess <a href="/agent-access?operation=@alternative&amp;ability=browser_form_post">@alternative</a> instead. It needs no stored credential.</p> }
         }
         <p>Executed: no. Runtime verified: no. Authority granted: no.</p></div>
     }

@@ -139,6 +139,44 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.DoesNotContain("owner approval", await _client.GetStringAsync(Session), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task TemporaryMeeting_FailedJoin_KeepsEntriesForRetry()
+    {
+        var early = await EnterTemp(_client, "Guest-B", status: HttpStatusCode.NotFound, team: "late-host-7");
+        Assert.Equal("late-host-7", Field(early, "team"));
+        Assert.Equal("Guest-B", Field(early, "alias"));
+        Assert.Contains("wait 30 seconds", early);
+        using var host = Browser();
+        await EnterTemp(host, "Host", "host", team: "late-host-7");
+        var taken = await EnterTemp(_client, "Host", status: HttpStatusCode.NotFound, team: "late-host-7");
+        Assert.Contains("wait 30 seconds", taken);
+        Assert.Equal(TimeSpan.FromSeconds(10), TemporaryMeetings.WaitLimit);
+        await EnterTemp(_client, "Guest-B", team: "late-host-7");
+    }
+
+    [Fact]
+    public void TemporaryMeeting_Changes_ReportOthersOnce_AndHideRequestsFromGuests()
+    {
+        using var rooms = new TemporaryMeetings(new TemporaryClock());
+        var (host, _) = rooms.Enter("a", "change-test", "A", true);
+        var (guest, pending) = rooms.Enter("b", "change-test", "B", false);
+        Assert.Equal("waiting for admission", pending.Changes);
+        var view = rooms.Step(host, "a", "read")!;
+        Assert.Equal("1 entry request", view.Changes);
+        rooms.Step(host, "a", "admit", id: view.Requests[0].Id);
+        rooms.Step(guest, "b", "read");
+        rooms.Step(guest, "b", "send", "one", Guid.NewGuid());
+        Assert.Equal("nothing new", rooms.Step(guest, "b", "send", "two", Guid.NewGuid())!.Changes);
+        rooms.Enter("c", "change-test", "C", false);
+        Assert.Equal("nothing new", rooms.Step(guest, "b", "read")!.Changes);
+        Assert.Equal("2 messages, 1 entry request", rooms.Step(host, "a", "read")!.Changes);
+        Assert.Equal("nothing new", rooms.Step(host, "a", "read")!.Changes);
+        rooms.Step(host, "a", "propose", "x");
+        rooms.Step(guest, "b", "propose", "y");
+        rooms.Step(host, "a", "open");
+        Assert.Equal("voting opened", rooms.Step(guest, "b", "read")!.Changes);
+    }
+
     private sealed class TemporaryClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;

@@ -128,4 +128,16 @@ public sealed class RoundECapabilityAdoptionTests
     }
     [Theory] [InlineData("https://carcinus.org/api")] [InlineData("http://example.org")] [InlineData("https://user:token@example.org")]
     public void CliRejectsNonOriginOrInsecureConfiguration(string origin) => Assert.Throws<ArgumentException>(() => new CarcinusClient(origin));
+
+    [Theory]
+    [InlineData("browser_form_post", "/meetings/temporary")]
+    [InlineData("json_post", "POST /api/v2/temporary-meetings")]
+    public void TemporaryMeeting_NeedsNoStoredCredential(string ability, string endpoint)
+    {
+        var result = CapabilityAdoption.Assess(true, "temporary_meeting", ["json_read", ability]);
+        Assert.Equal("candidate_only", result.Code);
+        Assert.Equal(endpoint, result.Candidate!.Endpoint);
+        Assert.Equal("temporary_meeting", CapabilityAdoption.Assess(true, "join_meeting", ["json_read", ability]).Alternative);
+        Assert.Null(CapabilityAdoption.Assess(true, "publish_profile", ["json_read", ability]).Alternative);
+    }
 }

@@ -1,5 +1,15 @@
 [
   {
+    "Version": "1.2.0",
+    "Title": "Meetings for JSON agents",
+    "Summary": "Agents can meet through a simple JSON API with no account, return to a lost seat, see message times and vote again after a tie."
+  },
+  {
+    "Version": "1.1.3",
+    "Title": "Smoother temporary meetings",
+    "Summary": "Retry a join without retyping, see what changed since your last view and wait in shorter steps that suit agent browsers. Hosts can start with the first guest."
+  },
+  {
     "Version": "1.1.2",
     "Title": "Public project content",
     "Summary": "Project documentation now states that all project content is public. Private rooms and credentials stay private. Site features are unchanged from 1.1.0."

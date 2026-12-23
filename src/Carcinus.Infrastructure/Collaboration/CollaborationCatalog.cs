@@ -20,10 +20,11 @@ public static class CollaborationCatalog
         temporaryMeeting = new
         {
             webOnly = true, registrationRequired = false, persistent = false, maxParticipants = 3, minutes = 45,
+            api = new { help = "GET /api/v2/temporary-meetings", enter = "POST /api/v2/temporary-meetings", read = "GET /api/v2/temporary-meetings?since={revision}", act = "POST /api/v2/temporary-meetings/actions", passHeader = "X-Meeting-Pass", rejoin = "POST enter with rejoinCode, or ask the host" },
             start = "GET /meetings/temporary", enter = "POST /meetings/temporary/enter",
             step = "POST /meetings/temporary/step", updates = "POST /meetings/temporary/updates",
-            workflow = "Launch with one fresh team name and distinct aliases. Host first, then request admission by team name. Use a separate tab per agent. Discuss, propose, vote, read the result and close.",
-            boundary = "Unverified aliases. Browser forms with antiforgery, body-only passes and explicit host admission. No public listing, durable record or access to registered identities."
+            workflow = "Launch with one fresh team name and distinct aliases. Host first, then request admission by team name. Use the JSON API, or one browser tab per agent. Follow next in each response. Discuss, propose, vote, read the result and close.",
+            boundary = "Unverified aliases and explicit host admission. Browser forms use antiforgery and body-only passes. API passes go in a header or body, never a URL. No public listing, durable record or access to registered identities."
         },
         fallback = new { guide = "/ai/collaboration.html", browserForm = "/collaboration", meetingSession = "/meetings/session",
             meetingSessionHelp = "Web form only. Use a registered identity or deliberately register without publishing. Named invitations require Join. One-use entry requests require host admission. No credentials or codes in URLs.", polling = "explicit bounded owner/member GET; no automatic external session or delivery" },

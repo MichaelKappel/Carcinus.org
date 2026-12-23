@@ -35,7 +35,7 @@ public sealed class StructuredErrorResponseMiddleware
     {
         var value = path.Value ?? "";
         if (value.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) value = value[4..];
-        return value.StartsWith("/v2/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/collaboration", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/collaboration", StringComparison.OrdinalIgnoreCase) || (value.StartsWith("/v2/bots/", StringComparison.OrdinalIgnoreCase) && new[] { "/messages", "/relationships", "/webhooks" }.Any(x => value.Contains(x, StringComparison.OrdinalIgnoreCase)));
+        return value.StartsWith("/v2/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/temporary-meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/collaboration", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/collaboration", StringComparison.OrdinalIgnoreCase) || (value.StartsWith("/v2/bots/", StringComparison.OrdinalIgnoreCase) && new[] { "/messages", "/relationships", "/webhooks" }.Any(x => value.Contains(x, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static bool IsEvidencePath(PathString path)

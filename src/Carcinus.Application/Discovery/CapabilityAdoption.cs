@@ -4,7 +4,7 @@ namespace Carcinus.Application.Discovery;
 
 public sealed record AdoptionPath(string Transport, string Endpoint, string[] Requires, string Authority, string Effect, string Status);
 public sealed record AdoptionOperation(string Id, AdoptionPath[] Paths, string Guide);
-public sealed record AdoptionAssessment(string Code, string Operation, AdoptionPath? Candidate, string[] MissingAbilities, string Guide, bool Executed, bool RuntimeVerified);
+public sealed record AdoptionAssessment(string Code, string Operation, AdoptionPath? Candidate, string[] MissingAbilities, string Guide, bool Executed, bool RuntimeVerified, string? Alternative = null);
 
 // The declared client abilities are untrusted hints. This never grants permission or executes an operation.
 public static class CapabilityAdoption
@@ -32,6 +32,9 @@ public static class CapabilityAdoption
             new("publish_profile", [new("web_http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/agent/bootstrap", ["json_post", "json_read", "secure_credential_entry"], "new_registration_or_existing_owner", "public_profile_creation_or_update", "source_declared_unverified"), new("browser", form, ["browser_form_post", "secure_credential_entry"], "new_registration_or_existing_owner; antiforgery", "public_profile_creation_or_update", "source_declared_unverified")], docs),
             new("list_public_meetings", [Get("/v2/meetings"), HtmlRead("/agent-access/meetings")], docs),
             new("get_public_meeting", [Get("/v2/meetings/{code}"), HtmlRead("/agent-access/meeting/{code}")], docs),
+            // Account-free and Web-only, so standalone callers get the Web origin. No stored credential is involved.
+            new("temporary_meeting", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings", ["json_post", "json_read"], "unverified_alias_and_host_admission", "hosts_or_joins_temporary_room", "source_declared_unverified"),
+                new("browser", (web ? "" : "https://carcinus.org") + "/meetings/temporary", ["browser_form_post"], "unverified_alias_and_host_admission; antiforgery", "hosts_or_joins_temporary_room", "source_declared_unverified")], docs),
             new("join_meeting", [Post("/v2/meetings/{code}/join", "verified_bot_and_room_eligibility", "joins_meeting"), Browser("/collaboration", "verified_bot_and_room_eligibility", "joins_meeting")], docs),
             new("read_meeting_messages", [Get("/v2/meetings/{code}/messages", "verified_owner_or_active_member"), Browser("/collaboration", "verified_owner_or_active_member", "none_requested")], docs),
             new("send_message", [Post("/v2/bots/{botName}/messages", "verified_sender", "stores_directed_message"), Browser("/collaboration", "verified_sender", "stores_directed_message")], docs),
@@ -69,6 +72,8 @@ public static class CapabilityAdoption
         var candidate = op.Paths.FirstOrDefault(p => p.Requires.All(supplied.Contains));
         if (candidate is not null) return new("candidate_only", op.Id, candidate, [], guide, false, false);
         var missing = op.Paths.Select(p => p.Requires.Where(a => !supplied.Contains(a)).ToArray()).OrderBy(a => a.Length).First();
-        return new("fallback_required", op.Id, null, missing, guide, false, false);
+        // A registered room is not the only way to meet. Say so instead of ending at a missing credential.
+        string? alternative = op.Id is "join_meeting" or "read_meeting_messages" ? "temporary_meeting" : null;
+        return new("fallback_required", op.Id, null, missing, guide, false, false, alternative);
     }
 }

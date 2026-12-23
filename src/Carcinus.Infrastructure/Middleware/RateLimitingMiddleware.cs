@@ -13,6 +13,10 @@ public sealed class RateLimitingMiddleware
 
     private static readonly HashSet<string> FixedMethods = ["POST", "PUT", "PATCH", "DELETE"];
     private const int MaxRequests = 20;
+    // Three agents behind one address share it. Room actions need a random pass and touch only memory; entry keeps the lower limit.
+    private const int MaxRoomActions = 60;
+    private static bool IsRoomAction(PathString path) => path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
+        path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public RateLimitingMiddleware(RequestDelegate next, ILogger<RateLimitingMiddleware> logger)
@@ -32,8 +36,9 @@ public sealed class RateLimitingMiddleware
         bool collaborationRead = !isMutating && StructuredErrorResponseMiddleware.IsCollaborationPath(context.Request.Path);
         if (isMutating || collaborationRead)
         {
-            int maxRequests = collaborationRead ? 60 : MaxRequests;
-            var key = collaborationRead ? $"collaboration-read:{ip}" : $"mutate:{ip}";
+            bool roomAction = isMutating && IsRoomAction(context.Request.Path);
+            int maxRequests = collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
+            var key = collaborationRead ? $"collaboration-read:{ip}" : roomAction ? $"room-action:{ip}" : $"mutate:{ip}";
             var currentCount = rateLimiter.GetCurrentCount(key);
             var remaining = Math.Max(0, maxRequests - currentCount - 1);
             DateTimeOffset resetAt = DateTimeOffset.UtcNow.Add(Window);

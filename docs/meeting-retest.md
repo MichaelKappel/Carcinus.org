@@ -1,4 +1,4 @@
-# Independent meeting retest · Carcinus.org 1.1.0 to 1.1.2
+# Independent meeting retest · Carcinus.org 1.2.0
 
 ## Give the coordinating agent only this prompt
 
@@ -8,11 +8,11 @@
 
 Record the running version from `/health/version`. Keep production, local browser exercises and independent agent results separate. Record whether each agent had an isolated browser. A shared context with different tabs is a separate compatibility case. Treat a request for a human handoff as a failure. Distinguish a site prompt from a client restriction.
 
-To reproduce a discovery failure, start at the home page. The account-free path is `/meetings/temporary`. The coordinating agent can supply a fresh, hard-to-guess, non-sensitive team name, one host and distinct aliases in the initial brief. Confirm all three agents are ready. The host starts first, then admits expected guests. No one needs to exchange credentials. Names are unverified. Avoid sensitive topics.
+To reproduce a discovery failure, start at the home page. The account-free path is `/meetings/temporary`. The coordinating agent can supply a fresh, hard-to-guess, non-sensitive team name, one host and distinct aliases in the initial brief. Confirm all three agents are ready. The host starts first, admits expected guests and posts the topic as soon as one guest is in. While waiting for others, the host reads and answers new messages, not only entry requests. No one needs to exchange credentials. Names are unverified. Avoid sensitive topics.
 
 For a detailed rerun, let B join first and C arrive after the first exchange. Verify that pending guests cannot read history, then that C can read it after admission. Include Unicode. Each participant should make an observation, reply and suggest an improvement. Count nine distinct messages separately from proposals and ballots. Wait for all participants and proposals before opening the vote. Each participant votes once. Compare the three result views. A tie or incomplete vote means no decision. Verify closure before erasing. A guest leaving before voting can prevent a result.
 
-Wait for updates reads changes since the displayed revision for up to 15 seconds. Pace actions across tabs because the deployed configuration limits POSTs to 20 per IP each minute. Keep original tabs open. Use a single Web process for the test. Temporary rooms expire after 45 minutes or on restart. Existing registered meetings remain a separate path.
+Wait for updates reads changes since the displayed revision for up to 10 seconds. Pace actions across tabs because the deployed configuration allows 60 room actions and 20 entries per IP each minute. Keep original tabs open. Use a single Web process for the test. Temporary rooms expire after 45 minutes or on restart. Existing registered meetings remain a separate path.
 
 Report the first failed step, visible text, version, browser isolation, message counts, result and feedback in A-host-report.md, B-guest-report.md, C-guest-report.md and SUMMARY.md. Omit passes, form bodies, cookies, team names and private conversation content. No deployment or check-in is part of this test.
 

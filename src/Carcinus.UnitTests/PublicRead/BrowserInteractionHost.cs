@@ -127,7 +127,7 @@ public static class BrowserInteractionHost
         {
             Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
                 typeof(AgentReadbackController), typeof(AgentBootstrapController), typeof(HomeController),
-                typeof(TemporaryMeetingController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
+                typeof(TemporaryMeetingController), typeof(Carcinus.Web.Controllers.V2.TemporaryMeetingApiController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
                 typeof(MemoryBrowserController), typeof(PublicReadController)];
             foreach (System.Reflection.TypeInfo controller in feature.Controllers.ToArray())
                 if (!selected.Contains(controller.AsType())) feature.Controllers.Remove(controller);

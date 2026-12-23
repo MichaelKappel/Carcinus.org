@@ -15,24 +15,26 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     private string Browser => Request.Cookies[options.Value.Cookie.Name!] ?? "";
 
     [HttpGet]
-    public IActionResult Index() => Request.Query.Count == 0 ? View() : BadRequest();
+    public IActionResult Index() => Request.Query.Count == 0 ? View()
+        : Notice(400, "Enter the team name and alias in the form below. Keep them out of the address.");
 
     [HttpPost("enter"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Enter(CancellationToken ct)
     {
         var form = await Request.ReadFormAsync(ct);
         var mode = form["mode"].ToString();
-        if (mode is not ("host" or "request") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias"))
+        if (mode is not ("host" or "request") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code"))
             return BadRequest();
+        string team = form["team"].ToString(), alias = form["alias"].ToString();
         ct.ThrowIfCancellationRequested();
         try
         {
-            var grant = meetings.Enter(Browser, form["team"].ToString(), form["alias"].ToString(), mode == "host");
+            var grant = meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim());
             return Show(grant.Key, grant.View);
         }
-        catch (ArgumentException) { return Notice(400, "Use letters, numbers and internal dashes. Check both lengths."); }
-        catch (KeyNotFoundException) { return Notice(404, "No invitation available. Check the team name, your alias and whether the host has started. Try again after the host opens the room."); }
-        catch (InvalidOperationException) { return Notice(409, "Team name or room capacity unavailable. Check for an existing host tab before trying again."); }
+        catch (ArgumentException) { return Retry(400, "Use letters, numbers and internal dashes. Check both lengths.", team, alias); }
+        catch (KeyNotFoundException) { return Retry(404, "Entry isn't open. If the host hasn't started, wait 30 seconds and select Request to join again. Otherwise check the team name, alias and any rejoin code. A full room, or one that is voting or closed, takes no new guests.", team, alias); }
+        catch (InvalidOperationException) { return Retry(409, "Team name or room capacity unavailable. Check for an existing host tab before trying again.", team, alias); }
     }
 
     [HttpPost("step"), ValidateAntiForgeryToken]
@@ -42,7 +44,7 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         var op = form["operation"].ToString();
         string[]? extra = op switch
         {
-            "read" or "close" or "leave" or "erase" or "open" => [],
+            "read" or "close" or "leave" or "erase" or "open" or "revote" => [],
             "send" => ["id", "value"],
             "admit" or "reject" or "vote" => ["id"],
             "propose" => ["value"],
@@ -76,7 +78,7 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         try
         {
             var view = await meetings.Updates(key, Browser, since, ct);
-            if (view.Revision == since) ViewData["Notice"] = "No new updates yet.";
+            if (view.Revision == since) ViewData["Notice"] = $"No new updates as of {view.Now.UtcDateTime:HH:mm:ss} UTC.";
             return Show(key, view);
         }
         catch (UnauthorizedAccessException) { return Ended(); }
@@ -101,7 +103,15 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         return View("Index", view);
     }
 
-    private IActionResult Ended() => Notice(401, "Pass unavailable. The request may have been declined, ended or expired. Use the original tab if still active.");
+    private IActionResult Ended() => Notice(401, "Pass unavailable. The request may have been declined, ended or expired. Use the original tab if still active. If you lost it, enter your team name, alias and rejoin code below.");
+
+    // Return the caller's own entries so a retry needs one action. The message never says which check failed.
+    private IActionResult Retry(int status, string message, string team, string alias)
+    {
+        if (team.Length <= 64) ViewData["Team"] = team;
+        if (alias.Length <= 24) ViewData["Alias"] = alias;
+        return Notice(status, message);
+    }
 
     private IActionResult Notice(int status, string message)
     {

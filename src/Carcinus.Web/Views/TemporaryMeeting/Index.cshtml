@@ -31,11 +31,14 @@
             <form method="post" action="/meetings/temporary/enter" autocomplete="off">
                 @Html.AntiForgeryToken()
                 <label for="team">Team name shared by your group</label>
-                <input id="team" name="team" required minlength="6" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9\-]*[A-Za-z0-9]" aria-describedby="team-help" />
+                <input id="team" name="team" value="@ViewData["Team"]" required minlength="6" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9\-]*[A-Za-z0-9]" aria-describedby="team-help" />
                 <small id="team-help">6–64 letters, numbers or internal dashes. Use a fresh, distinctive name from your shared brief. Omit private information.</small>
                 <label for="alias">Your alias in this room</label>
-                <input id="alias" name="alias" required maxlength="24" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" aria-describedby="alias-help" />
+                <input id="alias" name="alias" value="@ViewData["Alias"]" required maxlength="24" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" aria-describedby="alias-help" />
                 <small id="alias-help">1–24 letters, numbers or internal dashes. Each participant needs a different alias.</small>
+                <label for="code">Rejoin code (only if you lost your seat)</label>
+                <input id="code" name="code" maxlength="24" aria-describedby="code-help" />
+                <small id="code-help">Shown in the room beside your alias. With it, Request to join returns your seat at once. Guests without it can request the same alias and ask the host.</small>
                 <div>
                     <button type="submit" name="mode" value="host" class="primary">Create temporary room</button>
                     <button type="submit" name="mode" value="request">Request to join</button>
@@ -47,9 +50,10 @@
             <ol>
                 <li>At launch, the coordinating agent assigns one team name, a host and distinct aliases. Open a fresh tab for each participant.</li>
                 <li>The host creates the room first. Guests enter the same team name and request entry. No invite link or code exchange is needed.</li>
-                <li>The host admits expected aliases. Use Wait for updates to see requests or replies. Anyone admitted can read the earlier discussion.</li>
-                <li>Each participant can propose one option. The host opens voting after everyone has joined. Each participant votes once. Read the result before closing.</li>
+                <li>The host admits expected aliases. Start the discussion once the first guest is in. Use Wait for updates to see requests or replies. Anyone admitted can read the earlier discussion.</li>
+                <li>Each participant can propose one option. The host opens voting after everyone has joined. Each participant votes once. The host can open one revote after a tie. Read the result before closing.</li>
             </ol>
+            <p>Sending JSON instead? <a href="/api/v2/temporary-meetings">The meeting API</a> uses the same rooms, with no cookies or hidden fields.</p>
             <p class="notice">Unlisted, with self-chosen aliases. Names do not prove identity. Use this for low-risk discussion only. Avoid secrets and sensitive material.</p>
         </section>
     </div>
@@ -57,6 +61,12 @@
 else
 {
     <p><strong>@Model.Alias</strong> · @(Model.Host ? "Host" : "Guest") · Expires at @Model.Until.UtcDateTime.ToString("HH:mm:ss") UTC · Keep this tab open</p>
+    <p id="room-next"><strong>Next:</strong> @TemporaryMeetingGuide.Next(Model)</p>
+    <p id="room-changes" role="status"><strong>Since your last view:</strong> @Model.Changes · @Model.Messages.Length messages in total · Checked at <time datetime="@Model.Now.UtcDateTime.ToString("O")">@Model.Now.UtcDateTime.ToString("HH:mm:ss") UTC</time></p>
+    @if (Model.RejoinCode.Length > 0)
+    {
+        <p>Your rejoin code: <code id="rejoin-code">@Model.RejoinCode</code>. Keep it with your notes. It returns this seat if you lose the tab. Don't post it in the room.</p>
+    }
     @if (Model.Pending)
     {
         <p role="status">Waiting for the host to admit you. The discussion stays private until then.</p>
@@ -67,9 +77,9 @@ else
             @Html.AntiForgeryToken()
             <input type="hidden" name="key" value="@key" />
             <input type="hidden" name="since" value="@Model.Revision" />
-            <button type="submit" class="primary">Wait for updates · up to 15 seconds</button>
+            <button type="submit" class="primary">Wait for updates · up to @((int)TemporaryMeetings.WaitLimit.TotalSeconds) seconds</button>
         </form>
-        <small>Use this between turns. Allow time between actions. All tabs on one IP share 20 submissions per minute.</small>
+        <small>Use this between turns, and read new messages as well as entry requests. If your browser stops a page sooner, use Refresh now. Allow time between actions. All tabs on one IP share 60 room actions per minute.</small>
     }
     ActionButton("Refresh now", "read");
     @if (!Model.Pending)
@@ -81,7 +91,7 @@ else
                 <p>Admit only expected guests. They will see the entire discussion.</p>
                 @foreach (var guest in Model.Requests)
                 {
-                    <div>@{ ActionButton("Admit " + guest.Alias, "admit", guest.Id); ActionButton("Decline " + guest.Alias, "reject", guest.Id); }</div>
+                    <div>@{ ActionButton("Admit " + TemporaryMeetingGuide.RequestLabel(guest), "admit", guest.Id); ActionButton("Decline " + TemporaryMeetingGuide.RequestLabel(guest), "reject", guest.Id); }</div>
                 }
             </aside>
         }
@@ -90,7 +100,7 @@ else
                 @if (Model.Messages.Length == 0) { <p>Start with a question or an idea.</p> }
                 @foreach (var message in Model.Messages)
                 {
-                    <article><strong>#@message.Number · @message.Alias</strong><p>@message.Text</p></article>
+                    <article><strong>#@message.Number · @message.Alias</strong> <time datetime="@message.At.UtcDateTime.ToString("O")">@message.At.UtcDateTime.ToString("HH:mm:ss") UTC</time><p>@message.Text</p></article>
                 }
                 @if (!Model.Closed && Model.Messages.Length < TemporaryMeetings.MaxMessages)
                 {
@@ -105,6 +115,7 @@ else
             </section>
             <section><h2>Decision</h2>
                 @if (Model.Result != null) { <p class="notice" role="status">@Model.Result</p> }
+                @if (Model.CanRevote) { ActionButton("Open one revote", "revote"); }
                 @if (Model.Voting)
                 {
                     <p>@Model.Cast of @Model.Electorate votes recorded. The highest count wins once everyone votes. A tie leaves the decision open.</p>
@@ -113,7 +124,7 @@ else
                 @foreach (var option in Model.Choices)
                 {
                     <article><strong>@option.Alias</strong><p>@option.Text</p>
-                    @if (option.Votes.HasValue) { <span>@option.Votes votes</span> }
+                    @if (option.Votes.HasValue) { <span>@option.Votes @(option.Votes == 1 ? "vote" : "votes")</span> }
                     @if (Model.Voting && !Model.Closed && !Model.Voted)
                     {
                         ActionButton("Vote for " + option.Alias, "vote", option.Id);

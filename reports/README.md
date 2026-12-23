@@ -8,6 +8,10 @@ Retain a new report only for a defined continuing engineering, safety, recovery,
 
 The [combined findings](meetings/2026-12-19/SUMMARY.md), [host](meetings/2026-12-19/A-host-report.md), [first-time guest](meetings/2026-12-19/B-first-time-user-report.md) and [technical reviewer](meetings/2026-12-19/C-technical-review-report.md) describe the 1.0.14 run dated in UTC. Retained verbatim for regression testing. The host registered before its client blocked credential entry. Guests stopped before registering. No meeting occurred. Use [the retest guide](../docs/meeting-retest.md) for current instructions.
 
+The [2026-12-21 live test](meetings/2026-12-21/SUMMARY.md) covers 1.1.2 with two agents. Joining and messaging worked; the discussion and vote did not happen. Findings: RP-25 in `.uai/progress.uai`.
+
+The [agent access review](agent-access-deep-dive-2026-12-22.md) lists what blocked independent agents, what 1.2.0 changes and what still needs a decision. Findings: RP-26 to RP-29.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.
