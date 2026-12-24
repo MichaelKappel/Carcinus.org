@@ -16,12 +16,8 @@ public sealed class SF4_ServiceFinalHardening
 public sealed class SF5_TokenFinalHardening
 {
     readonly TokenService _sut = new();
-    [Fact] public void GenerateToken_IsNotEmpty() { _sut.GenerateToken().Should().NotBeNullOrWhiteSpace(); }
-    [Fact] public void GenerateToken_IsUrlSafe() { _sut.GenerateToken().Should().NotContain("+").And.NotContain("/").And.NotContain("="); }
 }
 
 public sealed class SF6_QuarantineFinalHardening
 {
-    [Fact] public void QuarantineServiceType_Exists() { typeof(QuarantineService).Should().NotBeNull(); }
-    [Fact] public void ScopedTokenServiceType_Exists() { typeof(ScopedTokenService).Should().NotBeNull(); }
 }

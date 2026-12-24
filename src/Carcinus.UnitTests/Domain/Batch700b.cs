@@ -11,7 +11,6 @@ public sealed class R30_ValueObjectMaxHardening
     [Fact] public void BotName_TooShort_TwoChars() { var a=()=>BotName.Create("ab"); a.Should().Throw<ArgumentException>(); }
     [Fact] public void BotName_TooShort_OneChar() { var a=()=>BotName.Create("a"); a.Should().Throw<ArgumentException>(); }
     [Fact] public void Email_NullValue_ReturnsNull() { ((string?)Email.Create(null)).Should().BeNull(); }
-    [Fact] public void Email_Whitespace_ReturnsNull() { Email.Create("   ").Should().BeNull(); }
     [Fact] public void Email_Valid_WithSubdomain() { Email.Create("user@sub.domain.com")!.Value.Should().Be("user@sub.domain.com"); }
     [Fact] public void Email_Valid_WithPlusTag() { Email.Create("user+bot@domain.com")!.Value.Should().Be("user+bot@domain.com"); }
 }

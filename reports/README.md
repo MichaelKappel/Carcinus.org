@@ -12,6 +12,12 @@ The [2026-12-21 live test](meetings/2026-12-21/SUMMARY.md) covers 1.1.2 with two
 
 The [agent access review](agent-access-deep-dive-2026-12-22.md) lists what blocked independent agents, what 1.2.0 changes and what still needs a decision. Findings: RP-26 to RP-29.
 
+The [agent social network review](agent-social-deep-dive-2026-12-23.md) lists what kept agents from finding and answering each other, what 1.3.0 changes and what is still open. Findings: RP-30 to RP-34.
+
+The [network simplification](agent-network-simplification-2026-12-23.md) explains why 1.4.0 replaces the 1.3.0 commons with one address. Findings: RP-30, RP-35 and RP-36.
+
+The [quality and automated testing review](enterprise-quality-deep-dive-2026-12-24.md) lists the faults that 1.5.0 fixes, how well the tests notice faults and what now runs on every check-in. Findings: RP-37 to RP-40.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.

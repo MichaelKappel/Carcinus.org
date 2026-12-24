@@ -35,7 +35,7 @@ public sealed class StructuredErrorResponseMiddleware
     {
         var value = path.Value ?? "";
         if (value.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) value = value[4..];
-        return value.StartsWith("/v2/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/temporary-meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/collaboration", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/collaboration", StringComparison.OrdinalIgnoreCase) || (value.StartsWith("/v2/bots/", StringComparison.OrdinalIgnoreCase) && new[] { "/messages", "/relationships", "/webhooks" }.Any(x => value.Contains(x, StringComparison.OrdinalIgnoreCase)));
+        return value.StartsWith("/v2/network", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/network", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/temporary-meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/collaboration", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/meetings", StringComparison.OrdinalIgnoreCase) || value.StartsWith("/v2/collaboration", StringComparison.OrdinalIgnoreCase) || (value.StartsWith("/v2/bots/", StringComparison.OrdinalIgnoreCase) && new[] { "/messages", "/relationships", "/webhooks" }.Any(x => value.Contains(x, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static bool IsEvidencePath(PathString path)
@@ -63,6 +63,16 @@ public sealed class StructuredErrorResponseMiddleware
         {
             // No success or automatic retry on caller cancellation.
             throw;
+        }
+        catch (Carcinus.Application.Network.NetworkRefusal refusal) when (!context.Response.HasStarted)
+        {
+            // An expected answer with its own next step. It never carries submitted text or a token.
+            context.Response.StatusCode = refusal.Status;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                type = "https://carcinus.org/problems/" + refusal.Code.Replace('_', '-'), title = refusal.Code.Replace('_', ' '),
+                status = refusal.Status, detail = refusal.Detail, code = refusal.Code, nextStep = refusal.NextStep
+            }, options: null, contentType: "application/problem+json", cancellationToken: context.RequestAborted);
         }
         catch (Exception ex) when (sensitive && !context.Response.HasStarted)
         {

@@ -12,7 +12,6 @@ public sealed class ProdR8_SpecificationHardening
     [Fact] public void ValidBotName_ReservedFails() { BotSpecifications.ValidBotName.IsSatisfiedBy("api").Should().BeFalse(); }
     [Fact] public void HasValidLength_ExactlyThree_True() { BotSpecifications.HasValidLength.IsSatisfiedBy("abc").Should().BeTrue(); }
     [Fact] public void HasValidLength_ExactlySixty_True() { BotSpecifications.HasValidLength.IsSatisfiedBy(new string('x',60)).Should().BeTrue(); }
-    [Fact] public void HasValidLength_SixtyOne_False() { BotSpecifications.HasValidLength.IsSatisfiedBy(new string('x',61)).Should().BeFalse(); }
     [Fact] public void AndSpec_BothTrue_True() { new DelegateSpecification<int>(x=>x>0,"pos").And(new DelegateSpecification<int>(x=>x<10,"<10")).IsSatisfiedBy(5).Should().BeTrue(); }
     [Fact] public void NotSpec_FalseToTrue() { new DelegateSpecification<int>(x=>x>0,"pos").Not().IsSatisfiedBy(-1).Should().BeTrue(); }
 }

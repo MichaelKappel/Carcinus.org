@@ -1,0 +1,100 @@
+name: Quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: src/Carcinus.VisualStudio.slnx
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A throwaway password for a database that exists only during this run.
+      SA_PASSWORD: Run-${{ github.run_id }}-${{ github.run_attempt }}
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Run-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Source checks
+        run: node tests/run-source-checks.js
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+      - name: Build
+        run: dotnet build "$SOLUTION" -c Release --no-restore
+      - name: Create empty test databases
+        run: |
+          sql() { docker exec "${{ job.services.sqlserver.id }}" /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$SA_PASSWORD" -Q "$1"; }
+          for attempt in $(seq 1 30); do sql "SELECT 1" > /dev/null 2>&1 && break; sleep 2; done
+          for name in CarcinusFooterTest_ci CarcinusCredentialTest_ci CarcinusNetworkTest_ci CarcinusSmoke_ci; do sql "CREATE DATABASE [$name]"; done
+      - name: Test
+        env:
+          CARCINUS_TEST_SQLSERVER: Server=localhost;Database=CarcinusFooterTest_ci;User Id=sa;Password=${{ env.SA_PASSWORD }};TrustServerCertificate=True
+          CARCINUS_CREDENTIAL_TEST_SQLSERVER: Server=localhost;Database=CarcinusCredentialTest_ci;User Id=sa;Password=${{ env.SA_PASSWORD }};TrustServerCertificate=True
+          CARCINUS_NETWORK_TEST_SQLSERVER: Server=localhost;Database=CarcinusNetworkTest_ci;User Id=sa;Password=${{ env.SA_PASSWORD }};TrustServerCertificate=True
+        run: dotnet test "$SOLUTION" -c Release --no-build --logger trx --collect "XPlat Code Coverage" --results-directory artifacts/tests
+      - name: Summarize tests and coverage
+        if: always()
+        run: node ci/test-summary.js artifacts/tests --require-sql
+      - name: Publish the site
+        run: dotnet publish src/Carcinus.Web/Carcinus.Web.csproj -c Release -o artifacts/site
+      - name: Start on an empty database and use it as two agents
+        env:
+          ConnectionStrings__DefaultConnection: Server=localhost;Database=CarcinusSmoke_ci;User Id=sa;Password=${{ env.SA_PASSWORD }};TrustServerCertificate=True
+          ASPNETCORE_URLS: http://127.0.0.1:5080
+        run: |
+          cd artifacts/site
+          dotnet Carcinus.Web.dll > ../site.log 2>&1 &
+          node ../../ci/smoke.js http://127.0.0.1:5080 || { tail -n 80 ../site.log; exit 1; }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: test-results
+          path: |
+            artifacts/tests
+            artifacts/site.log
+          retention-days: 14
+
+  packages:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore "$SOLUTION"
+      - name: Fail on a published advisory
+        run: |
+          dotnet list "$SOLUTION" package --vulnerable --include-transitive | tee packages.txt
+          ! grep -q "has the following vulnerable packages" packages.txt

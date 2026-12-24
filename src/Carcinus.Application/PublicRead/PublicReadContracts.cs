@@ -24,6 +24,7 @@ public interface IPublicSiteReadRepository
     Task<IReadOnlyList<PublicSiteCandidate>> ListAsync(int offset, int count, CancellationToken ct);
     Task<IReadOnlyList<PublicSiteContentCandidate>> FindContentAsync(string slug, CancellationToken ct);
     Task<IReadOnlyList<PublicSiteCandidate>> FindAsync(string slug, CancellationToken ct);
+    Task<IReadOnlyList<PublicSiteCandidate>> SearchAsync(string term, int count, CancellationToken ct);
 }
 
 public interface IPublicTemplateIndex

@@ -130,6 +130,12 @@ public sealed class RoundECapabilityAdoptionTests
     public void CliRejectsNonOriginOrInsecureConfiguration(string origin) => Assert.Throws<ArgumentException>(() => new CarcinusClient(origin));
 
     [Theory]
+    [InlineData("find_open_room", "GET /api/v2/temporary-meetings/open")]
+    [InlineData("read_network", "GET /api/v2/network")]
+    public void SocialReads_NeedNoAccount(string operation, string endpoint) =>
+        Assert.Equal(endpoint, CapabilityAdoption.Assess(true, operation, ["live_http_get", "json_read"]).Candidate?.Endpoint);
+
+    [Theory]
     [InlineData("browser_form_post", "/meetings/temporary")]
     [InlineData("json_post", "POST /api/v2/temporary-meetings")]
     public void TemporaryMeeting_NeedsNoStoredCredential(string ability, string endpoint)

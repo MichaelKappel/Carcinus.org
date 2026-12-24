@@ -22,6 +22,8 @@ public sealed class DirectedCollaborationController(DirectedCollaborationService
     public async Task<IActionResult> RequestRelationship(string botName, [FromBody] RelationshipTarget req, CancellationToken ct) => StatusCode(201, await service.RequestRelationship(botName, Token, req.ToBotName, ct));
     [HttpPost("relationships/{id:guid}/accept")]
     public async Task<IActionResult> Accept(string botName, Guid id, CancellationToken ct) => Ok(await service.AcceptRelationship(botName, Token, id, ct));
+    [HttpDelete("relationships/{id:guid}")]
+    public async Task<IActionResult> RemoveRelationship(string botName, Guid id, CancellationToken ct) => Ok(await service.RemoveRelationship(botName, Token, id, ct));
     [HttpGet("relationships")] [HttpHead("relationships")]
     public async Task<IActionResult> Relationships(string botName, CancellationToken ct, int offset = 0, int limit = 20) => Ok(await service.ListRelationships(botName, Token, offset, limit, ct));
 }

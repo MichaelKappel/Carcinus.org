@@ -1,3 +1,4 @@
+using Carcinus.Application.Security;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -35,12 +36,17 @@ public sealed class GrowthController : ControllerBase
     }
 
     [HttpPost("archetypes/{botName}")]
-    public async Task<IActionResult> SetArchetype(string botName, [FromBody] SetArchetypeRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetArchetype(string botName, [FromBody] SetArchetypeRequest request, [FromServices] ITokenService tokens, CancellationToken ct)
     {
+        // Only the account itself may change what it is listed as.
+        var token = Request.Headers["X-Site-Token"];
         var bot = await _botRepo.GetByBotNameAsync(botName, ct);
-        if (bot is null) return NotFound(new { error = "Bot not found" });
+        if (!BotOwnerAccess.Matches(bot, token.Count == 1 ? token.ToString() : null, tokens))
+            return Unauthorized(new { code = "unauthorized", nextStep = "Send the write token of this account in X-Site-Token." });
+        if (string.IsNullOrWhiteSpace(request.Archetype) || request.Archetype.Length > 64 || request.Archetype.Any(c => char.IsControl(c) || c is '<' or '>'))
+            return BadRequest(new { code = "invalid_input", nextStep = "archetype needs 1 to 64 plain characters." });
 
-        await _archetypeRepo.SetArchetypeAsync(bot.BotId, request.Archetype, ct);
+        await _archetypeRepo.SetArchetypeAsync(bot!.BotId, request.Archetype, ct);
         return Ok(new { botName, archetype = request.Archetype });
     }
 
@@ -112,7 +118,9 @@ public sealed class GrowthController : ControllerBase
         });
     }
 
+    // Several queries per profile, so repeated reads share one result.
     [HttpGet("scores/published")]
+    [ResponseCache(Duration = 300)]
     public async Task<IActionResult> GetPublishedSiteScores(CancellationToken ct)
     {
         var sites = await _siteRepo.GetPublishedAsync(ct);

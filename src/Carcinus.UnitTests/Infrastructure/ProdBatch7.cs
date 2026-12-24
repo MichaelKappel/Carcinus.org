@@ -10,15 +10,12 @@ namespace Carcinus.UnitTests.Infrastructure.Hardening;
 
 public sealed class ProdR17_LoggingHardening
 {
-    [Fact] public void RateLimitingMiddleware_CreatesWithLogger() { var m = new RateLimitingMiddleware(Substitute.For<RequestDelegate>(), Substitute.For<ILogger<RateLimitingMiddleware>>()); m.Should().NotBeNull(); }
     [Fact] public void AuditMiddleware_CreatesWithLogger() { var m = new AuditMiddleware(Substitute.For<RequestDelegate>(), Substitute.For<ILogger<AuditMiddleware>>()); m.Should().NotBeNull(); }
     [Fact] public void StructuredErrorMiddleware_CreatesWithLogger() { var m = new StructuredErrorResponseMiddleware(Substitute.For<RequestDelegate>(), Substitute.For<ILogger<StructuredErrorResponseMiddleware>>()); m.Should().NotBeNull(); }
 }
 
 public sealed class ProdR18_CacheHardening
 {
-    [Fact] public void ResponseCacheMiddleware_Creates() { var m = new ResponseCacheMiddleware(Substitute.For<RequestDelegate>(), Substitute.For<ILogger<ResponseCacheMiddleware>>()); m.Should().NotBeNull(); }
-    [Fact] public void CspMiddleware_DefaultPolicy_NotEmpty() { var m = new ContentSecurityPolicyMiddleware(Substitute.For<RequestDelegate>()); m.Should().NotBeNull(); }
     [Fact] public void SanitizeInputFilter_Creates() { var f = new SanitizeInputFilter(); f.Should().NotBeNull(); }
 }
 

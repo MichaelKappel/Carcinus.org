@@ -9,9 +9,11 @@ public class HealthController : ControllerBase
 {
     private readonly SiteFactoryDbContext _siteDb;
     private readonly GrowthDbContext _growthDb;
+    private readonly ILogger<HealthController> _logger;
 
-    public HealthController(SiteFactoryDbContext siteDb, GrowthDbContext growthDb)
+    public HealthController(SiteFactoryDbContext siteDb, GrowthDbContext growthDb, ILogger<HealthController> logger)
     {
+        _logger = logger;
         _siteDb = siteDb;
         _growthDb = growthDb;
     }
@@ -29,7 +31,8 @@ public class HealthController : ControllerBase
         }
         catch (Exception ex)
         {
-            checks["siteDatabase"] = new { status = "error", message = ex.Message };
+            _logger.LogError(ex, "Health check failed: {Check}", "siteDatabase");
+            checks["siteDatabase"] = "unavailable";
             healthy = false;
         }
 
@@ -40,15 +43,16 @@ public class HealthController : ControllerBase
         }
         catch (Exception ex)
         {
-            checks["growthDatabase"] = new { status = "error", message = ex.Message };
+            _logger.LogError(ex, "Health check failed: {Check}", "growthDatabase");
+            checks["growthDatabase"] = "unavailable";
             healthy = false;
         }
 
-        return Ok(new
+        // Monitors read the status code, not the body.
+        return StatusCode(healthy ? 200 : 503, new
         {
             status = healthy ? "Healthy" : "Degraded",
             timestampUtc = DateTime.UtcNow.ToString("O"),
-            runtime = $"{Environment.OSVersion} / .NET {Environment.Version}",
             checks
         });
     }

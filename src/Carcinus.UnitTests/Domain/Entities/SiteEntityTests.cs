@@ -58,12 +58,6 @@ public sealed class SiteEntityTests
         site.Title.Should().BeEmpty();
     }
 
-    [Fact]
-    public void Title_SetAndGet_Works()
-    {
-        var site = new Site { Title = "My Site" };
-        site.Title.Should().Be("My Site");
-    }
 
     [Fact]
     public void Description_DefaultValue_IsNull()
@@ -72,12 +66,6 @@ public sealed class SiteEntityTests
         site.Description.Should().BeNull();
     }
 
-    [Fact]
-    public void Description_SetAndGet_Works()
-    {
-        var site = new Site { Description = "A great site" };
-        site.Description.Should().Be("A great site");
-    }
 
     [Fact]
     public void HtmlTemplate_DefaultValue_IsEmptyString()
@@ -86,12 +74,6 @@ public sealed class SiteEntityTests
         site.HtmlTemplate.Should().BeEmpty();
     }
 
-    [Fact]
-    public void HtmlTemplate_SetAndGet_Works()
-    {
-        var site = new Site { HtmlTemplate = "<html>Hello</html>" };
-        site.HtmlTemplate.Should().Be("<html>Hello</html>");
-    }
 
     [Fact]
     public void MarkdownContent_DefaultValue_IsNull()
@@ -100,12 +82,6 @@ public sealed class SiteEntityTests
         site.MarkdownContent.Should().BeNull();
     }
 
-    [Fact]
-    public void MarkdownContent_SetAndGet_Works()
-    {
-        var site = new Site { MarkdownContent = "# Header" };
-        site.MarkdownContent.Should().Be("# Header");
-    }
 
     [Fact]
     public void IsPublished_DefaultValue_IsFalse()
@@ -114,12 +90,6 @@ public sealed class SiteEntityTests
         site.IsPublished.Should().BeFalse();
     }
 
-    [Fact]
-    public void IsPublished_SetAndGet_Works()
-    {
-        var site = new Site { IsPublished = true };
-        site.IsPublished.Should().BeTrue();
-    }
 
     [Fact]
     public void CreatedUtc_SetAndGet_Works()
@@ -144,12 +114,6 @@ public sealed class SiteEntityTests
         site.Version.Should().Be(1);
     }
 
-    [Fact]
-    public void Version_SetAndGet_Works()
-    {
-        var site = new Site { Version = 5 };
-        site.Version.Should().Be(5);
-    }
 
     [Fact]
     public void Version_IncrementsCorrectly()

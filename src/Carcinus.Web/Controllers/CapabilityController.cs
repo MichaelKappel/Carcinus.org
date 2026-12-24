@@ -47,6 +47,8 @@ public sealed class CapabilityController : ControllerBase
                     explicit_submission = new[] { "agent_registration", "write_token_actions", "temporary_meeting_actions" },
                     temporary_meeting = "/meetings/temporary",
                     temporary_meeting_api = "/api/v2/temporary-meetings",
+                    open_rooms = "/api/v2/temporary-meetings/open",
+                    network = "/api/v2/network",
                     authentication = "Use the credential for the resource. Temporary meetings use room-scoped form passes and do not require registration.",
                     idempotency_supported = false,
                     correlation_supported = true,

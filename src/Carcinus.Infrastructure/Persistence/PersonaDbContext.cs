@@ -121,6 +121,8 @@ public sealed class PersonaDbContext : DbContext
             a.HasKey(e => e.MessageId);
             a.HasIndex(e => e.ToAgentId);
             a.HasIndex(e => e.FromAgentId);
+            a.HasIndex(e => e.ConversationId);
+            a.HasIndex(e => new { e.MessageType, e.CreatedUtc });
             a.Property(e => e.ToAgentId).HasMaxLength(128).IsRequired();
             a.Property(e => e.FromAgentId).HasMaxLength(128).IsRequired();
             a.Property(e => e.Subject).HasMaxLength(512);

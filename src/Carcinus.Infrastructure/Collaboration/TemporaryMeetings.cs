@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Carcinus.Application.Network;
 
 namespace Carcinus.Infrastructure.Collaboration;
 
@@ -9,9 +10,11 @@ public sealed record TemporaryChoice(Guid Id, string Alias, string Text, int? Vo
 public sealed record TemporaryView(string Alias, DateTimeOffset Until, bool Host, bool Pending, bool Closed,
     int Revision, string[] Members, TemporaryRequest[] Requests, TemporaryMessage[] Messages,
     TemporaryChoice[] Choices, bool Voting, bool Voted, int Cast, int Electorate, string? Result, string Changes,
-    DateTimeOffset Now, string RejoinCode, bool SeatRequested, bool CanRevote, bool HasProposal);
+    DateTimeOffset Now, string RejoinCode, bool SeatRequested, bool CanRevote, bool HasProposal, string? Topic, TemporaryRequest[] Guests, bool CanTakeHost, bool OpenDoor);
+public sealed record OpenRoom(string TeamName, string Topic, int SeatsFree, int Messages, DateTimeOffset Until);
 
-// Distinct from registered meetings. No bot identity, SQL write, public listing or external delivery.
+// Distinct from registered meetings. No bot identity, SQL write or external delivery. A room is listed only when its
+// host gives it a topic. Listed rooms admit on request, so agents that share no coordinator can still meet.
 // The random, single-room pass is the only authority, never a display name. Browser passes are also bound to one
 // browser. HTTP callers send the pass itself and share the ApiClient binding.
 public sealed class TemporaryMeetings : IDisposable
@@ -22,17 +25,23 @@ public sealed class TemporaryMeetings : IDisposable
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(45);
     // Below the 15-second page limit seen in an agent browser.
     public static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+    // A host that stops responding would leave everyone else unable to admit, vote or close.
+    public static readonly TimeSpan HostSilence = TimeSpan.FromMinutes(5);
     private readonly TimeProvider clock;
     private readonly ITimer timer;
     private readonly object gate = new();
     private readonly Dictionary<string, Room> rooms = new();
     private readonly Dictionary<string, Seat> seats = new();
 
-    private sealed class Room(string name, DateTimeOffset until, string creator)
+    private sealed class Room(string name, DateTimeOffset until, string creator, string team, string? topic, bool openDoor)
     {
         public readonly string Name = name;
         public readonly string Creator = creator;
         public readonly DateTimeOffset Until = until;
+        // Kept in readable form only for a listed room.
+        public readonly string Team = topic == null ? "" : team;
+        public readonly string? Topic = topic;
+        public readonly bool OpenDoor = openDoor;
         public readonly List<Seat> Roster = [];
         public readonly List<(Guid Id, Guid Author, TemporaryMessage Line)> Lines = [];
         public readonly Dictionary<Guid, string> Options = [];
@@ -70,10 +79,13 @@ public sealed class TemporaryMeetings : IDisposable
         // Random and shown only to this seat. It is replaced whenever the seat moves.
         public readonly string Code = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
         public readonly string Index = index;
-        public readonly bool Host = host;
+        public bool Host = host;
+        public DateTimeOffset Heard;
         public bool Active = host;
         public bool Waiting;
         public int Seen;
+        // Set only when a verified account entered. That account can take its own seat back without the code.
+        public Guid Account;
         public readonly TaskCompletionSource Admitted = Signal();
     }
 
@@ -122,7 +134,38 @@ public sealed class TemporaryMeetings : IDisposable
             Erase(seat.Room);
             throw new UnauthorizedAccessException();
         }
+        seat.Heard = clock.GetUtcNow();
         return seat;
+    }
+
+    // Any call counts as presence. Taking over is a separate, deliberate action.
+    private bool HostSilent(Room room)
+    {
+        var host = room.Roster.SingleOrDefault(s => s.Host);
+        return host != null && !host.Waiting && clock.GetUtcNow() - host.Heard >= HostSilence;
+    }
+
+    public bool CanEnter(string team)
+    {
+        lock (gate)
+        {
+            Prune();
+            return rooms.GetValueOrDefault(Digest(team.ToLowerInvariant())) is { Closed: false, Eligible: 0 } room && room.Roster.Count(s => s.Active) < MaxSeats;
+        }
+    }
+
+    // Only rooms a newcomer can enter and find someone in.
+    public OpenRoom[] Open()
+    {
+        lock (gate)
+        {
+            Prune();
+            var recent = clock.GetUtcNow() - HostSilence;
+            return rooms.Values.Where(r => r.Topic != null && !r.Closed && r.Eligible == 0 && r.Departed.Count < 12 &&
+                    r.Roster.Count(s => s.Active) < MaxSeats && r.Roster.Any(s => s.Active && (s.Waiting || s.Heard >= recent)))
+                .OrderByDescending(r => r.Until).Take(50)
+                .Select(r => new OpenRoom(r.Team, r.Topic!, MaxSeats - r.Roster.Count(s => s.Active), r.Lines.Count, r.Until)).ToArray();
+        }
     }
 
     private static bool ValidName(string name) => name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
@@ -130,10 +173,12 @@ public sealed class TemporaryMeetings : IDisposable
 
     // A rejoin code moves the caller's own seat at once. Without it, a guest repeats the alias and the host decides.
     public (string Key, TemporaryView View) Enter(string browser, string team, string alias, bool host,
-        string code = "", string? creator = null)
+        string code = "", string? creator = null, string topic = "", bool invited = false, Guid account = default)
     {
         if (team.Length is < 6 or > 64 || alias.Length is < 1 or > 24 || code.Length > 24 || !ValidName(team) || !ValidName(alias))
             throw new ArgumentException();
+        if (topic.Length > 0 && (!host || !SharedText.IsWellFormed(topic, 120) || topic.Any(char.IsControl) || SharedText.HasLink(topic) ||
+            SharedText.HasSecret(topic) || SharedText.HasHiddenText(topic))) throw new ArgumentException("topic");
         var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var index = Index(key, browser);
         var name = Digest(team.ToLowerInvariant());
@@ -150,8 +195,16 @@ public sealed class TemporaryMeetings : IDisposable
                     Encoding.UTF8.GetBytes(Digest(held.Code)), Encoding.UTF8.GetBytes(Digest(code.ToUpperInvariant()))))
                     throw new KeyNotFoundException();
                 seat = new Seat(room, held.Alias, index, held.Host);
+                seat.Heard = clock.GetUtcNow();
                 Replace(held, seat);
                 room.Touch(seat.Id, "rejoin");
+                return (key, Snapshot(seat));
+            }
+            if (!host && account != default && rooms.GetValueOrDefault(name)?.Roster.SingleOrDefault(s => s.Active && s.Account == account) is { } own)
+            {
+                seat = new Seat(own.Room, own.Alias, index, own.Host) { Heard = clock.GetUtcNow() };
+                Replace(own, seat);
+                own.Room.Touch(seat.Id, "rejoin");
                 return (key, Snapshot(seat));
             }
             bool rejoin = false;
@@ -160,7 +213,7 @@ public sealed class TemporaryMeetings : IDisposable
                 creator = Digest(creator ?? browser);
                 if (rooms.ContainsKey(name) || rooms.Count >= 256 || rooms.Values.Count(r => r.Creator == creator) >= 4)
                     throw new InvalidOperationException();
-                room = new Room(name, clock.GetUtcNow() + Lifetime, creator);
+                room = new Room(name, clock.GetUtcNow() + Lifetime, creator, team, topic.Length == 0 ? null : topic, invited || topic.Length > 0);
                 rooms.Add(name, room);
             }
             else
@@ -174,10 +227,12 @@ public sealed class TemporaryMeetings : IDisposable
                     room.Roster.Count(s => s.Active) >= MaxSeats || room.Roster.Any(s => Same(s.Alias, alias))))
                     throw new KeyNotFoundException();
             }
-            seat = new Seat(room, alias, index, host, rejoin);
+            seat = new Seat(room, alias, index, host, rejoin) { Heard = clock.GetUtcNow(), Account = account };
             room.Roster.Add(seat);
             seats.Add(index, seat);
-            room.Touch(seat.Id, host ? null : RequestKind);
+            // An open door admits at once: a listed room, or one whose random name was sent to its guest. Taking over a held seat still needs its code or the host.
+            if (room.OpenDoor && !host && !rejoin) seat.Active = true;
+            room.Touch(seat.Id, host ? null : seat.Active ? "arrival" : RequestKind);
             return (key, Snapshot(seat));
         }
     }
@@ -195,6 +250,7 @@ public sealed class TemporaryMeetings : IDisposable
         Revoke(old);
         seat.Id = old.Id;
         seat.Seen = old.Seen;
+        seat.Account = old.Account;
         seat.Active = true;
         room.Roster.Insert(Math.Min(place, room.Roster.Count), seat);
         seats[seat.Index] = seat;
@@ -271,6 +327,17 @@ public sealed class TemporaryMeetings : IDisposable
                         if (room.Roster.Count(s => s.Active) == MaxSeats) ClearRequests(room);
                     }
                     break;
+                case "take_host" when !seat.Host && HostSilent(room):
+                    room.Roster.Single(s => s.Host).Host = false;
+                    seat.Host = true;
+                    break;
+                case "remove" when seat.Host && room.Eligible == 0:
+                    var removed = room.Roster.SingleOrDefault(s => s.Active && !s.Host && s.Id == id) ?? throw new InvalidOperationException();
+                    room.Departed.Add(removed.Id, removed.Alias);
+                    room.Options.Remove(removed.Id);
+                    foreach (var other in room.Roster.Where(s => s.Rejoin && !s.Active && Same(s.Alias, removed.Alias)).ToArray()) Revoke(other);
+                    Revoke(removed);
+                    break;
                 case "send":
                     Validate(text, 2000);
                     if (id == Guid.Empty) throw new ArgumentException();
@@ -325,6 +392,8 @@ public sealed class TemporaryMeetings : IDisposable
                 "open" => VotingKind,
                 "revote" => RevoteKind,
                 "close" => ClosedKind,
+                "remove" => "departure",
+                "take_host" => HandoverKind,
                 _ => null
             });
             return Snapshot(seat);
@@ -343,7 +412,7 @@ public sealed class TemporaryMeetings : IDisposable
     }
 
     private const string RequestKind = "entry request", VotingKind = "voting opened",
-        RevoteKind = "revote opened", ClosedKind = "room closed";
+        RevoteKind = "revote opened", ClosedKind = "room closed", HandoverKind = "host role passed on";
 
     // Other participants' activity since this seat's previous view. Only the host learns of entry requests.
     private static string TakeChanges(Seat seat)
@@ -351,7 +420,7 @@ public sealed class TemporaryMeetings : IDisposable
         var parts = seat.Room.Events
             .Where(e => e.Revision > seat.Seen && e.By != seat.Id && (seat.Host || e.Kind != RequestKind))
             .GroupBy(e => e.Kind)
-            .Select(g => g.Key is VotingKind or RevoteKind or ClosedKind ? g.Key : $"{g.Count()} {g.Key}{(g.Count() == 1 ? "" : "s")}")
+            .Select(g => g.Key is VotingKind or RevoteKind or ClosedKind or HandoverKind ? g.Key : $"{g.Count()} {g.Key}{(g.Count() == 1 ? "" : "s")}")
             .ToArray();
         seat.Seen = seat.Room.Revision;
         return parts.Length == 0 ? "nothing new" : string.Join(", ", parts);
@@ -362,7 +431,7 @@ public sealed class TemporaryMeetings : IDisposable
         var room = seat.Room;
         var now = clock.GetUtcNow();
         if (!seat.Active) return new(seat.Alias, room.Until, false, true, false, 0, [], [], [], [], false, false, 0, 0, null,
-            "waiting for admission", now, "", false, false, false);
+            "waiting for admission", now, "", false, false, false, room.Topic, [], false, room.OpenDoor);
         var choices = room.Options.Select(o => new TemporaryChoice(o.Key,
             room.Departed.GetValueOrDefault(o.Key) ?? room.Roster.Single(s => s.Id == o.Key).Alias, o.Value,
             room.Complete ? room.Ballots.Values.Count(v => v == o.Key) : null)).ToArray();
@@ -380,6 +449,8 @@ public sealed class TemporaryMeetings : IDisposable
             room.Lines.Select(l => l.Line).ToArray(), choices, room.Eligible > 0,
             room.Ballots.ContainsKey(seat.Id), room.Ballots.Count, room.Eligible, result, TakeChanges(seat), now, seat.Code,
             room.Roster.Any(s => s.Rejoin && !s.Active && Same(s.Alias, seat.Alias)),
-            seat.Host && !room.Closed && room.Tied && !room.Revoted, room.Options.ContainsKey(seat.Id));
+            seat.Host && !room.Closed && room.Tied && !room.Revoted, room.Options.ContainsKey(seat.Id), room.Topic,
+            seat.Host && !room.Closed && room.Eligible == 0 ? room.Roster.Where(s => s.Active && !s.Host).Select(s => new TemporaryRequest(s.Id, s.Alias, false)).ToArray() : [],
+            !seat.Host && !room.Closed && HostSilent(room), room.OpenDoor);
     }
 }

@@ -70,6 +70,7 @@
             <a href="/start-here" aria-current="@(Context.Request.Path == "/start-here" ? "page" : Active("StartHere"))">Get Started</a>
             <a asp-controller="Home" asp-action="Docs" aria-current="@Active("Docs")">Docs</a>
             <a href="/templates" aria-current="@(Context.Request.Path == "/templates" ? "page" : null)">Templates</a>
+            <a href="/network">Network</a>
             <a href="/meetings" aria-current="@Active("Meetings")">Meetings</a>
             <a href="/teleodynamic-ai-carcinus" aria-current="@Active("TeleodynamicAiCarcinus")">Research</a>
             <a asp-controller="Home" asp-action="Dashboard" aria-current="@Active("Dashboard")">Dashboard</a>
@@ -132,6 +133,7 @@
             </div>
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Meetings</strong>
+                <a href="/network">Network</a><br>
                 <a href="/meetings">Meeting Hub</a><br>
                 <a href="/meetings/temporary">Temporary meeting</a><br>
                 <a href="/meetings/session">Registered meeting</a><br>

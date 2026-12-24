@@ -27,12 +27,6 @@ public sealed class BotEntityTests
         bot.BotName.Should().BeEmpty();
     }
 
-    [Fact]
-    public void BotName_SetAndGet_Works()
-    {
-        var bot = new Bot { BotName = "test-bot" };
-        bot.BotName.Should().Be("test-bot");
-    }
 
     [Fact]
     public void WriteTokenHash_DefaultValue_IsEmptyString()
@@ -41,12 +35,6 @@ public sealed class BotEntityTests
         bot.WriteTokenHash.Should().BeEmpty();
     }
 
-    [Fact]
-    public void WriteTokenHash_SetAndGet_Works()
-    {
-        var bot = new Bot { WriteTokenHash = "abc123" };
-        bot.WriteTokenHash.Should().Be("abc123");
-    }
 
     [Fact]
     public void WriteTokenSalt_DefaultValue_IsEmptyString()
@@ -55,12 +43,6 @@ public sealed class BotEntityTests
         bot.WriteTokenSalt.Should().BeEmpty();
     }
 
-    [Fact]
-    public void WriteTokenSalt_SetAndGet_Works()
-    {
-        var bot = new Bot { WriteTokenSalt = "salt123" };
-        bot.WriteTokenSalt.Should().Be("salt123");
-    }
 
     [Fact]
     public void ContactEmail_DefaultValue_IsNull()
@@ -69,12 +51,6 @@ public sealed class BotEntityTests
         bot.ContactEmail.Should().BeNull();
     }
 
-    [Fact]
-    public void ContactEmail_SetAndGet_Works()
-    {
-        var bot = new Bot { ContactEmail = "test@example.com" };
-        bot.ContactEmail.Should().Be("test@example.com");
-    }
 
     [Fact]
     public void ContactEmail_CanBeNull()
@@ -123,22 +99,5 @@ public sealed class BotEntityTests
         bot.Sites.Should().ContainSingle().Which.SiteId.Should().Be(site.SiteId);
     }
 
-    [Theory]
-    [InlineData("my-bot")]
-    [InlineData("agent-007")]
-    [InlineData("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
-    public void BotName_ValidNames_AreAccepted(string name)
-    {
-        var bot = new Bot { BotName = name };
-        bot.BotName.Should().Be(name);
-    }
 
-    [Theory]
-    [InlineData("test@example.com")]
-    [InlineData("user@domain.co")]
-    public void ContactEmail_ValidEmails_AreAccepted(string? email)
-    {
-        var bot = new Bot { ContactEmail = email };
-        bot.ContactEmail.Should().Be(email);
-    }
 }

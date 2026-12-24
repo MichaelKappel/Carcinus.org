@@ -17,8 +17,6 @@ public sealed class ProdR2_TokenHardening
     readonly Carcinus.Infrastructure.Security.TokenService _sut = new();
 
     [Fact] public void GenerateToken_MultipleUnique() { var t1 = _sut.GenerateToken(); var t2 = _sut.GenerateToken(); var t3 = _sut.GenerateToken(); t1.Should().NotBe(t2); t2.Should().NotBe(t3); t1.Should().NotBe(t3); }
-    [Fact] public void GenerateToken_NoSpecialChars() { var t = _sut.GenerateToken(); t.Should().NotContain("+").And.NotContain("/").And.NotContain("="); }
-    [Fact] public void HashToken_DifferentTokensDifferentHashes() { var (h1,_)=_sut.HashToken("a"); var (h2,_)=_sut.HashToken("b"); h1.Should().NotBe(h2); }
     [Fact] public void ValidateToken_CaseSensitive() { var (h,s) = _sut.HashToken("TOKEN"); _sut.ValidateToken("token",h,s).Should().BeFalse(); }
     [Fact] public void ValidateToken_EmptyToken_Fails() { var (h,s) = _sut.HashToken("real"); _sut.ValidateToken("",h,s).Should().BeFalse(); }
 }

@@ -27,7 +27,9 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
         return 0;
     }
 
-    private void Cleanup()
+    internal int TrackedKeys => _buckets.Count;
+
+    internal void Cleanup()
     {
         var now = DateTime.UtcNow;
         foreach (var kvp in _buckets)
@@ -80,6 +82,8 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
         {
             lock (_lock)
             {
+                // Without this, an address that never returns would be kept until the next restart.
+                Trim();
                 return _timestamps.Count == 0 && (now - _windowStart) > _window;
             }
         }

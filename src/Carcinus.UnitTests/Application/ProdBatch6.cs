@@ -30,7 +30,5 @@ public sealed class ProdR15_PipelineHardening
 
 public sealed class ProdR16_DependencyInjectionHardening
 {
-    [Fact] public void ApplicationDependencyInjection_CanBuild() { typeof(Carcinus.Application.DependencyInjection).Should().NotBeNull(); }
-    [Fact] public void InfrastructureDependencyInjection_CanBuild() { typeof(Carcinus.Infrastructure.DependencyInjection).Should().NotBeNull(); }
     [Fact] public void PublishSiteCommand_RecordEquality() { var a = new PublishSiteCommand { SiteId=Guid.NewGuid(), BotName="b", WriteToken="t" }; var b = a with{}; a.Should().Be(b); }
 }

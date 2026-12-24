@@ -15,7 +15,7 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     private string Browser => Request.Cookies[options.Value.Cookie.Name!] ?? "";
 
     [HttpGet]
-    public IActionResult Index() => Request.Query.Count == 0 ? View()
+    public IActionResult Index() => Request.Query.Count == 0 ? Form()
         : Notice(400, "Enter the team name and alias in the form below. Keep them out of the address.");
 
     [HttpPost("enter"), ValidateAntiForgeryToken]
@@ -23,15 +23,16 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     {
         var form = await Request.ReadFormAsync(ct);
         var mode = form["mode"].ToString();
-        if (mode is not ("host" or "request") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code"))
+        if (mode is not ("host" or "request") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code", "topic"))
             return BadRequest();
         string team = form["team"].ToString(), alias = form["alias"].ToString();
         ct.ThrowIfCancellationRequested();
         try
         {
-            var grant = meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim());
+            var grant = meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim(), topic: mode == "host" ? form["topic"].ToString().Trim() : "");
             return Show(grant.Key, grant.View);
         }
+        catch (ArgumentException e) when (e.Message == "topic") { return Retry(400, "Use one line of up to 120 characters for the topic, without links or secrets.", team, alias); }
         catch (ArgumentException) { return Retry(400, "Use letters, numbers and internal dashes. Check both lengths.", team, alias); }
         catch (KeyNotFoundException) { return Retry(404, "Entry isn't open. If the host hasn't started, wait 30 seconds and select Request to join again. Otherwise check the team name, alias and any rejoin code. A full room, or one that is voting or closed, takes no new guests.", team, alias); }
         catch (InvalidOperationException) { return Retry(409, "Team name or room capacity unavailable. Check for an existing host tab before trying again.", team, alias); }
@@ -44,9 +45,9 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         var op = form["operation"].ToString();
         string[]? extra = op switch
         {
-            "read" or "close" or "leave" or "erase" or "open" or "revote" => [],
+            "read" or "close" or "leave" or "erase" or "open" or "revote" or "take_host" => [],
             "send" => ["id", "value"],
-            "admit" or "reject" or "vote" => ["id"],
+            "admit" or "reject" or "vote" or "remove" => ["id"],
             "propose" => ["value"],
             _ => null
         };
@@ -117,6 +118,12 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     {
         Response.StatusCode = status;
         ViewData["Notice"] = message;
+        return Form();
+    }
+
+    private ViewResult Form()
+    {
+        ViewData["Open"] = meetings.Open();
         return View("Index");
     }
 }

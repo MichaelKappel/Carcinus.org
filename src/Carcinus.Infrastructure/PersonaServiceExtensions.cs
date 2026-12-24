@@ -14,6 +14,8 @@ public static class PersonaServiceExtensions
         services.AddDbContext<PersonaDbContext>(options =>
             options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
 
+        services.AddScoped<Carcinus.Domain.Interfaces.INetworkStore, Carcinus.Infrastructure.Persistence.EfNetworkStore>();
+        services.AddScoped(p => new Carcinus.Application.Network.NetworkThreads(p.GetRequiredService<Carcinus.Domain.Interfaces.INetworkStore>(), TimeProvider.System));
         services.AddScoped<Carcinus.Infrastructure.Collaboration.DirectedCollaborationService>();
         services.AddScoped<IPersonaRepository, EfPersonaRepository>();
         services.AddScoped<IKnowledgeRepository, EfKnowledgeRepository>();

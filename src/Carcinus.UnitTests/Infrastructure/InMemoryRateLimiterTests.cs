@@ -62,5 +62,16 @@ public sealed class InMemoryRateLimiterTests : IDisposable
         count.Should().Be(3);
     }
 
+    [Fact]
+    public async Task Cleanup_ForgetsCallersThatStoppedCalling_AndKeepsActiveOnes()
+    {
+        _sut.IsAllowed("gone", 5, TimeSpan.FromMilliseconds(20));
+        _sut.IsAllowed("active", 5, TimeSpan.FromMinutes(1));
+        await Task.Delay(100);
+        _sut.Cleanup();
+        _sut.TrackedKeys.Should().Be(1);
+        _sut.GetCurrentCount("active").Should().Be(1);
+    }
+
     public void Dispose() => _sut.Dispose();
 }

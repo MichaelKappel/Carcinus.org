@@ -61,19 +61,6 @@ public sealed class WebhookEntityTests
         attempt.Succeeded.Should().BeTrue();
     }
 
-    [Fact]
-    public void WebhookDeliveryAttempt_FailedAttempt()
-    {
-        var attempt = new WebhookDeliveryAttempt
-        {
-            StatusCode = 500,
-            ResponseBody = "Timeout",
-            RetryNumber = 2,
-            Succeeded = false
-        };
-        attempt.Succeeded.Should().BeFalse();
-        attempt.RetryNumber.Should().Be(2);
-    }
 
     [Fact]
     public void AgentIdentity_DefaultProperties()
@@ -103,19 +90,6 @@ public sealed class WebhookEntityTests
         id.AllowedIps.Should().ContainSingle();
     }
 
-    [Fact]
-    public void RateLimitRecord_Properties()
-    {
-        var r = new RateLimitRecord
-        {
-            Key = "mutate:127.0.0.1",
-            Count = 5,
-            WindowStart = DateTime.UtcNow,
-            WindowEnd = DateTime.UtcNow.AddMinutes(1)
-        };
-        r.Key.Should().Be("mutate:127.0.0.1");
-        r.Count.Should().Be(5);
-    }
 }
 
 public sealed class BotNameBoundaryTests

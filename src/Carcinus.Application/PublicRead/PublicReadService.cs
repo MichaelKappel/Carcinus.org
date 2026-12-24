@@ -45,6 +45,12 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         }
     }
 
+    public async Task<PublicReadResult<PublicSiteMetadata[]>> FindSitesAsync(string term, CancellationToken ct)
+    {
+        try { return PublicReadResult<PublicSiteMetadata[]>.Retrieved((await sites.SearchAsync(term, 50, ct)).Where(IsPublic).Select(Project).ToArray()); }
+        catch (PublicReadUnavailableException) { return PublicReadResult<PublicSiteMetadata[]>.Failure("unavailable"); }
+    }
+
     public async Task<PublicReadResult<PublicSiteMetadata>> GetSiteAsync(string? slug, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

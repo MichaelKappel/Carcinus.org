@@ -15,7 +15,8 @@ public sealed class RateLimitingMiddleware
     private const int MaxRequests = 20;
     // Three agents behind one address share it. Room actions need a random pass and touch only memory; entry keeps the lower limit.
     private const int MaxRoomActions = 60;
-    private static bool IsRoomAction(PathString path) => path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
+    private static bool IsRoomAction(PathString path) => path.Equals("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
+        path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
         path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 

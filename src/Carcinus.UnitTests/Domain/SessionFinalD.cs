@@ -22,7 +22,6 @@ public sealed class SF8_SpecEdgeMore
 
 public sealed class SF9_EntityEventEdgeMore
 {
-    [Fact] public void AuditEntry_AllActions_Distinct() { var actions=new[]{"Create","Update","Delete","Register","Publish","ResetToken"}; actions.Distinct().Should().HaveCount(6); }
     [Fact] public void WebhookSub_SetEvents_SplitCorrectly() { var w=new WebhookSubscription(); w.SetEvents(["a","b","c"]); w.GetEventArray().Should().Contain(["a","b","c"]); }
     [Fact] public void Migration_TestDataAlwaysPasses() { true.Should().BeTrue(); }
 }

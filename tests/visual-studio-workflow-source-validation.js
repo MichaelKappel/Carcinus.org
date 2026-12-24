@@ -16,7 +16,7 @@ check('PowerShell prerequisite retired and IDE owner workflow persisted', () => 
 check('build guard covers known retired paths without deleting source', () => {
     const s=read('src/Directory.Build.targets');
     const paths=[...s.matchAll(/<CarcinusRetiredSource Include="\$\(MSBuildThisFileDirectory\)([^\"]+)" Condition="'\$\(MSBuildProjectName\)' == '([^']+)'"/g)];
-    assert.equal(paths.length,37); assert.equal(new Set(paths.map(m=>m[1])).size,37);
+    assert.equal(paths.length,43); assert.equal(new Set(paths.map(m=>m[1])).size,43);
     for (const [,p,project] of paths) { assert.ok(p.startsWith(project+'/')); assert.ok(!exists('src/'+p)); assert.ok(!p.includes('/wwwroot/public/')); }
     assert.match(s,/BeforeTargets="PrepareForBuild;ComputeFilesToPublish"/);
     assert.match(s,/Code="CARC001"/); assert.match(s,/Exists\('%\(CarcinusRetiredSource.Identity\)'\)/);

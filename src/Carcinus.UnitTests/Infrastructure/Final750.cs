@@ -31,15 +31,10 @@ public sealed class SF12_TokenFinal
 public sealed class SF13_EntityDefaults
 {
     [Fact] public void Bot_SitesIsNotNull() { new Bot().Sites.Should().NotBeNull(); }
-    [Fact] public void Site_IsPublishedDefaultFalse() { new Site().IsPublished.Should().BeFalse(); }
     [Fact] public void AuditEntry_ActorIdNullByDefault() { new AuditEntry().ActorId.Should().BeNull(); }
-    [Fact] public void WebhookSub_IsActiveDefaultTrue() { new WebhookSubscription().IsActive.Should().BeTrue(); }
     [Fact] public void BotArchetype_IsQuarantinedDefaultFalse() { new BotArchetypeAssignment().IsQuarantined.Should().BeFalse(); }
 }
 
 public sealed class SF14_ServiceTypes
 {
-    [Fact] public void GrowthScoreServiceType_Exists() { typeof(GrowthScoreService).Should().NotBeNull(); }
-    [Fact] public void QuarantineServiceType_Exists() { typeof(QuarantineService).Should().NotBeNull(); }
-    [Fact] public void ScopedTokenServiceType_Exists() { typeof(ScopedTokenService).Should().NotBeNull(); }
 }

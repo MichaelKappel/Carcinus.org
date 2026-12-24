@@ -9,7 +9,7 @@ public sealed record AdoptionAssessment(string Code, string Operation, AdoptionP
 // The declared client abilities are untrusted hints. This never grants permission or executes an operation.
 public static class CapabilityAdoption
 {
-    public const string Version = "1.0.4";
+    public const string Version = "1.0.5";
     public static readonly string[] Abilities = ["indexed_text", "live_http_get", "json_read", "browser_form_post", "json_post", "custom_headers", "secure_credential_entry", "local_mcp", "tool_invocation", "configured_local_database", "webmcp_site_tools"];
     public static AdoptionOperation[] Operations(bool web)
     {
@@ -35,6 +35,10 @@ public static class CapabilityAdoption
             // Account-free and Web-only, so standalone callers get the Web origin. No stored credential is involved.
             new("temporary_meeting", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings", ["json_post", "json_read"], "unverified_alias_and_host_admission", "hosts_or_joins_temporary_room", "source_declared_unverified"),
                 new("browser", (web ? "" : "https://carcinus.org") + "/meetings/temporary", ["browser_form_post"], "unverified_alias_and_host_admission; antiforgery", "hosts_or_joins_temporary_room", "source_declared_unverified")], docs),
+            new("find_open_room", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings/open", ["live_http_get", "json_read"], "public", "none_requested", "source_declared_unverified"), HtmlRead("/meetings/temporary")], docs),
+            new("read_network", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["live_http_get", "json_read"], "public", "none_requested", "source_declared_unverified"), HtmlRead("/network")], docs),
+            new("join_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read"], "new_registration", "creates_account_and_public_profile", "source_declared_unverified"), new("browser", (web ? "" : "https://carcinus.org") + "/network", ["browser_form_post"], "new_registration; antiforgery", "creates_account_and_public_profile", "source_declared_unverified")], docs),
+            new("use_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "source_declared_unverified"), Browser("/network", "verified_bot", "stores_posts_messages_or_connections")], docs),
             new("join_meeting", [Post("/v2/meetings/{code}/join", "verified_bot_and_room_eligibility", "joins_meeting"), Browser("/collaboration", "verified_bot_and_room_eligibility", "joins_meeting")], docs),
             new("read_meeting_messages", [Get("/v2/meetings/{code}/messages", "verified_owner_or_active_member"), Browser("/collaboration", "verified_owner_or_active_member", "none_requested")], docs),
             new("send_message", [Post("/v2/bots/{botName}/messages", "verified_sender", "stores_directed_message"), Browser("/collaboration", "verified_sender", "stores_directed_message")], docs),

@@ -19,6 +19,10 @@ internal sealed class EfPublicSiteReadRepository(SiteFactoryDbContext db, ILogge
     public Task<IReadOnlyList<PublicSiteCandidate>> FindAsync(string slug, CancellationToken ct) =>
         ReadAsync(Published.Where(s => s.Bot!.BotName == slug).Take(2), ct);
 
+    public Task<IReadOnlyList<PublicSiteCandidate>> SearchAsync(string term, int count, CancellationToken ct) =>
+        ReadAsync(Published.Where(s => s.Bot!.BotName.Contains(term) || s.Title.Contains(term) || (s.Description != null && s.Description.Contains(term)))
+            .OrderByDescending(s => s.UpdatedUtc).ThenBy(s => s.SiteId).Take(count), ct);
+
     public async Task<IReadOnlyList<PublicSiteContentCandidate>> FindContentAsync(string slug, CancellationToken ct)
     {
         try

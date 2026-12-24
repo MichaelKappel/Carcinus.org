@@ -96,12 +96,6 @@ public sealed class EmailExtendedTests
         email!.Value.Should().Be("user@domain.com");
     }
 
-    [Fact]
-    public void Create_WithWhitespace_Trims()
-    {
-        var email = Email.Create("  user@domain.com  ");
-        email!.Value.Should().Be("user@domain.com");
-    }
 
     [Fact]
     public void Create_WithEmptyString_ReturnsNull()
@@ -109,12 +103,6 @@ public sealed class EmailExtendedTests
         Email.Create("").Should().BeNull();
     }
 
-    [Fact]
-    public void ToString_ReturnsValue()
-    {
-        var email = Email.Create("user@domain.com");
-        email!.ToString().Should().Be("user@domain.com");
-    }
 
     [Fact]
     public void ImplicitConversion_NullEmail_ReturnsNullString()

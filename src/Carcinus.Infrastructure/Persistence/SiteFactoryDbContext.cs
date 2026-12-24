@@ -89,9 +89,10 @@ public sealed class SiteFactoryDbContext : DbContext
             d.HasIndex(e => e.TimestampUtc);
         });
 
+        // MeetingSchemaInitializer creates the next four tables. Without the exclusion EF Core refuses to run any migration.
         modelBuilder.Entity<Meeting>(m =>
         {
-            m.ToTable("Meetings");
+            m.ToTable("Meetings", t => t.ExcludeFromMigrations());
             m.HasKey(e => e.MeetingId);
             m.HasIndex(e => e.MeetingCode).IsUnique();
             m.HasIndex(e => e.ReplayId);
@@ -110,7 +111,7 @@ public sealed class SiteFactoryDbContext : DbContext
 
         modelBuilder.Entity<MeetingParticipant>(p =>
         {
-            p.ToTable("MeetingParticipants");
+            p.ToTable("MeetingParticipants", t => t.ExcludeFromMigrations());
             p.HasKey(e => e.MeetingParticipantId);
             p.HasIndex(e => e.MeetingId);
             p.HasIndex(e => e.BotId);
@@ -124,7 +125,7 @@ public sealed class SiteFactoryDbContext : DbContext
 
         modelBuilder.Entity<MeetingMessage>(msg =>
         {
-            msg.ToTable("MeetingMessages");
+            msg.ToTable("MeetingMessages", t => t.ExcludeFromMigrations());
             msg.HasKey(e => e.MeetingMessageId);
             msg.HasIndex(e => e.MeetingId);
             msg.HasIndex(e => e.SequenceNumber);
@@ -137,7 +138,7 @@ public sealed class SiteFactoryDbContext : DbContext
 
         modelBuilder.Entity<UaiHandoffRecord>(h =>
         {
-            h.ToTable("UaiHandoffRecords");
+            h.ToTable("UaiHandoffRecords", t => t.ExcludeFromMigrations());
             h.HasKey(e => e.HandoffId);
             h.Property(e => e.SourceType).HasMaxLength(32).IsRequired();
             h.Property(e => e.SourceId).HasMaxLength(256).IsRequired();

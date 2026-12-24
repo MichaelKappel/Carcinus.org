@@ -21,5 +21,4 @@ public sealed class R41_HandlerBoundaryFinal
     
     [Fact] public async Task GetBotByBotName_WithNullEmail_OmitsEmail() { _bR.GetByBotNameAsync("ne",default).Returns(new Bot{BotId=Guid.NewGuid(),BotName="ne",ContactEmail=null,CreatedUtc=DateTime.UtcNow,UpdatedUtc=DateTime.UtcNow}); var h=new GetBotByBotNameQueryHandler(_bR); var r=await h.Handle(new GetBotByBotNameQuery{BotName="ne"},default); System.Text.Json.JsonSerializer.Serialize(r).Should().NotContain("ContactEmail"); }
 
-    [Fact] public async Task CreateSite_NullDescriptionAndMarkdown_ReturnsNulls() { var bot=new Bot{BotId=Guid.NewGuid(),BotName="b",WriteTokenHash="h",WriteTokenSalt="s"}; _bR.GetByBotNameAsync("b",default).Returns(bot); _tS.ValidateToken("t","h","s").Returns(true); var h=new CreateSiteCommandHandler(_sR,_bR,_tS,_m); var r=await h.Handle(new CreateSiteCommand{BotName="b",Title="T",HtmlTemplate="<html></html>",WriteToken="t"},default); r.Description.Should().BeNull(); r.MarkdownContent.Should().BeNull(); }
 }

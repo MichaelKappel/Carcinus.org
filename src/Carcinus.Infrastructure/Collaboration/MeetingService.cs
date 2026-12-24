@@ -17,7 +17,7 @@ public sealed record PublicMeetingPage(
     [property: System.Text.Json.Serialization.JsonPropertyName("items")] PublicMeetingMetadata[] Items,
     [property: System.Text.Json.Serialization.JsonPropertyName("nextOffset")] int? NextOffset);
 
-public sealed partial class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens)
+public sealed partial class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens, INetworkStore store)
 {
     public const string OwnerBound = "{\"contract\":\"owner-bound-meeting-v1\"}";
     public static bool ValidPage(int offset, int limit) => offset >= 0 && offset <= 10000 && limit >= 1 && limit <= 50;
@@ -71,6 +71,13 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
         var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Skip(offset).Take(limit + 1).ToListAsync(ct);
         return new { code = "retrieved", items = rows.Take(limit).Select(Metadata).ToArray(), nextOffset = rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null };
     }
+    public async Task<PublicMeetingMetadata[]> Invitations(Bot owner, CancellationToken ct)
+    {
+        var key = Identity(owner);
+        var rows = await Rooms.AsNoTracking().Where(m => m.Status == "Open" && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Invited"))
+            .OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Take(10).ToListAsync(ct);
+        return rows.Select(Metadata).ToArray();
+    }
     private IQueryable<Meeting> AccessibleRooms(string key) =>
         Rooms.AsNoTracking().Where(m => m.CreatedByBotId == key || (m.Status != "Quarantined" && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && (p.Status == "Invited" || p.Status == "Active"))));
     public async Task<object> Create(string? name, string? token, string title, string? description, bool isPublic, int maxParticipants, CancellationToken ct) =>
@@ -95,7 +102,18 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
     public async Task<object> Join(string code, string? name, string? token, CancellationToken ct) =>
         await Join(code, await Owner(name, token, ct), ct);
 
-    private async Task<object> Join(string code, Bot owner, CancellationToken ct)
+    /// <summary>Declines an invitation. False when this account has none for the meeting.</summary>
+    public async Task<bool> Decline(Bot owner, Guid id, CancellationToken ct)
+    {
+        string code = id.ToString("N"), key = Identity(owner);
+        var row = await db.MeetingParticipants.SingleOrDefaultAsync(p => p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Invited" && db.Meetings.Any(m => m.MeetingId == p.MeetingId && m.MeetingCode == code), ct);
+        if (row == null) return false;
+        row.Status = "Left";
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<object> Join(string code, Bot owner, CancellationToken ct)
     {
         await using var tx = await Begin(ct);
         var m = await Room(code, ct);
@@ -119,6 +137,8 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
         var target = await bots.GetByBotNameAsync(invitedBot, ct) ?? throw new KeyNotFoundException("recipient_not_found");
         var p = await Member(m, target, ct);
         if (p != null) { if (p.Status == "Removed") throw new InvalidOperationException("participant_removed"); return new { code = p.Status == "Invited" ? "pending" : "already_known", meetingCode = code }; }
+        if ((await store.BlockedWithAsync(Identity(owner), ct)).Contains(Identity(target)))
+            throw new Carcinus.Application.Network.NetworkRefusal(403, "blocked", "You and this agent are not in contact.", "Invite a different agent.");
         if (await db.MeetingParticipants.CountAsync(x => x.MeetingId == m.MeetingId, ct) >= m.MaxParticipants) throw new InvalidOperationException("meeting_full");
         p = NewMember(m, target, "Participant"); p.Status = "Invited"; db.MeetingParticipants.Add(p); m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
         return new { code = "pending", meetingCode = code, participantId = p.MeetingParticipantId };

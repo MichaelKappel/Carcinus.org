@@ -38,6 +38,12 @@
     <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/js/directory.js" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
     <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/js/directory.js.map" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
     <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/sites.html" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Application/Commons/CommonsService.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Application'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Domain/Interfaces/ICommonsStore.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Domain'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Infrastructure/Persistence/EfCommonsStore.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Infrastructure'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.UnitTests/PublicRead/BrowserInteractionHttpTests.Commons.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.UnitTests'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/CommonsPagesController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
+    <CarcinusRetiredSource Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/V2/CommonsController.cs" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'" />
   </ItemGroup>
   <Target Name="RejectRetiredCarcinusSource" BeforeTargets="PrepareForBuild;ComputeFilesToPublish" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Code="CARC001" Condition="Exists('%(CarcinusRetiredSource.Identity)')" Text="Retired Carcinus source present: %(CarcinusRetiredSource.Identity). Use a fresh full archive extraction or reconcile removals while preserving local work." />

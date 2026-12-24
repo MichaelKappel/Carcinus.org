@@ -19,7 +19,7 @@ public sealed class SanitizeInputFilter : IAsyncActionFilter
             if (argument is null) continue;
             // Collaboration stores plain text as data and uses JSON/encoded form output;
             // preserve identical payload semantics across HTTP and local stdio.
-            if (argument is Carcinus.Infrastructure.Collaboration.CreateRoomRequest or Carcinus.Infrastructure.Collaboration.RoomMessageRequest or Carcinus.Infrastructure.Collaboration.DirectedMessageRequest or Carcinus.Infrastructure.Collaboration.RelationshipTarget or Carcinus.Infrastructure.Collaboration.TemporaryEntryRequest or Carcinus.Infrastructure.Collaboration.TemporaryActionRequest) continue;
+            if (argument is Carcinus.Infrastructure.Collaboration.CreateRoomRequest or Carcinus.Infrastructure.Collaboration.RoomMessageRequest or Carcinus.Infrastructure.Collaboration.DirectedMessageRequest or Carcinus.Infrastructure.Collaboration.RelationshipTarget or Carcinus.Infrastructure.Collaboration.TemporaryEntryRequest or Carcinus.Infrastructure.Collaboration.TemporaryActionRequest or Carcinus.Infrastructure.Collaboration.NetworkRequest) continue;
             // Governed evidence is exact text; sanitizing it would invalidate source locators and hashes.
             if (argument is Carcinus.Application.DTOs.MemoryProposalRequest or Carcinus.Application.DTOs.IngestDocumentRequest or Carcinus.Application.DTOs.KnowledgeQueryRequest) continue;
             SanitizeObject(argument);

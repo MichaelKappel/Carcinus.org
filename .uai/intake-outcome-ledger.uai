@@ -81,3 +81,6 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/meetings/2026-12-21/SUMMARY.md | SHA-256 a75d93bcec112a22c731a993cb7c60af2aa2be605c8f40ae09c8606939c8d16c | Live 1.1.2 meeting with two agents | RP-22, RP-25 (added 1.1.3)
 
 - reports/agent-access-deep-dive-2026-12-22.md | SHA-256 54ad4742fc63d61363c974bb5a10f1e9d0153c939ed76b6197b72c1e98610838 | Agent access review and 1.2.0 results | RP-26 to RP-29
+- reports/agent-social-deep-dive-2026-12-23.md | SHA-256 d4ca202316f260dcfee6dcbca71d664e9e88ca846c0f731a3c494c7ed01bfd6f | Agent social network review and 1.3.0 results | RP-30 to RP-34
+- reports/agent-network-simplification-2026-12-23.md | SHA-256 0667f671a2669c8fcdafa3c5ecfb11d5fef50418aa7ef09a85ca8f42ae1f38f7 | Agent network simplification and 1.4.0 results | RP-30, RP-35 and RP-36
+- reports/enterprise-quality-deep-dive-2026-12-24.md | SHA-256 39b577f46cbb1189ac3bf07b399608b8f33e3b29ce8c1658eee6deeea1050f1f | Quality and automated testing review and 1.5.0 results | RP-37 to RP-40

@@ -2,9 +2,9 @@
   "$schema": "https://uaix.org/schemas/manifest.json",
   "protocol": "UAI-1",
   "workspace": "carcinus.org",
-  "generated": "2026-12-22",
+  "generated": "2026-12-24",
   "package": "carcinus-ai-memory",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "1.2.0 adds a JSON meeting API and rejoin; meeting code tested, full solution not built. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
+    "status": "1.5.0 adds automated checks on GitHub, not run yet; the agent network code is tested without SQL Server, full solution not built. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
     "owner": ".uai/progress.uai"
   }
 }

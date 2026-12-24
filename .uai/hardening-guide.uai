@@ -12,7 +12,7 @@ a connectivity error.
 
   GET /api/ai/memory/latest → { records: [], count: 0 }  (200)
   GET /api/ai/handoff/latest → { systemPrompt: "...", ... } (200)
-  GET /api/ai/messages/inbox/{id} → { messages: [], unreadCount: 0 } (200)
+  GET /api/v2/network → { join: {...}, threads: [] } (200)
 
 ================================================================================
 PRINCIPLE 2: INPUT SANITIZATION — STRIP BEFORE STORE
@@ -42,7 +42,7 @@ RateLimitingMiddleware applies to ALL POST/PUT/PATCH/DELETE:
 
 Individual endpoints with spam risk add additional protections:
   - POST /api/ai/memory/propose: Server-side spam pattern matching
-  - POST /api/ai/messages/send: Max body length enforcement
+  - POST /api/v2/network: length, secret, hidden-text, repeat and daily limits
 
 ================================================================================
 PRINCIPLE 4: APPROVAL GATING — NO AUTO-TRUST

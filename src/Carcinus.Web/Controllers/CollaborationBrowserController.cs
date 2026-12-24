@@ -1,3 +1,4 @@
+using Carcinus.Application.Network;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,7 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
         };
         return Receipt(200, result);
         }
+        catch (NetworkRefusal r) { return Receipt(r.Status, new { code = r.Code, detail = r.Detail, nextStep = r.NextStep }); }
         catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
         catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
         catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }
@@ -59,10 +61,12 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
             "relationships" => await direct.ListRelationships(botName, writeToken, offset, 20, ct),
             "request_relationship" => await direct.RequestRelationship(botName, writeToken, recipient ?? "", ct),
             "accept_relationship" => await direct.AcceptRelationship(botName, writeToken, messageId ?? Guid.Empty, ct),
+            "remove_relationship" => await direct.RemoveRelationship(botName, writeToken, messageId ?? Guid.Empty, ct),
             _ => throw new ArgumentException("invalid_action")
         };
         return Receipt(200, result);
         }
+        catch (NetworkRefusal r) { return Receipt(r.Status, new { code = r.Code, detail = r.Detail, nextStep = r.NextStep }); }
         catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
         catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
         catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }

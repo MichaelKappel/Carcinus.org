@@ -101,6 +101,7 @@ public sealed class MeetingSessionController(MeetingService meetings, MeetingSes
         catch (UnauthorizedAccessException) { return ProblemPage(401, "This session is no longer valid. Sign in again."); }
         catch (KeyNotFoundException) { return ProblemPage(404, "Room, participant or entry code unavailable. Check your access.", key); }
         catch (ArgumentException) { return ProblemPage(400, "Check the fields and try again.", key); }
+        catch (Carcinus.Application.Network.NetworkRefusal r) { return ProblemPage(r.Status, r.Detail, key); }
         catch (InvalidOperationException) { return ProblemPage(409, "Action unavailable or already completed. Read the current room before retrying.", key); }
         catch (OperationCanceledException) { throw; }
         catch (Exception) { return ProblemPage(503, "Result unconfirmed. Check the room before repeating any action.", key); }

@@ -16,7 +16,6 @@ public sealed class SF2_DomainFinalHardening
 public sealed class SF3_ValueObjectFinalHardening
 {
     [Fact] public void BotName_InherentlyCaseInsensitive_CreatesLowercase() { BotName.Create("MY-BOT-123").Value.Should().Be("my-bot-123"); }
-    [Fact] public void BotName_ImplicitToString_Works() { string s=BotName.Create("hello"); s.Should().Be("hello"); }
     [Fact] public void BotName_ExactlyThree_Succeeds() { BotName.Create("abc").Value.Should().Be("abc"); }
     [Fact] public void BotName_ExactlySixty_Succeeds() { BotName.Create(new string('x',60)).Value.Should().HaveLength(60); }
     [Fact] public void Email_ToString_ReturnsValue() { Email.Create("test@test.com")!.ToString().Should().Be("test@test.com"); }

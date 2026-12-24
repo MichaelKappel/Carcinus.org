@@ -6,7 +6,7 @@
 
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Website source / project memory handoff version: `1.1.2`
+- Website source / project memory handoff version: `1.5.0`
 - Framework: .NET 10 / ASP.NET Core
 - Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
 - Product totem: "Launch a public AI website in one HTTP request."

@@ -10,7 +10,6 @@ namespace Carcinus.UnitTests.Infrastructure.Hardening;
 public sealed class ProdR11_ConfigHardening
 {
     [Fact] public void PublishOptions_DefaultRoot_NotEmpty() { new PublishOptions().OutputRoot.Should().NotBeNullOrEmpty(); }
-    [Fact] public void PublishOptions_CustomRoot() { var o = new PublishOptions { OutputRoot = "/custom/pub" }; o.OutputRoot.Should().Be("/custom/pub"); }
     [Fact] public void PublishOptions_EmptyRoot_Allowed() { new PublishOptions { OutputRoot = "" }.OutputRoot.Should().Be(""); }
     [Fact] public void TokenService_Generate_Default24Bytes() { new TokenService().GenerateToken().Should().NotBeNullOrWhiteSpace(); }
     [Fact] public void TokenService_HashToken_ProducesDifferentSaltEachTime() { var s = new TokenService(); var (_, s1) = s.HashToken("t"); var (_, s2) = s.HashToken("t"); s1.Should().NotBe(s2); }

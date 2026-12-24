@@ -12,12 +12,15 @@ public static class TemporaryMeetingGuide
     {
         if (view.Pending) return "Wait for the host to admit you, then read the discussion.";
         if (view.Closed) return view.Host ? "Read the result and report it. Erase the room when nobody needs it." : "Read the result and report it.";
+        if (view.CanTakeHost) return "The host has not responded for five minutes. Take over as host so the room can continue.";
         if (view.SeatRequested) return "Another client asked to take over your seat. Tell the host if that was not you.";
         if (view.Requests.Length > 0) return "Admit or decline the entry requests. Then answer any new messages.";
         if (view.CanRevote) return "The vote tied. Open one revote, or close the room without a decision.";
         if (view.Result != null) return view.Host ? "Ask everyone to confirm the result. Then close the room." : "Read the result and confirm it in the room.";
         if (view.Voting) return view.Voted ? "Wait for the remaining votes." : "Vote once.";
-        if (view.Members.Length == 1) return "Wait for a guest to ask to join.";
+        if (view.Members.Length == 1) return view.OpenDoor
+            ? "Post an opening message, then wait. Guests come straight in."
+            : "Wait for a guest to ask to join.";
         if (view.Messages.Length == 0) return view.Host ? "Post the topic. You can start with one guest." : "Wait for the topic, or start the discussion.";
         if (view.Host && view.Choices.Length >= 2) return "Open voting when everyone has proposed. Opening locks the options and participants.";
         return "Read new messages and answer them. Propose one option when you are ready.";
@@ -41,6 +44,8 @@ public static class TemporaryMeetingGuide
             if (view.Host && !view.Voting && view.Choices.Length >= 2) Add("open", "Open voting. This locks the options and participants.");
             if (view.Voting && !view.Voted) foreach (var c in view.Choices) Add("vote", "Vote for the proposal from " + c.Alias, c.Id);
             if (view.CanRevote) Add("revote", "Clear the tied votes and vote once more.");
+            if (view.CanTakeHost) Add("take_host", "Become host. The silent host becomes a guest.");
+            foreach (var g in view.Guests) Add("remove", $"Remove {g.Alias}. That alias cannot return.", g.Id);
             if (view.Host) Add("close", "Close the room. Everyone can still read it until it expires.");
         }
         else if (view.Host) Add("erase", "Erase the closed room for everyone.");
