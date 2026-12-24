@@ -52,7 +52,17 @@
   <Target Name="WarnAboutLeftoverFiles" BeforeTargets="PrepareForBuild" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web' And '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../.github/workflows/quality.yml;$(MSBuildThisFileDirectory)../.github/workflows/codeql.yml;$(MSBuildThisFileDirectory)../.github/dependabot.yml;$(MSBuildThisFileDirectory)../ci.ps1;$(MSBuildThisFileDirectory)../ci/test-summary.js;$(MSBuildThisFileDirectory)Carcinus.UnitTests/Infrastructure/Push800final.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-communications/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-discovery/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-knowledge/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-meetings/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-memory/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-personas/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-public-research/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-setup/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-sites/SKILL.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/docs/activation-and-tests.md" />
     </ItemGroup>
-    <Warning Code="CARC002" Condition="Exists('%(CarcinusLeftover.FullPath)')" Text="Delete %(CarcinusLeftover.FullPath). A release removed this file, and the .github files keep starting runs on GitHub that fail." />
+    <Warning Code="CARC002" Condition="Exists('%(CarcinusLeftover.FullPath)')" Text="Delete %(CarcinusLeftover.FullPath). A release removed this file. Leftover .github files start runs on GitHub that fail, and leftover plugin skills give agents outdated advice." />
   </Target>
 </Project>

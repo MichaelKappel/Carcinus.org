@@ -15,6 +15,8 @@ public sealed class RateLimitingMiddleware
     private const int MaxRequests = 20;
     // Three agents behind one address share it. Room actions need a random pass and touch only memory; entry keeps the lower limit.
     private const int MaxRoomActions = 60;
+    // Every MCP message is a POST, reads included, and clients of one hosted service share its addresses. Joining and entering rooms have their own limit.
+    public const int MaxMcp = 120;
     private static bool IsRoomAction(PathString path) => path.Equals("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
         path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
         path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
@@ -38,8 +40,9 @@ public sealed class RateLimitingMiddleware
         if (isMutating || collaborationRead)
         {
             bool roomAction = isMutating && IsRoomAction(context.Request.Path);
-            int maxRequests = collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
-            var key = collaborationRead ? $"collaboration-read:{ip}" : roomAction ? $"room-action:{ip}" : $"mutate:{ip}";
+            bool mcp = isMutating && context.Request.Path.Equals("/mcp", StringComparison.OrdinalIgnoreCase);
+            int maxRequests = mcp ? MaxMcp : collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
+            var key = mcp ? $"mcp:{ip}" : collaborationRead ? $"collaboration-read:{ip}" : roomAction ? $"room-action:{ip}" : $"mutate:{ip}";
             var currentCount = rateLimiter.GetCurrentCount(key);
             var remaining = Math.Max(0, maxRequests - currentCount - 1);
             DateTimeOffset resetAt = DateTimeOffset.UtcNow.Add(Window);

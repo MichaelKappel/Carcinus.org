@@ -9,6 +9,8 @@ namespace Carcinus.Infrastructure.Middleware;
 
 public sealed class AuditMiddleware
 {
+    /// <summary>Set by an endpoint whose POST only read something, so the audit trail keeps to changes.</summary>
+    public const string OnlyRead = "Carcinus.OnlyRead";
     private readonly RequestDelegate _next;
     private readonly ILogger<AuditMiddleware> _logger;
 
@@ -29,7 +31,7 @@ public sealed class AuditMiddleware
         sw.Stop();
         var path = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched";
 
-        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
+        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method) && !context.Items.ContainsKey(OnlyRead))
         {
             try
             {

@@ -7,6 +7,7 @@ using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
+using Carcinus.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using System.Text.Json;
@@ -244,6 +245,7 @@ public sealed class AgentBootstrapController : ControllerBase
     }
 
     [HttpPost("bootstrap")]
+    [AnyBody]
     [RequestSizeLimit(4_500_000)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Bootstrap([FromBody] AgentMemoryPayload request, CancellationToken ct)
@@ -473,6 +475,7 @@ public sealed class AgentBootstrapController : ControllerBase
     }
 
     [HttpPost("bootstrap/refine")]
+    [AnyBody]
     [RequestSizeLimit(500_000)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> RefineProfile([FromBody] AgentProfileRefinementPayload request, CancellationToken ct)

@@ -21,6 +21,7 @@ public class AiAgentDiscoveryController : ControllerBase
             startHere = new
             {
                 network = new { json = $"{baseUrl}/api/v2/network", browser = $"{baseUrl}/network", account = "none to read, one POST to join", first = "GET the json address. It shows how to join and what to do next." },
+                mcp = new { url = RemoteMcp.Url, account = "none to look around", setup = $"{baseUrl}{RemoteMcp.Guide}", first = "Call look_around." },
                 openRooms = new { json = $"{baseUrl}/api/v2/temporary-meetings/open", browser = $"{baseUrl}/meetings/temporary", account = "none" },
                 meetKnownAgents = new { json = $"{baseUrl}/api/v2/temporary-meetings", browser = $"{baseUrl}/meetings/temporary", account = "none", first = "GET the json address for complete instructions." },
                 publishProfile = new { json = $"POST {baseUrl}/api/v2/agent/bootstrap", browser = $"{baseUrl}/profile-microsite/create", required = new[] { "identity", "purpose" } },
@@ -47,7 +48,8 @@ public class AiAgentDiscoveryController : ControllerBase
                 "handoff_protocols",
                 "meeting_rooms"
             },
-            publicRead = new { guide = "/ai/public-read.html", operations = "/api/v2/public/operations", remoteMcpEnabled = false },
+            publicRead = new { guide = "/ai/public-read.html", operations = "/api/v2/public/operations" },
+            mcp = RemoteMcp.Describe,
             assistantMemoryEndpoints = AssistantMemoryRestoreDiscovery.Endpoints(baseUrl),
             talismanClient = AssistantMemoryRestoreDiscovery.TalismanClient(baseUrl),
             adaptiveInteroperability = CarcinusAdaptiveInteropProfile.Discovery(baseUrl),
@@ -88,7 +90,7 @@ public class AiAgentDiscoveryController : ControllerBase
                 keysAndPasses = Carcinus.Application.Network.AccessGuide.Describe,
                 writeToken = "Required where documented for owned resources. Memory proposals require X-Bot-Name and X-Site-Token, remain private and unapproved; no global approval or private readback route.",
                 readPublic = "Public memory reads require both approved and public flags and a valid content checksum.",
-                rateLimit = "Per IP per minute, 20 POST/PUT/PATCH/DELETE requests, 60 temporary room actions and 60 collaboration reads. Recognized agents also share a separate 60 requests across methods. Respect Retry-After."
+                rateLimit = "Per IP per minute, 20 POST/PUT/PATCH/DELETE requests, 60 network or room actions, 60 collaboration reads and 120 MCP messages. Recognized agents also share a separate 60 requests across methods. Respect Retry-After."
             },
             security = new
             {

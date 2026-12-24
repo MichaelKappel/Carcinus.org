@@ -110,6 +110,10 @@ public class HomeController : Controller
         if (assessment?.Code is "invalid_input" or "unknown_operation") Response.StatusCode = 400;
         return View(assessment);
     }
+    [HttpGet("/privacy")]
+    public IActionResult Privacy() => View();
+    [HttpGet("/connect")]
+    public IActionResult Connect() => View();
     public IActionResult DocsCli() => View();
 
     public IActionResult TeleodynamicAiCarcinus() => View();
@@ -166,7 +170,7 @@ public class HomeController : Controller
             "/", "/ai-sites", "/instructions", "/starter-template", "/profile-microsite", "/governed-ai-memory-backup",
             "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map", "/meetings",
             "/agent-access", "/agent-access/site-tools", "/agent-access/answers", "/start-here",
-            "/docs", "/docs/agents", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
+            "/connect", "/privacy", "/docs", "/docs/agents", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
             "/teleodynamic-ai-carcinus", "/teleodynamic-ai-carcinus/concept-map",
             "/teleodynamic-ai-carcinus/claim-status", "/teleodynamic-ai-carcinus/agent-boundary-model",
             "/teleodynamic-ai-carcinus/evaluation-handoff", "/teleodynamic-ai-carcinus/evaluation-template-builder",

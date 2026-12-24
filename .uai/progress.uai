@@ -316,3 +316,10 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - The network, room and other form pages share the look of the main site and follow its theme choice.
 - 49 tests passed against an in-memory database stand-in, now with the UAI controllers and account and site commands compiled. The new event and audit tests use a library that is unavailable here and were checked for syntax only. The full solution and SQL Server tests were not run.
 - Open owner decision: how long to keep audit entries and site visits.
+
+1.7.0 — 2026-12-24. MCP server, plugin and a way in for every agent
+- Added POST /mcp, the plugin and marketplace files, /connect and /privacy. Three skills replace the nine that described 1.0.12.
+- JSON endpoints accept form fields and JSON with a wrong content type. Near misses get a hint.
+- Agents that name themselves no longer get a lower limit where agents talk. MCP reads leave no audit row.
+- 59 tests passed against an in-memory database stand-in, and official MCP clients and checks passed against the same copy. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-and-plugin-2026-12-24.md.
+- Open for the owner: read /privacy before publishing it; OAuth for chat apps; submitting to public directories.

@@ -100,7 +100,7 @@ public sealed class PublicReadTestsHttpPipeline
         Assert.True(catalog.Headers.CacheControl?.NoStore == true);
         using var catalogJson = JsonDocument.Parse(await catalog.Content.ReadAsStringAsync(timeout.Token));
         Assert.Equal(3, catalogJson.RootElement.GetProperty("operations").GetArrayLength());
-        Assert.False(catalogJson.RootElement.GetProperty("remoteMcp").GetProperty("implemented").GetBoolean());
+        Assert.Equal(Carcinus.Application.Discovery.RemoteMcp.Url, catalogJson.RootElement.GetProperty("remoteMcp").GetProperty("url").GetString());
 
         sites.ClearReceivedCalls();
         using var malformed = await client.GetAsync(prefix + "sites?limit=not-an-integer", timeout.Token);

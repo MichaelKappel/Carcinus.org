@@ -81,6 +81,6 @@ public static class PublicReadCatalog
         governedEvidence = Carcinus.Application.Memory.GovernedEvidenceCatalog.Describe(),
         capabilityAdoption = new { htmlGuide = "/agent-access", web = "/api/v2/public/capabilities", standalone = "/v2/public/capabilities" },
         browserSiteTools = new { page = "/agent-access/site-tools", protocol = "WebMCP draft 2026-12-10", toolIds = new[] { ListSites, GetSite, ListTemplates }, runtimeVerified = false, requires = new[] { "webmcp_site_tools", "tool_invocation" }, scope = "public metadata GET only; no remote transport", manualCheck = "deliberate same-callback HTTP check, not native WebMCP invocation", reportedVersion = "X-Carcinus-Version response header, nullable", manualComparison = "up to three sequential public GET observations, compare canonical metadata and page version; not native execution or atomic snapshot", maxConcurrentBrowserReads = 3, canonicalOrigin = "server-configured Web:BaseUrl", rejectedResponse = "cancel unread response streams on rejection or cancellation" },
-        remoteMcp = new { enabled = false, implemented = false }
+        remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe
     };
 }

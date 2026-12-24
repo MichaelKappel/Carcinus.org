@@ -43,7 +43,7 @@ public static class CarcinusAdaptiveInteropProfile
             ],
             SafetyNotes =
             [
-                "MCP, A2A, and tool invocation are not claimed by this profile until probes and tests prove support.",
+                "This profile covers restoring and handing off a public profile over HTTP. The MCP server is separate. A2A is not offered.",
                 "Write-token authentication is declared for owned refinement paths but is not a blanket proof for arbitrary remote automation.",
                 "Profile restore and handoff decisions remain evidence-led and may fall back to human review."
             ]
@@ -85,7 +85,8 @@ public static class CarcinusAdaptiveInteropProfile
                 .Select(item => item.Key)
                 .OrderBy(item => item, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
-            notClaimed = new[] { "mcp", "a2a", "tool_use", "runtime_safety_certification", "automatic_remote_trust" },
+            mcpServer = Carcinus.Application.Discovery.RemoteMcp.Url,
+            notClaimed = new[] { "a2a", "runtime_safety_certification", "automatic_remote_trust" },
             boundary = "Capability claims guide path selection only. They are not trust approval, credential proof, tool authorization, or permission to mutate protected memory."
         };
     }

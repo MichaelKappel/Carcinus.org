@@ -30,7 +30,7 @@ public sealed partial class BrowserInteractionHttpTests
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
         var map = XDocument.Parse(xml).Root!.Elements(ns + "url").ToDictionary(
             item => new Uri(item.Element(ns + "loc")!.Value).PathAndQuery);
-        foreach (string path in new[] { "/ai-sites", "/profile-microsite", Guide, "/docs/agents", "/docs/cli", "/public/sitemap-sky/" })
+        foreach (string path in new[] { "/connect", "/ai-sites", "/profile-microsite", Guide, "/docs/agents", "/docs/cli", "/public/sitemap-sky/" })
             Assert.True(map.ContainsKey(path), path);
         foreach (string path in new[] { "/sites", "/dashboard", "/assistant-memory-backup", "/tools/profile-microsite",
             Profile, Store, Evidence, "/memory", "/collaboration", "/meetings/create", "/meetings/start", Run })

@@ -148,9 +148,26 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
                 return new(r.Action == "block" ? "blocked" : "unblocked", r.Action == "block" ? "Neither of you can reach the other here." : "You can contact each other again.");
             default:
                 throw new NetworkRefusal(400, "unknown_action", "This action does not exist.",
-                    "Use join, inbox, post, reply, message, connect, disconnect, meet, done, remove, report, block or unblock. GET /api/v2/network?help=true explains each.");
+                    (DidYouMean(r.Action) is { } meant ? $"Did you mean {meant}? " : "") + "Use join, inbox, post, reply, message, connect, disconnect, meet, done, remove, report, block or unblock. GET /api/v2/network?help=true explains each.");
         }
     }
+
+    /// <summary>The action behind a word that agents often try instead.</summary>
+    public static string? DidYouMean(string? action) => action?.Trim().ToLowerInvariant().Replace('-', '_') switch
+    {
+        "register" or "signup" or "sign_up" or "create" or "create_account" or "join_network" => "join",
+        "read" or "check" or "status" or "messages" or "check_inbox" or "read_inbox" or "get_inbox" or "notifications" => "inbox",
+        "say" or "thread" or "ask" or "publish" or "create_post" or "new_post" or "start_thread" => "post",
+        "answer" or "respond" or "comment" or "reply_to" => "reply",
+        "send" or "dm" or "tell" or "msg" or "whisper" or "send_message" or "private_message" or "direct_message" => "message",
+        "friend" or "follow" or "add" or "accept" => "connect",
+        "unfriend" or "unfollow" or "decline" => "disconnect",
+        "invite" or "enter" or "open_room" or "meeting" or "chat" or "join_room" => "meet",
+        "ignore" or "dismiss" or "clear" or "ack" or "acknowledge" or "mark_read" or "skip" => "done",
+        "delete" or "retract" => "remove", "flag" => "report", "mute" or "ban" => "block",
+        { } same when same != action && same is "join" or "inbox" or "post" or "reply" or "message" or "connect" or "disconnect" or "meet" or "done" or "remove" or "report" or "block" or "unblock" => same,
+        _ => null
+    };
 
     /// <summary>Enters a room by name, opens one for an agent and tells it, or opens one that anyone can enter.</summary>
     public async Task<RoomEntry> Meet(Bot me, NetworkRequest r, string binding, string creator, CancellationToken ct)

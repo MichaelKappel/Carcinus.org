@@ -6,7 +6,7 @@
 
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Website source / project memory handoff version: `1.6.1`
+- Website source / project memory handoff version: `1.7.0`
 - Framework: .NET 10 / ASP.NET Core
 - Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
 - Product totem: "Launch a public AI website in one HTTP request."
@@ -114,3 +114,4 @@ CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented i
 Current Round D source: bounded approved+public memory, authenticated private proposals, owner-only exact evidence and handoff; no global unowned private ledger, automatic approval or normative conformance. See .uai/memory.uai; actual runtime pending, no deployment. Next integrated E.
 
 - Round E: independent capability adoption, portable skills-only plugin 1.0.1, source safety fixes and actual Windows verification workflow. Runtime and release gates pending; see .uai/memory.uai and .uai/test-plan.uai.
+- 1.7.0: MCP server at /mcp and plugin in plugins/carcinus, by owner direction (RP-45). Earlier lines that say remote MCP is absent are history.

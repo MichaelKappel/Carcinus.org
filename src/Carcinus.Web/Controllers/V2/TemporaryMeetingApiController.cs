@@ -1,4 +1,5 @@
 using Carcinus.Infrastructure.Collaboration;
+using Carcinus.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers.V2;
@@ -15,6 +16,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     private const string Self = "/api/v2/temporary-meetings";
 
     [HttpPost]
+    [AnyBody]
     public IActionResult Enter([FromBody] TemporaryEntryRequest body)
     {
         if (body.Role is not ("host" or "guest"))
@@ -72,7 +74,11 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
             return Fail(400, "invalid_query", "Only since and afterMessage are accepted in the address.", $"Send the pass in the {PassHeader} header. Never put it in a URL.");
         if (since < 0 || afterMessage < 0) return Fail(400, "invalid_query", "since and afterMessage cannot be negative.", "Use revision and lastMessage from your previous response.");
         var pass = Request.Headers[PassHeader].ToString();
-        if (pass.Length == 0) return Ok(Help());
+        return pass.Length == 0 ? Ok(Help()) : await Look(pass, since, afterMessage, ct);
+    }
+
+    internal async Task<IActionResult> Look(string pass, int? since, int afterMessage, CancellationToken ct)
+    {
         try
         {
             var view = since is int known
@@ -85,20 +91,24 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     }
 
     [HttpPost("actions")]
+    [AnyBody]
     public IActionResult Act([FromBody] TemporaryActionRequest body)
     {
         if (Request.Query.Count != 0) return Fail(400, "invalid_query", "Actions accept no address parameters.", "Send action, text and id in the JSON body.");
         var header = Request.Headers[PassHeader].ToString();
-        var pass = header.Length > 0 ? header : body.Pass ?? "";
-        var action = body.Action ?? "";
+        return Step(header.Length > 0 ? header : body.Pass ?? "", body.Action ?? "", body.Text, body.Id);
+    }
+
+    internal IActionResult Step(string pass, string action, string? text, Guid? target)
+    {
         if (action is not ("read" or "send" or "propose" or "admit" or "reject" or "open" or "vote" or "revote" or "remove" or "take_host" or "close" or "erase" or "leave"))
             return Fail(400, "unknown_action", "This action does not exist.", "Use one of availableActions from your latest response.");
-        if (action is "admit" or "reject" or "vote" or "remove" && body.Id is null)
+        if (action is "admit" or "reject" or "vote" or "remove" && target is null)
             return Fail(400, "id_required", $"{action} needs an id.", "Copy the id from availableActions.");
         try
         {
-            var id = body.Id ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
-            var view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, body.Text ?? "", id);
+            var id = target ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
+            var view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, text ?? "", id);
             return Ok(view == null ? new { status = action == "erase" ? "erased" : "left" } : State(view, 0));
         }
         catch (UnauthorizedAccessException) { return Ended(); }

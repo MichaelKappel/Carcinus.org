@@ -56,12 +56,10 @@ test('failures and cancellation do not claim empty healthy data',()=>{
   for(const type of ['PublicSitePage','PublicSiteMetadata','PublicTemplateMetadata[]'])includes(service,`PublicReadResult<${type}>.Failure("unavailable")`);
   includes(service,'ct.ThrowIfCancellationRequested()');assert.doesNotMatch(repo,/SaveChanges|ExecuteUpdate|ExecuteDelete/);assert.doesNotMatch(service,/SaveChanges|PublishAsync|SendAsync/);
 });
-test('remote MCP remains unimplemented and discovery is explicitly descriptive',()=>{
-  includes(contract,'remoteMcp = new { enabled = false, implemented = false }');
-  const web=read('src/Carcinus.Web/Program.cs');assert.doesNotMatch(web,/MapMcp|WithHttpTransport/);
-  assert.doesNotMatch(read('src/Carcinus.Web/Carcinus.Web.csproj'),/ModelContextProtocol.AspNetCore/);
+test('discovery names the MCP server and stays descriptive',()=>{
+  includes(contract,'remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe');
   includes(read('src/Carcinus.Web/Controllers/DiscoveryController.cs'),'kind = "descriptive_catalog"');
-  includes(read('src/Carcinus.Web/wwwroot/ai/public-read.html'),'Remote MCP is not implemented or enabled.');
+  includes(read('src/Carcinus.Web/wwwroot/ai/public-read.html'),'https://carcinus.org/mcp');
   includes(read('src/Carcinus.Web/Controllers/AiAgentDiscoveryController.cs'),'operations = "/api/v2/public/operations"');
 });
 test('synthetic C# test cases present (not executed by this script)',()=>{

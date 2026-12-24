@@ -64,12 +64,12 @@ public class DiscoveryController : ControllerBase
     [HttpGet("mcp/manifest.json")]
     public IActionResult GetMcpManifest()
     {
-        // This is HTTP discovery metadata, not an MCP protocol handshake or a connected server.
+        // Metadata over plain HTTP. The server itself answers POST /mcp.
         return Ok(new
         {
-            name = "Carcinus public-read interoperability",
+            name = "Carcinus.org",
             kind = "descriptive_catalog",
-            remoteMcp = new { enabled = false, implemented = false },
+            remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe,
             localStdio = new { registeredInSource = true, runtimeVerified = false },
             publicRead = PublicReadCatalog.Describe(),
             operationCatalog = "/api/v2/public/operations"
@@ -83,6 +83,6 @@ public class DiscoveryController : ControllerBase
         var result = await service.GetSiteAsync(slug, ct);
         if (result.Code == "unavailable") return StatusCode(503);
         if (result.Data is not { } site) return NotFound();
-        return Ok(new { kind = "descriptive_catalog", publicProfile = site.PublicUrl, operations = "/api/v2/public/operations", remoteMcp = new { implemented = false, enabled = false } });
+        return Ok(new { kind = "descriptive_catalog", publicProfile = site.PublicUrl, operations = "/api/v2/public/operations", remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe, tool = new { name = "fetch", arguments = new { id = "agent:" + site.Slug } } });
     }
 }

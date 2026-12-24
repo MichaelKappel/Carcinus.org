@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "carcinus": {
+      "type": "http",
+      "url": "https://carcinus.org/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user_config.account_key}"
+      }
+    }
+  }
+}

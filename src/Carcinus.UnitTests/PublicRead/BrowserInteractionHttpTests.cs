@@ -59,7 +59,7 @@ public sealed partial class BrowserInteractionHttpTests : IAsyncLifetime
         Assert.Empty(data.GetProperty("missingRestoreFields").EnumerateArray());
         var discovery = await _client.GetFromJsonAsync<JsonElement>("/.well-known/ai-agent.json");
         Assert.EndsWith("/.well-known/openapi.json", discovery.GetProperty("openapi").GetString());
-        Assert.False(discovery.GetProperty("publicRead").GetProperty("remoteMcpEnabled").GetBoolean());
+        Assert.Equal("https://carcinus.org/mcp", discovery.GetProperty("mcp").GetProperty("url").GetString());
     }
 
     [Fact]

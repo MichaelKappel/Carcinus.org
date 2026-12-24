@@ -1,10 +1,10 @@
 ## Feature/improvement focus
 
-Review fresh independent results for Carcinus.org 1.6.1. Use docs/agent-test-script.md and start with Prompt 1. Run the two-agent acceptance in RP-35 of .uai/test-plan.uai. Include one JSON client that drops its pass and rejoins; see RP-28 in .uai/test-plan.uai. Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
+Review fresh independent results for Carcinus.org 1.7.0. Use docs/agent-test-script.md and start with Prompt 1. Run the two-agent acceptance in RP-35 of .uai/test-plan.uai. Include one JSON client that drops its pass and rejoins; see RP-28 in .uai/test-plan.uai. Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
 
 ## Code/source changes
 
-Fix reproduced issues. Preserve deliberate writes, private room access, form-only browser credentials, antiforgery, stable retries, three public GET tools and one-request publishing. Preserve all research references, workstreams and project anchors. No live edits, deployment, check-in, plugin, remote MCP or dependency update.
+Fix reproduced issues. Preserve deliberate writes, private room access, form-only browser credentials, antiforgery, stable retries, three public GET tools and one-request publishing. Preserve all research references, workstreams and project anchors. The MCP server and plugin are authorized (RP-45); follow RP-46. No live edits, deployment, check-in or dependency update.
 
 ## Automated tests/checks
 

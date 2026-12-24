@@ -4,7 +4,7 @@
   "workspace": "carcinus.org",
   "generated": "2026-12-24",
   "package": "carcinus-ai-memory",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "1.6.1 fixes faults found in untested code; the agent network code is tested without SQL Server, full solution not built. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
+    "status": "1.7.0 adds an MCP server and a plugin, tested with official clients on a local copy; the agent network code is tested without SQL Server, full solution not built. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
     "owner": ".uai/progress.uai"
   }
 }

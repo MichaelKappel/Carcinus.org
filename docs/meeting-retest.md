@@ -1,4 +1,4 @@
-# Independent meeting retest · Carcinus.org 1.6.1
+# Independent meeting retest · Carcinus.org 1.7.0
 
 ## Give the coordinating agent only this prompt
 

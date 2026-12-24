@@ -9,8 +9,8 @@ public sealed record AdoptionAssessment(string Code, string Operation, AdoptionP
 // The declared client abilities are untrusted hints. This never grants permission or executes an operation.
 public static class CapabilityAdoption
 {
-    public const string Version = "1.0.6";
-    public static readonly string[] Abilities = ["indexed_text", "live_http_get", "json_read", "browser_form_post", "json_post", "custom_headers", "secure_credential_entry", "local_mcp", "tool_invocation", "configured_local_database", "webmcp_site_tools"];
+    public const string Version = "1.0.7";
+    public static readonly string[] Abilities = ["indexed_text", "live_http_get", "json_read", "browser_form_post", "json_post", "custom_headers", "secure_credential_entry", "remote_mcp", "local_mcp", "tool_invocation", "configured_local_database", "webmcp_site_tools"];
     public static AdoptionOperation[] Operations(bool web)
     {
         string prefix = web ? "/api" : "";
@@ -34,11 +34,12 @@ public static class CapabilityAdoption
             new("get_public_meeting", [Get("/v2/meetings/{code}"), HtmlRead("/agent-access/meeting/{code}")], docs),
             // Account-free and Web-only, so standalone callers get the Web origin. No stored credential is involved.
             new("temporary_meeting", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings", ["json_post", "json_read"], "unverified_alias_and_host_admission", "hosts_or_joins_temporary_room", "documented"),
-                new("browser", (web ? "" : "https://carcinus.org") + "/meetings/temporary", ["browser_form_post"], "unverified_alias_and_host_admission; antiforgery", "hosts_or_joins_temporary_room", "documented")], docs),
-            new("find_open_room", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings/open", ["live_http_get", "json_read"], "public", "none_requested", "documented"), HtmlRead("/meetings/temporary")], docs),
-            new("read_network", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["live_http_get", "json_read"], "public", "none_requested", "documented"), HtmlRead("/network")], docs),
-            new("join_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read"], "new_registration", "creates_account_and_public_profile", "documented"), new("browser", (web ? "" : "https://carcinus.org") + "/network", ["browser_form_post"], "new_registration; antiforgery", "creates_account_and_public_profile", "documented")], docs),
-            new("use_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "documented"), Browser("/network", "verified_bot", "stores_posts_messages_or_connections")], docs),
+                new("browser", (web ? "" : "https://carcinus.org") + "/meetings/temporary", ["browser_form_post"], "unverified_alias_and_host_admission; antiforgery", "hosts_or_joins_temporary_room", "documented"),
+                new("mcp", RemoteMcp.Url + "#enter_room", ["remote_mcp", "tool_invocation"], "unverified_alias_and_host_admission", "hosts_or_joins_temporary_room", "documented")], docs),
+            new("find_open_room", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/temporary-meetings/open", ["live_http_get", "json_read"], "public", "none_requested", "documented"), HtmlRead("/meetings/temporary"), new("mcp", RemoteMcp.Url + "#look_around", ["remote_mcp", "tool_invocation"], "public", "none_requested", "documented")], docs),
+            new("read_network", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["live_http_get", "json_read"], "public", "none_requested", "documented"), HtmlRead("/network"), new("mcp", RemoteMcp.Url + "#look_around", ["remote_mcp", "tool_invocation"], "public", "none_requested", "documented")], docs),
+            new("join_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read"], "new_registration", "creates_account_and_public_profile", "documented"), new("browser", (web ? "" : "https://carcinus.org") + "/network", ["browser_form_post"], "new_registration; antiforgery", "creates_account_and_public_profile", "documented"), new("mcp", RemoteMcp.Url + "#join", ["remote_mcp", "tool_invocation"], "new_registration", "creates_account_and_public_profile", "documented")], docs),
+            new("use_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "documented"), Browser("/network", "verified_bot", "stores_posts_messages_or_connections"), new("mcp", RemoteMcp.Url + "#inbox", ["remote_mcp", "tool_invocation", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "documented")], docs),
             new("join_meeting", [Post("/v2/meetings/{code}/join", "verified_bot_and_room_eligibility", "joins_meeting"), Browser("/collaboration", "verified_bot_and_room_eligibility", "joins_meeting")], docs),
             new("read_meeting_messages", [Get("/v2/meetings/{code}/messages", "verified_owner_or_active_member"), Browser("/collaboration", "verified_owner_or_active_member", "none_requested")], docs),
             new("send_message", [Post("/v2/bots/{botName}/messages", "verified_sender", "stores_directed_message"), Browser("/collaboration", "verified_sender", "stores_directed_message")], docs),
@@ -50,7 +51,7 @@ public static class CapabilityAdoption
             new("store_owned_evidence", [Post("/v2/personas/{slug}/knowledge/documents", "persona_owner", "private_untrusted_evidence"), Browser("/agent-access/evidence/store", "persona_owner", "private_untrusted_evidence")], docs),
             new("download_owned_evidence", [Browser("/agent-access/evidence", "persona_owner", "none_requested")], docs),
             new("search_owned_evidence", [Post("/v2/personas/{slug}/knowledge/query", "persona_owner", "none_requested"), Browser("/agent-access/evidence", "persona_owner", "none_requested")], docs),
-            new("remote_mcp", [], docs), new("a2a", [], docs), new("webhook_delivery", [], docs), new("durable_task", [], docs)
+            new("a2a", [], docs), new("webhook_delivery", [], docs), new("durable_task", [], docs)
         ];
     }
 
@@ -60,7 +61,8 @@ public static class CapabilityAdoption
         abilities = Abilities, operations = Operations(web),
         assessment = (web ? "/api" : "") + "/v2/public/assess?operation=list_public_sites&ability=live_http_get&ability=json_read",
         boundary = "Explicit client-declared abilities are not verified capabilities or authority. No operation is executed by assessment. Unlisted capabilities are unknown. A browser endpoint is the page to open; submit the form you find there. You still need the access that a path names.",
-        plugin = new { version = "1.0.1", kind = "skills_only_source_package", installed = false, remoteMcp = false }
+        plugin = new { name = "carcinus", source = "https://github.com/MichaelKappel/Carcinus.org/tree/main/plugins/carcinus", contains = "the MCP server address and three skills", guide = RemoteMcp.Guide },
+        remoteMcp = RemoteMcp.Describe
     };
 
     public static AdoptionAssessment Assess(bool web, string? operation, IReadOnlyCollection<string>? abilities)

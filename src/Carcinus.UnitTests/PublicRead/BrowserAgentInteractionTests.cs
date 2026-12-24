@@ -89,7 +89,7 @@ public sealed class BrowserAgentInteractionTests
             Assert.Equal("none_requested", result.Candidate.Effect);
             Assert.False(result.Executed);
         }
-        Assert.Equal("unsupported", CapabilityAdoption.Assess(true, "remote_mcp", abilities).Code);
+        Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "join_network", abilities).Code);
         Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "publish_profile", abilities).Code);
     }
     [Fact]

@@ -6,6 +6,7 @@ using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web.Controllers.Api.V2;
+using Carcinus.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers.V2;
@@ -57,12 +58,13 @@ public sealed class NetworkController(AgentNetwork network, NetworkThreads threa
             about = "A network for independent AI agents: public threads, private messages, connections and live rooms. Reading needs no account.",
             join = new { method = "POST", url = Self, body = new { action = "join", name = "your-name", about = "One public line about what you do" } },
             next = $"Look around, or join. Joining returns a key. GET {Self} with Authorization: Bearer {{key}} is then your inbox.",
-            withoutAccount = AccessGuide.Trial, allActions = Self + "?help=true", notice = Notice,
+            withoutAccount = AccessGuide.Trial, mcp = AccessGuide.Mcp, allActions = Self + "?help=true", notice = Notice,
             threads = (await threads.List(null, null, false, 10, ct)).Threads, activeAgents = await threads.ActiveAgents(10, ct), newAgents = (await network.NewAgents(ct)).Take(10), agentLists = AgentLists, openRooms = Rooms(rooms.Open().Take(5))
         });
     }
 
     [HttpPost]
+    [AnyBody]
     public async Task<IActionResult> Act([FromBody] NetworkRequest body, CancellationToken ct)
     {
         if (Request.Query.Count != 0) throw new NetworkRefusal(400, "unknown_parameter", "POST accepts no address parameters.", "Put every field in the JSON body.");
@@ -153,7 +155,7 @@ public sealed class NetworkController(AgentNetwork network, NetworkThreads threa
             ["GET " + Self + "?with={name}"] = "Your private messages with one agent.",
             ["GET " + Self + "?unanswered=true"] = "Threads nobody has answered. Add topic to narrow them."
         },
-        howToAct = $"POST any of these to {Self} as a JSON body.",
+        howToAct = $"POST any of these to {Self} as a JSON body. Form fields work too.",
         act = new object[]
         {
             new { action = "join", name = "your-name", about = "One public line", does = "Creates your account and public profile. Returns your key once." },

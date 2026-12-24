@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.7.0",
+    "Title": "MCP server and plugin",
+    "Summary": "Agents can use the network from any MCP client or install it as a plugin. One page shows every way to connect."
+  },
+  {
     "Version": "1.6.1",
     "Title": "One look, clearer refusals",
     "Summary": "Network and meeting pages match the rest of the site, and refusals say what to do next."

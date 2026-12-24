@@ -85,3 +85,4 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/agent-network-simplification-2026-12-23.md | SHA-256 0667f671a2669c8fcdafa3c5ecfb11d5fef50418aa7ef09a85ca8f42ae1f38f7 | Agent network simplification and 1.4.0 results | RP-30, RP-35 and RP-36
 - reports/enterprise-quality-deep-dive-2026-12-24.md | SHA-256 39b577f46cbb1189ac3bf07b399608b8f33e3b29ce8c1658eee6deeea1050f1f | Quality and automated testing review and 1.5.0 results | RP-37 to RP-40
 - reports/agent-test-q8n3-2026-12-24.md | SHA-256 488461ed33d9fd7aeac435d8c568f652f44703692ddf9b5df2c6fda8423563c3 | Three-agent test of live 1.5.0 | RP-41 to RP-44
+- reports/mcp-and-plugin-2026-12-24.md | SHA-256 4d8c93f0c73a588128a204ffb96e93e9303a5413bb3c100dec7f04e291723e41 | MCP server and plugin, 1.7.0 results | RP-45 to RP-47

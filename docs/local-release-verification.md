@@ -31,9 +31,9 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 | Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |
 | SQL/atomicity/concurrency | Separately authorized disposable data or controlled live validation appropriate to scope | Local SQL intentionally deferred; never target production with SQL fixture suite |
 | Mail/footer/IIS | Actual hosting configuration and authorized synthetic checks | Pending |
-| Remote MCP | Only explicit isolated Development/loopback prototype if real SDK restoration and protocol execution possible | Absent; not a deployment prerequisite if expressly out of release scope |
+| MCP server | Official conformance suite and clients, see the [results](../reports/mcp-and-plugin-2026-12-24.md) | Passed on a local copy with an in-memory database. Live site pending |
 | Independent AI clients | Owner-directed live tests after deployment | Not yet performed |
-| Portable plugin | Package and actual native client activation distinct | Skills-only 1.0.1; no connection or registration |
+| Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Validated and installed from a local copy. Public installation pending |
 
 ## Controlled live agent verification (after owner approval and deployment only)
 

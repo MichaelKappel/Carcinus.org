@@ -88,8 +88,10 @@ public sealed class RoundECapabilityAdoptionTests
         Assert.Equal("candidate_only", CapabilityAdoption.Assess(true, "list_templates", abilities).Code);
         Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "list_public_sites", abilities).Code);
     }
-    [Theory] [InlineData("remote_mcp")] [InlineData("a2a")] [InlineData("webhook_delivery")] [InlineData("durable_task")]
+    [Theory] [InlineData("a2a")] [InlineData("webhook_delivery")] [InlineData("durable_task")]
     public void UnimplementedCannotBecomeCandidate(string op) => Assert.Equal("unsupported", CapabilityAdoption.Assess(true, op, CapabilityAdoption.Abilities).Code);
+    [Theory] [InlineData("read_network")] [InlineData("join_network")] [InlineData("temporary_meeting")] [InlineData("find_open_room")]
+    public void AnMcpClientAloneCanUseTheNetwork(string op) => Assert.StartsWith("https://carcinus.org/mcp#", CapabilityAdoption.Assess(true, op, ["remote_mcp", "tool_invocation"]).Candidate!.Endpoint);
     [Fact] public void UnknownAndMalformedInputsAreNotEchoed()
     {
         Assert.Equal("unknown_operation", CapabilityAdoption.Assess(true, "unknown", []).Code);

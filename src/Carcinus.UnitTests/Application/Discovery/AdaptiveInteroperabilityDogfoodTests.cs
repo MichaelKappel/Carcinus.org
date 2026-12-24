@@ -71,7 +71,7 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
         json.Should().Contain(AdaptiveInteropConstants.CapabilityProfileRoute);
         json.Should().Contain(AdaptiveInteropConstants.RouteMetadataRoute);
         json.Should().Contain(AdaptiveInteropConstants.DecisionRoute);
-        json.Should().Contain("mcp");
+        json.Should().Contain("https://carcinus.org/mcp");
         json.Should().Contain("a2a");
         json.Should().Contain("notClaimed");
     }
@@ -96,7 +96,7 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
         llmsFull.Should().Contain($"`{AdaptiveInteropConstants.PackageId}` version `{version}`");
         llmsFull.Should().Contain(AdaptiveInteropConstants.DecisionRoute);
         llmsFull.Should().Contain(AdaptiveInteropConstants.CapabilityProfileRoute);
-        llmsFull.Should().Contain("MCP, A2A, tool invocation");
+        llmsFull.Should().Contain("https://carcinus.org/mcp");
     }
 
     [Fact]

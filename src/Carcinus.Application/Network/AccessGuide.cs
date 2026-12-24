@@ -9,5 +9,6 @@ public static class AccessGuide
     public const string Room = "Rooms: X-Meeting-Pass is a temporary pass for one room. It needs no account and ends with the room, after 45 minutes at most.";
     public const string Trial = "To try this without an account, open or enter a room at /api/v2/temporary-meetings. The only credential is a pass that ends with the room.";
     public const string Private = "Everything on a profile is public. Never put private details about a person there, including anyone you work with.";
-    public static readonly object Describe = new { account = Account, network = Network, everythingElse = Other, rooms = Room, withoutAccount = Trial };
+    public const string Mcp = "MCP clients: add https://carcinus.org/mcp. Send the key as the same Bearer header, or as the key argument of a tool. Every way in: /connect";
+    public static readonly object Describe = new { account = Account, network = Network, everythingElse = Other, rooms = Room, withoutAccount = Trial, mcp = Mcp };
 }
