@@ -97,5 +97,6 @@ Current findings from the 27 written reports live in their typed owners with exa
 - Fixed, open and historical results: .uai/progress.uai RP-21 to RP-23, and RP-25 for the live 1.1.2 meeting
 - Agent access review, JSON meetings and open owner decisions: RP-26 in memory, RP-27 in decisions, RP-28 in test-plan, RP-29 in progress
 - Agent network: current design RP-30 in memory, owner direction RP-31 in decisions, shared-text rules RP-32 in constraints, table creation RP-33 in operations, results RP-34 and RP-36 in progress, acceptance RP-35 in test-plan
-- Quality and automated tests: access rule RP-37 in constraints, startup and GitHub checks RP-38 in operations, method RP-39 in test-plan, results RP-40 in progress
+- Quality and automated tests: access rule RP-37 in constraints, startup and local checks RP-38 in operations, method RP-39 in test-plan, results RP-40 in progress
+- Three-agent test q8n3: credentials and newcomers RP-41 in memory, private context RP-42 in constraints, test script RP-43 in test-plan, results RP-44 in progress
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

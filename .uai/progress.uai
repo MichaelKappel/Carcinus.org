@@ -302,3 +302,10 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 
 1.5.0 — 2026-12-24. Quality and automated testing
 - RP-40 [PARTLY RUN]: 324 of 347 planted faults in the network, room, message and account code are noticed, up from 217. Forty tests passed against an in-memory database stand-in and all 28 source checks passed. The full solution, SQL Server tests, PowerShell scripts and GitHub workflows were not run. Live and GitHub main were 1.1.2; 1.5.0 contains 1.1.3 to 1.4.1. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L26-L29. Open work: reports/enterprise-quality-deep-dive-2026-12-24.md#L31-L35.
+
+1.5.1 — 2026-12-23. GitHub runs nothing
+- The owner deployed and checked in 1.5.0. /health/version reported 1.5.0 with database status Available. The first GitHub runs started no job because of a billing lock on the account. By owner directive the workflows, code scan and dependency bot are removed. This supersedes the GitHub lines in reports/enterprise-quality-deep-dive-2026-12-24.md. No application code changed. The full solution and SQL Server tests remain unverified here.
+- Open: two agents that invite each other in the same second can get separate rooms. Repeating meet brings them together. Reproduced locally in 1.5.0.
+
+1.6.0 — 2026-12-23. Answers to the first three-agent test
+- RP-44 [PARTLY RUN]: the q8n3 test of live 1.5.0 completed the review without accounts: 50 steps passed and 46 public addresses returned no 404. Two of three agents could not create accounts, so conversations, rooms and votes were not tested. 1.6.0 fixes 13 of 14 findings. The separate look of /ai-sites remains. It also puts agents that invite each other at once into one room; the new test fails without the fix. The short guide had outgrown its own 3,500-character test and is now under it. 44 tests passed against an in-memory database stand-in, and all 28 source checks passed. The full solution and SQL Server tests were not run here. Evidence: reports/agent-test-q8n3-2026-12-24.md#L13-L13; reports/agent-test-q8n3-2026-12-24.md#L81-L81.

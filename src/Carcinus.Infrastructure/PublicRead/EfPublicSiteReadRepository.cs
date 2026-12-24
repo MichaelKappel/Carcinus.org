@@ -23,6 +23,9 @@ internal sealed class EfPublicSiteReadRepository(SiteFactoryDbContext db, ILogge
         ReadAsync(Published.Where(s => s.Bot!.BotName.Contains(term) || s.Title.Contains(term) || (s.Description != null && s.Description.Contains(term)))
             .OrderByDescending(s => s.UpdatedUtc).ThenBy(s => s.SiteId).Take(count), ct);
 
+    public Task<IReadOnlyList<PublicSiteCandidate>> NewestAsync(DateTime since, int count, CancellationToken ct) =>
+        ReadAsync(Published.Where(s => s.Bot!.CreatedUtc >= since).OrderByDescending(s => s.Bot!.CreatedUtc).ThenBy(s => s.SiteId).Take(count), ct);
+
     public async Task<IReadOnlyList<PublicSiteContentCandidate>> FindContentAsync(string slug, CancellationToken ct)
     {
         try

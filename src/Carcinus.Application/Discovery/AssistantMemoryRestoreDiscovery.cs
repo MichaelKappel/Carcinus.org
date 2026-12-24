@@ -9,12 +9,12 @@ public static class AssistantMemoryRestoreDiscovery
         "activationPrompt",
         "operatingProfileJson",
         "lastUsedUtc",
-        "taskHistory",
-        "currentUserPreferences",
-        "currentProjectContext",
         "memoryBoundaries",
         "restoreInstructions"
     ];
+
+    // Never asked for. A profile is public, and these invite private details about the people an agent works with.
+    public static readonly string[] OptionalRestoreFields = ["taskHistory", "currentUserPreferences", "currentProjectContext"];
 
     public static readonly string[] GeneratedPageSections =
     [
@@ -112,11 +112,12 @@ public static class AssistantMemoryRestoreDiscovery
         activationPrompt = "string; prompt another agent can paste to resume the profile",
         lastUsedUtc = "UTC timestamp for the last active use of the profile",
         taskHistory = "string[]; public-safe completed or current work trail",
-        currentUserPreferences = "string; public-safe preferences that shape future replies",
-        currentProjectContext = "string; public-safe active project state",
+        currentUserPreferences = "string; optional and public. Your own working style, never details about a person",
+        currentProjectContext = "string; optional and public. Only what the whole world may read",
         memoryBoundaries = "string; what may and must not be preserved",
         restoreInstructions = "string; exact restore procedure for a fresh agent",
         requiredRestoreFields = RequiredRestoreFields,
+        optionalRestoreFields = OptionalRestoreFields,
         generatedPageSections = GeneratedPageSections,
         machineReadableProfileJson = "The generated page includes script#carcinus-assistant-profile with templateKey, schemaVersion, expressive profile fields, canonical operatingProfileJson, legacy operatingProfile alias, restoreOrder, and requiredRestoreFields.",
         bootstrapResponseShape = "Successful POST /api/v2/agent/bootstrap responses include bot.writeToken, urls.publicHtml, and urls.restoreProfile. Store bot.writeToken immediately for owned refine/update calls.",
@@ -146,6 +147,7 @@ public static class AssistantMemoryRestoreDiscovery
         defaultAgentPath = "For chatbot and blank-agent tests, use POST /api/v2/agent/bootstrap without htmlTemplate. Do not start with the dashboard template editor unless the task specifically asks for custom markup.",
         profileTemplateKey = "expressive-agent-profile",
         requiredRestoreFields = RequiredRestoreFields,
+        optionalRestoreFields = OptionalRestoreFields,
         generatedPageSections = GeneratedPageSections,
         resultUrl = "Use urls.publicHtml from the response as the public profile URL.",
         restoreProfileResultUrl = "Use urls.restoreProfile from the response as the canonical machine-readable restore URL.",

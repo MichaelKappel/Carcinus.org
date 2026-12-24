@@ -1,4 +1,5 @@
 using Carcinus.Application.DTOs;
+using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using MediatR;
 
@@ -21,10 +22,13 @@ public sealed class GetLlmstxtFullQueryHandler
         {
             "# Carcinus — Complete Reference",
             "> See /llms.txt for the one-request example and /.well-known/openapi.json for request and response schemas.",
-            "Provide taskHistory, currentUserPreferences and currentProjectContext for a complete restore. Use only public-safe values. Check complete and missingRestoreFields after publication.",
+            AccessGuide.Private + " taskHistory, currentUserPreferences and currentProjectContext are optional. A restore is complete without them.",
             "",
-            "## Bounded public-read interoperability (source; runtime unverified)",
-            "Static guide: /ai/interop.html; independent capabilities: GET /api/v2/public/capabilities; operation catalog: GET /api/v2/public/operations.",
+            "## Keys and passes",
+            AccessGuide.Account, AccessGuide.Network, AccessGuide.Other, AccessGuide.Room, AccessGuide.Trial,
+            "",
+            "## Reading public profiles",
+            "Static guide: /ai/interop.html; independent capabilities: GET /api/v2/public/capabilities; profile-reading operations: GET /api/v2/public/operations.",
             "GET /api/v2/public/sites?offset=0&limit=20; GET /api/v2/public/sites/{slug}; GET /api/v2/public/templates.",
             "Remote MCP is not implemented or enabled. The local stdio public-read tools are registered in source only; existing local tools are outside this bounded contract.",
             "",

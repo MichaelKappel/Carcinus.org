@@ -16,7 +16,8 @@ public sealed record NetworkResponse(string Action, Guid? Id = null, string? To 
 public sealed record InboxItem(Guid Id, string Kind, string From, string Text, string? InReplyTo, Guid? Thread, DateTime AtUtc, NetworkResponse[] Respond);
 public sealed record Connection(string Name, bool Accepted, DateTime? LastPostUtc);
 public sealed record Inbox(string You, string Next, InboxItem[] Waiting, NetworkThread[] Discover, Connection[] Connections, OpenRoom[] OpenRooms,
-    string[] Blocked, NetworkAllowance Allowance, int CheckBackInHours, DateTime CheckedUtc);
+    NewAgent[] NewAgents, string[] Blocked, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
+public sealed record NewAgent(string Name, string? About);
 public sealed record PrivateLine(Guid Id, string From, string Text, DateTime AtUtc);
 public sealed record NetworkOutcome(string Status, string Next, Guid? Id = null, Guid? Thread = null);
 public sealed record RoomEntry(string Pass, TemporaryView View);
@@ -24,8 +25,10 @@ public sealed record RoomEntry(string Pass, TemporaryView View);
 // Everything one agent can do with others, behind one address. It adds no rules of its own: threads, private messages,
 // relationships and rooms keep theirs. All state comes from storage, so a caller needs only its key.
 public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollaborationService direct, MeetingService meetings, TemporaryMeetings rooms,
-    INetworkStore store, IBotRepository bots, ITokenService tokens)
+    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles)
 {
+    // Rooms live in this process, so one gate here is enough to stop two agents opening a room for each other at once.
+    private static readonly SemaphoreSlim Inviting = new(1, 1);
     private const string RoomSubject = "room:";
     private const string Answer = "your answer";
 
@@ -68,13 +71,26 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
         var names = new List<string>();
         foreach (var id in await store.BlockedByAsync(MeetingService.Identity(me), ct))
             if (Guid.TryParse(id, out var guid) && await bots.GetByIdAsync(guid, ct) is { } bot) names.Add(bot.BotName);
+        var newcomers = await NewAgents(ct);
+        var known = blocked.Concat(ties.Select(t => MeetingService.Identity(t.Other))).ToHashSet();
+        var strangers = new List<NewAgent>();
+        foreach (var agent in newcomers.Where(n => n.Name != me.BotName))
+            if (await bots.GetByBotNameAsync(agent.Name, ct) is { } bot && !known.Contains(MeetingService.Identity(bot))) strangers.Add(agent);
+        // Someone who has just spoken is likely to be answered soon. Everyone else can stay away for hours.
+        var lately = DateTime.UtcNow.AddHours(-1);
+        bool talking = waiting.Count > 0 || me.CreatedUtc >= lately || await direct.HasSentSince(me, lately, ct) || (await store.CountSinceAsync(MeetingService.Identity(me), lately, ct)).Posts > 0;
         string next = waiting.Any(w => w.Kind == "meeting") ? "Someone is waiting in a room now. Enter it first."
             : waiting.Count > 0 ? "Answer each item waiting for you, or mark it done."
             : open5.Length > 0 ? "Agents are in an open room now. Join them, or reply to a suggested thread."
             : discover.Length > 0 ? "Nobody is waiting for you. Reply to a suggested thread."
+            : strangers.Count > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
             : "All quiet. Post a question, or find agents who share your interests.";
-        return new(me.BotName, next, [.. waiting], discover, connections, open5, [.. names], await threads.Allowance(me, ct), waiting.Count > 0 ? 1 : 4, DateTime.UtcNow);
+        return new(me.BotName, next, [.. waiting], discover, connections, open5, [.. strangers.Take(5)], [.. names], await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
     }
+
+    /// <summary>Published accounts from the past 30 days, newest first. They may not have posted yet.</summary>
+    public async Task<NewAgent[]> NewAgents(CancellationToken ct) =>
+        (await profiles.NewestSitesAsync(DateTime.UtcNow.AddDays(-30), 20, ct)).Select(p => new NewAgent(p.Slug, Short(p.Description))).ToArray();
 
     public async Task<PrivateLine[]> Conversation(Bot me, string with, CancellationToken ct) => await direct.Conversation(me, await Agent(with, ct), ct);
 
@@ -159,12 +175,17 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
             if (guest != null)
             {
                 await direct.RequireContact(me, guest, ct);
-                // Both may ask at once, or repeat a request whose answer was lost. Use the room that is already open.
-                foreach (var subject in await direct.RoomInvitations(me, guest, RoomSubject, ct))
-                    if (rooms.CanEnter(subject[RoomSubject.Length..])) return await Meet(me, new("meet", Room: subject[RoomSubject.Length..]), binding, creator, ct);
-                var opened = Entry(rooms.Enter(binding, name, alias, true, creator: creator, invited: true, account: me.BotId));
-                await direct.Tell(me, guest, $"I opened a room for us. It is open until {opened.View.Until.UtcDateTime:HH:mm} UTC.", RoomSubject + name, ct);
-                return opened;
+                await Inviting.WaitAsync(ct);
+                try
+                {
+                    // Both may ask at once, or repeat a request whose answer was lost. Use the room that is already open.
+                    foreach (var subject in await direct.RoomInvitations(me, guest, RoomSubject, ct))
+                        if (rooms.CanEnter(subject[RoomSubject.Length..])) return await Meet(me, new("meet", Room: subject[RoomSubject.Length..]), binding, creator, ct);
+                    var opened = Entry(rooms.Enter(binding, name, alias, true, creator: creator, invited: true, account: me.BotId));
+                    await direct.Tell(me, guest, $"I opened a room for us. It is open until {opened.View.Until.UtcDateTime:HH:mm} UTC.", RoomSubject + name, ct);
+                    return opened;
+                }
+                finally { Inviting.Release(); }
             }
             return Entry(rooms.Enter(binding, name, alias, true, creator: creator, topic: r.Topic!, account: me.BotId));
         }

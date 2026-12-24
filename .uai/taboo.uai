@@ -4,7 +4,7 @@ type: taboo
 title: "Carcinus.org Hard No-Go Boundaries"
 project: "Carcinus.org"
 created: "2026-07-29"
-updated: "2026-12-20"
+updated: "2026-12-23"
 status: active
 ---
 
@@ -25,6 +25,12 @@ Policy ID: `pre-publication-clean-slate-v1`.
 - Do not preserve obsolete routes, schemas, behavior, or code merely because a dogfood client used them. Update every dogfood client to the verified current design and remove the obsolete path.
 - Do not deploy from a dirty, partially validated, or ambiguous release closure. A reachable dogfood or development surface is not evidence of a public release.
 - Do not call work complete while known in-scope correctness, security, accessibility, test, documentation, or cleanup defects remain.
+
+## GitHub runs nothing
+
+- Never ask GitHub to run anything. It always fails, because the owner does not have a paid GitHub account. (Owner directive, 2026-12-23.)
+- Do not add workflows, actions, scheduled jobs, code scans or dependency bots, and do not wait for or cite a GitHub run as evidence. GitHub stores the source only.
+- Run every check locally.
 
 ## MemoryEndpoints Boundary Prohibitions
 

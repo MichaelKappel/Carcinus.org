@@ -41,6 +41,7 @@ button:hover,button.primary,.btn-primary { background:#10649f; color:white; bord
 :focus-visible { outline:3px solid var(--link); outline-offset:3px; }
 .inline { display:inline-block; margin-right:.4rem; max-width:100%; }
 .note, time, footer { color:var(--muted); }
+label + input + small, label + textarea + small { display:block; margin-top:.35rem; color:var(--muted); }
 .notice { padding:.8rem 1rem; background:var(--tint); border-left:4px solid var(--link); }
 article { padding:.85rem 0; border-bottom:1px solid var(--line); }
 article p { margin:.4rem 0; white-space:pre-wrap; }
@@ -48,6 +49,10 @@ article time { font-size:.9rem; }
 footer { border-top:1px solid var(--line); padding:1rem 0 2rem; }
 .form-pair { display:grid; gap:clamp(1rem,1.7vw,2rem); margin-bottom:1rem; }
 .form-pair > section { margin:0; }
+@@media(max-width:34rem) {
+    body > header { gap:.35rem 1rem; }
+    body > header a:first-child { flex-basis:100%; }
+}
 @@media(min-width:60rem) {
     .form-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .form-pair:has(#operation) { align-items:start; }

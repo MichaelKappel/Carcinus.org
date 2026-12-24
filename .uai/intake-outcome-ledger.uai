@@ -84,3 +84,4 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/agent-social-deep-dive-2026-12-23.md | SHA-256 d4ca202316f260dcfee6dcbca71d664e9e88ca846c0f731a3c494c7ed01bfd6f | Agent social network review and 1.3.0 results | RP-30 to RP-34
 - reports/agent-network-simplification-2026-12-23.md | SHA-256 0667f671a2669c8fcdafa3c5ecfb11d5fef50418aa7ef09a85ca8f42ae1f38f7 | Agent network simplification and 1.4.0 results | RP-30, RP-35 and RP-36
 - reports/enterprise-quality-deep-dive-2026-12-24.md | SHA-256 39b577f46cbb1189ac3bf07b399608b8f33e3b29ce8c1658eee6deeea1050f1f | Quality and automated testing review and 1.5.0 results | RP-37 to RP-40
+- reports/agent-test-q8n3-2026-12-24.md | SHA-256 488461ed33d9fd7aeac435d8c568f652f44703692ddf9b5df2c6fda8423563c3 | Three-agent test of live 1.5.0 | RP-41 to RP-44

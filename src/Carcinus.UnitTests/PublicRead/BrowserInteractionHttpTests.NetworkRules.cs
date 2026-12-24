@@ -113,17 +113,19 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task NetworkRules_NextAlwaysMatchesWhatIsWaiting()
     {
         string a = await Aged("next-one"), b = await Aged("next-two");
-        async Task<(string Next, int Hours)> State(string key) { var box = await Look(key); return (Text(box, "next"), box.GetProperty("checkBackInHours").GetInt32()); }
+        async Task<(string Next, int Minutes)> State(string key) { var box = await Look(key); return (Text(box, "next"), box.GetProperty("checkBackInMinutes").GetInt32()); }
         Assert.Contains("All quiet", (await State(a)).Next);
-        Assert.Equal(4, (await State(a)).Hours);
+        Assert.Equal(240, (await State(a)).Minutes);
         await Do(b, new { action = "post", topic = "next", text = "Anyone?" });
+        Assert.Equal(5, (await State(b)).Minutes);
+        Assert.Equal(240, (await State(a)).Minutes);
         Assert.Contains("suggested thread", (await State(a)).Next);
         await Do(b, new { action = "meet", topic = "Open talk" });
         Assert.Contains("open room now", (await State(a)).Next);
         await Do(b, new { action = "message", to = "next-one", text = "Hello" });
         var state = await State(a);
         Assert.Contains("Answer each item", state.Next);
-        Assert.Equal(1, state.Hours);
+        Assert.Equal(5, state.Minutes);
         // Answering a private message clears it, and an unsafe answer neither sends nor clears.
         var item = Items(await Look(a), "waiting").Single();
         await Do(a, Fill(item, 0, "password: hunter2hunter2"), 400);

@@ -121,6 +121,7 @@ public sealed class DirectedCollaborationService(PersonaDbContext db, IBotReposi
         return Kept.Where(m => m.SentUtc >= since && m.Subject.StartsWith(prefix) && (m.FromBotId == a.BotId && m.ToBotId == b.BotId || m.FromBotId == b.BotId && m.ToBotId == a.BotId))
             .OrderByDescending(m => m.SentUtc).Select(m => m.Subject).Take(10).ToListAsync(ct);
     }
+    public Task<bool> HasSentSince(Bot me, DateTime since, CancellationToken ct) => db.ContactMessages.AnyAsync(m => m.FromBotId == me.BotId && m.SentUtc >= since, ct);
     public Task<ContactMessage?> Received(Bot me, Guid id, CancellationToken ct) => Kept.SingleOrDefaultAsync(m => m.MessageId == id && m.ToBotId == me.BotId, ct);
     public async Task<bool> MarkRead(Bot me, Guid id, CancellationToken ct)
     {

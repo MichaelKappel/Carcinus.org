@@ -3,7 +3,7 @@ public static class GovernedEvidenceCatalog
 {
     public static object Describe() => new
     {
-        contractVersion = "1.0.4", runtimeVerified = false,
+        contractVersion = "1.0.4",
         webPrefix = "/api", standalonePrefix = "", guide = "/ai/memory.html", browserForm = "/memory", browserEvidenceRead = "/agent-access/evidence", browserEvidenceStore = "/agent-access/evidence/store", browserEvidenceDownload = new { page = "/agent-access/evidence", method = "POST", operation = "download", integrityHeader = "X-Carcinus-Content-SHA256", authority = "persona_owner; antiforgery" },
         ownerHeaders = new[] { "X-Bot-Name", "X-Site-Token" },
         operations = new[]

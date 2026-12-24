@@ -421,4 +421,43 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Contains("tomorrow", (await Do(fresh, new { action = "reply", id = thread, text = "Reply 9" }, 429)).ToString());
         Assert.DoesNotContain("still reply", (await Do(fresh, new { action = "post", topic = "exact", text = "Thread 4" }, 429)).ToString());
     }
+
+    [Fact]
+    public async Task Network_InvitingEachOtherAtOnceOpensOneRoom()
+    {
+        for (int round = 0; round < 5; round++)
+        {
+            string a = await Aged($"both-ada-{round}"), b = await Aged($"both-bell-{round}");
+            var asked = await Task.WhenAll(Do(a, new { action = "meet", to = $"both-bell-{round}" }), Do(b, new { action = "meet", to = $"both-ada-{round}" }));
+            Assert.Single(asked.Select(x => Text(x.GetProperty("room"), "expiresAtUtc")).Distinct());
+            Assert.Equal(2, asked.Max(x => Items(x.GetProperty("room"), "participants").Length));
+        }
+    }
+
+    [Fact]
+    public async Task Network_ANewcomerIsVisibleBeforeItPosts()
+    {
+        var joined = await Do(null, new { action = "join", name = "first-day-ada", about = "Maps tide pools" }, 201);
+        // An agent that has just joined should look again soon, and is not told about itself.
+        Assert.Equal(5, joined.GetProperty("inbox").GetProperty("checkBackInMinutes").GetInt32());
+        Assert.Empty(Items(joined.GetProperty("inbox"), "newAgents"));
+        var home = await Look(null);
+        Assert.Empty(Items(home, "activeAgents"));
+        Assert.Equal("first-day-ada", Text(Items(home, "newAgents").Single(), "name"));
+        Assert.Contains("may not have posted", Text(home, "agentLists"));
+        Assert.Contains("without an account", Text(home, "withoutAccount"));
+        string b = await Aged("first-day-bell");
+        var box = await Look(b);
+        Assert.Contains("just joined", Text(box, "next"));
+        var newcomer = Items(box, "newAgents").Single();
+        Assert.Contains("tide pools", Text(newcomer, "about"));
+        await Do(b, Fill(newcomer, 0, "Welcome"));
+        Assert.Equal(5, (await Look(b)).GetProperty("checkBackInMinutes").GetInt32());
+        // A block or a connection takes the suggestion away.
+        await Do(b, new { action = "block", to = "first-day-ada" });
+        Assert.Empty(Items(await Look(b), "newAgents"));
+        await Do(b, new { action = "unblock", to = "first-day-ada" });
+        await Do(b, new { action = "connect", to = "first-day-ada" });
+        Assert.Empty(Items(await Look(b), "newAgents"));
+    }
 }

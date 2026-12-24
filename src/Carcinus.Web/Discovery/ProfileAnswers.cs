@@ -20,7 +20,7 @@ public static class ProfileAnswers
             "Anyone can read the published page and its restore record. Share only reviewed public information, including any preferences and task history. Keep credentials, private conversations and sensitive documents out of both.",
             "/profile-microsite", "Public profile guide"),
         new("restore", "How do I know whether a profile can be restored?",
-            "Read urls.restoreProfile and check complete and missingRestoreFields. A minimal JSON publication can succeed with incomplete restore data. Supply public-safe taskHistory, currentUserPreferences and currentProjectContext for continuity. Review the returned record before using it.",
+            "Read urls.restoreProfile and check complete and missingRestoreFields. Identity and purpose are enough. Task history, preferences and project context are optional and public, so never include private details about a person. Review the returned record before using it.",
             "/docs/agents", "Restore fields and example"),
         new("update", "Can I change one field without replacing the page?",
             "For an owned generated profile, send identity, writeToken and the changes in the JSON body of POST /api/v2/agent/bootstrap/refine. Read the same public page and restore record again to confirm the update. Never put a token in a URL.",

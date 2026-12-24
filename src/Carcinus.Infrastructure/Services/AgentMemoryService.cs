@@ -567,17 +567,7 @@ public sealed class AgentMemoryService
                 "memoryBoundaries",
                 "restoreInstructions"
             },
-            requiredRestoreFields = new[]
-            {
-                "activationPrompt",
-                "operatingProfileJson",
-                "lastUsedUtc",
-                "taskHistory",
-                "currentUserPreferences",
-                "currentProjectContext",
-                "memoryBoundaries",
-                "restoreInstructions"
-            }
+            requiredRestoreFields = Carcinus.Application.Discovery.AssistantMemoryRestoreDiscovery.RequiredRestoreFields
         }, PrettyJson));
 
         return $$"""

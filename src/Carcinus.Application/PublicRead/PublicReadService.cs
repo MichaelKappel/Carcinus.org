@@ -51,6 +51,13 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         catch (PublicReadUnavailableException) { return PublicReadResult<PublicSiteMetadata[]>.Failure("unavailable"); }
     }
 
+    // Nobody waits on this list, so an outage shows it empty instead of failing the page around it.
+    public async Task<PublicSiteMetadata[]> NewestSitesAsync(DateTime since, int count, CancellationToken ct)
+    {
+        try { return (await sites.NewestAsync(since, count, ct)).Where(IsPublic).Select(Project).ToArray(); }
+        catch (PublicReadUnavailableException) { return []; }
+    }
+
     public async Task<PublicReadResult<PublicSiteMetadata>> GetSiteAsync(string? slug, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

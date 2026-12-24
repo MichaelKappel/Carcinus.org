@@ -114,3 +114,5 @@ Run TemporaryMeeting_FailedJoin_KeepsEntriesForRetry and TemporaryMeeting_Change
 - Published addresses: tests/published-routes-source-validation.js fails when OpenAPI, a guide or a page names an address that no controller, mapped route or static file serves. It reads source only and does not prove a live response.
 
 - RP-39 [TEST METHOD]: a test must be able to fail. For a rule that matters, change the source on purpose and confirm that a test notices. Test exact limits on both sides. A database stand-in must save only on SaveChanges. SQL Server tests take an empty database named CarcinusFooterTest_*, CarcinusCredentialTest_* or CarcinusNetworkTest_*. Run node tests/run-source-checks.js for every check that needs no build. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L3-L3; reports/enterprise-quality-deep-dive-2026-12-24.md#L23-L23.
+
+- RP-43 [ACCEPTANCE METHOD]: use docs/agent-test-script.md. Start with Prompt 1, which needs no account, because some agents may not create accounts or hold keys. That limit belongs to the client and is not a site failure. Evidence: reports/agent-test-q8n3-2026-12-24.md#L64-L64.

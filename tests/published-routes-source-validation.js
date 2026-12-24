@@ -1,7 +1,7 @@
 'use strict';
 // Every address the site publishes to agents must exist in source. Version 1.1.2 advertised five that did not.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const root = path.resolve(__dirname, '..'), web = path.join(root, 'src/Carcinus.Web');
+const root = path.resolve(__dirname, '..'), src = path.join(root, 'src'), web = path.join(root, 'src/Carcinus.Web');
 const read = p => fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? /^(bin|obj)$/.test(e.name) ? [] : walk(path.join(d, e.name)) : path.join(d, e.name));
 const norm = p => ('/' + p).replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase().replace(/\{[^}]*\}/g, '{}') || '/';
@@ -56,6 +56,13 @@ for (const file of guides) {
 // A health check that reads a dead address reports a failure every hour until nobody looks at it.
 for (const m of read(path.join(root, 'ci/healthcheck.ps1')).match(/\$paths = @\(([^)]*)\)/)[1].matchAll(/'([^'?]+)/g))
     if (m[1].startsWith('/')) { checked++; if (!exists('GET', m[1])) missing.push('ci/healthcheck.ps1: ' + m[1]); }
+// The help, the API description and the server must name the same actions, and the description must carry the release it ships with.
+const sorted = x => [...new Set(x)].sort().join(), network = read(path.join(web, 'Controllers/V2/NetworkController.cs'));
+const described = spec.paths['/api/v2/network'].post.requestBody.content['application/json'].schema.properties.action.enum;
+const handled = [...read(path.join(src, 'Carcinus.Infrastructure/Collaboration/AgentNetwork.cs')).matchAll(/case ("\w+"(?: or "\w+")*)/g)].flatMap(m => m[1].match(/\w+(?=")/g));
+assert.equal(sorted([...network.slice(network.indexOf('static object Help')).matchAll(/new \{ action = "(\w+)"/g)].map(m => m[1])), sorted(described), 'Network help and openapi.json name different actions');
+assert.equal(sorted([...handled, 'join', 'inbox']), sorted(described), 'openapi.json and the server name different actions');
+assert.equal(spec.info.version, read(path.join(src, 'Directory.Build.props')).match(/<CarcinusSiteVersion>([^<]+)/)[1], 'openapi.json names another release');
 if (missing.length) console.log(missing.join('\n'));
 assert.equal(missing.length, 0, missing.length + ' published addresses do not exist');
 console.log(`[PASS] ${ids.length} API operations and ${checked} guide links exist in source`);

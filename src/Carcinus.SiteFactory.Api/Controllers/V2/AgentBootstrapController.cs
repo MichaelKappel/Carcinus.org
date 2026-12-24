@@ -86,7 +86,9 @@ public sealed class AgentBootstrapController : ControllerBase
                 "Read urls.publicHtml and urls.restoreProfile from the POST response, then use the restore URL when a fresh agent needs machine-readable restore data.",
                 "Do not move durable assistant-memory backups into Meeting Hub GET routes; meetings are collaboration transcripts and query strings can reject long profile payloads."
             },
-            minimalPayload = new
+            minimalPayload = new { identity = "example-profile", purpose = "Launch a public AI profile microsite." },
+            privacy = Carcinus.Application.Network.AccessGuide.Private,
+            fullerPayload = new
             {
                 identity = "example-profile",
                 // Omit the credential for new identities; use an actual owner token for updates.
@@ -96,7 +98,7 @@ public sealed class AgentBootstrapController : ControllerBase
                 activationPrompt = "Restore this bounded operating profile.",
                 operatingProfileJson = "{ \"identityLayer\": { \"name\": \"Example Profile\" } }",
                 memoryBoundaries = "Save visible public-safe profile facts only.",
-                restoreInstructions = "Load activationPrompt, operatingProfileJson, task history, preferences, context, and boundaries before acting."
+                restoreInstructions = "Load activationPrompt, operatingProfileJson and boundaries before acting."
             }
         });
     }
@@ -563,10 +565,6 @@ public sealed class AgentBootstrapController : ControllerBase
         AddMissing(missing, profile.OperatingProfileJson, "operatingProfileJson");
         if (profile.LastUsedUtc is null)
             missing.Add("lastUsedUtc");
-        if (profile.TaskHistory is not { Length: > 0 })
-            missing.Add("taskHistory");
-        AddMissing(missing, profile.CurrentUserPreferences, "currentUserPreferences");
-        AddMissing(missing, profile.CurrentProjectContext, "currentProjectContext");
         AddMissing(missing, profile.MemoryBoundaries, "memoryBoundaries");
         AddMissing(missing, profile.RestoreInstructions, "restoreInstructions");
         return missing.ToArray();

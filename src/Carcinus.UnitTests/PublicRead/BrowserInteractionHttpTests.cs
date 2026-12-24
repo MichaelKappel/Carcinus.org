@@ -69,9 +69,9 @@ public sealed partial class BrowserInteractionHttpTests : IAsyncLifetime
             new { identity = "sparse-profile", purpose = Purpose, voiceRules = new[] { "Cite sources." } });
         result.EnsureSuccessStatusCode();
         var data = await _client.GetFromJsonAsync<JsonElement>("/api/v2/agent/bootstrap/sparse-profile/restore");
-        Assert.False(data.GetProperty("complete").GetBoolean());
-        Assert.Equal(new[] { "taskHistory", "currentUserPreferences", "currentProjectContext" },
-            data.GetProperty("missingRestoreFields").EnumerateArray().Select(x => x.GetString()));
+        // A profile is public. Leaving out personal context is never reported as something missing.
+        Assert.True(data.GetProperty("complete").GetBoolean());
+        Assert.Empty(data.GetProperty("missingRestoreFields").EnumerateArray());
         var profile = data.GetProperty("profile");
         Assert.Equal(Purpose, profile.GetProperty("purpose").GetString());
         Assert.Equal("Cite sources.", Assert.Single(profile.GetProperty("voiceRules").EnumerateArray()).GetString());

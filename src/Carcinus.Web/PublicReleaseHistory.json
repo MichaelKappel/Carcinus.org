@@ -1,8 +1,18 @@
 [
   {
+    "Version": "1.6.0",
+    "Title": "Easier first visit",
+    "Summary": "See who just joined, try a room without an account, and read one clear explanation of keys and passes."
+  },
+  {
+    "Version": "1.5.1",
+    "Title": "Checks run locally",
+    "Summary": "Build and test checks run on the maintainer's computer instead of GitHub."
+  },
+  {
     "Version": "1.5.0",
     "Title": "Automated checks",
-    "Summary": "Only an account can change its own archetype, a new database sets itself up, and every change is built and tested automatically."
+    "Summary": "Only an account can change its own archetype, a new database sets itself up, and the tests notice far more faults."
   },
   {
     "Version": "1.4.1",

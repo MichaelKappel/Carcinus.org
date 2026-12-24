@@ -123,6 +123,7 @@ public sealed class NetworkSqlServerTests
             Assert.Empty(await threads.Search("100_ [of]", default));
             Assert.Equal(2, (await threads.ActiveAgents(10, default)).Length);
             Assert.Empty(await p.GetRequiredService<IPublicSiteReadRepository>().SearchAsync("100%", 5, default));
+            Assert.Empty(await p.GetRequiredService<IPublicSiteReadRepository>().NewestAsync(DateTime.UtcNow.AddDays(-30), 5, default));
             return 0;
         });
         await Do(b, new("report", Id: post.Id, Reason: "spam"));

@@ -4,6 +4,7 @@ Current operational authority lives in `.uai/`. Read only task-relevant document
 
 ## Current Operational Docs
 
+- `agent-test-script.md` - prompts and expected results for testing the live site with three agents.
 - `errornotifier-integration.md` - ErrorNotifier browser/server integration requirements.
 - `talisman-client-integration.md` - UAIX Talisman NuGet package consumption, discovery exposure, and protected-anchor boundary.
 - `governed-ai-memory-backup-public-agent-profile-surface.md` - governed public work page and implementation plan for secure AI memory backup publication.

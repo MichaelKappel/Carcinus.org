@@ -63,4 +63,8 @@ check('site integration expectation follows single-current-site contract', () =>
     assert.match(read('src/Carcinus.Application/Commands/Sites/CreateSite.cs'),/HasCurrentSiteAsync/);
     assert.doesNotMatch(s,/MultipleSites_SingleBot_AllReturned/);
 });
+check('GitHub is never asked to run anything', () => {
+    assert.match(read('.uai/taboo.uai'),/Never ask GitHub to run anything/);
+    for (const p of ['.github/workflows','.github/actions','.github/dependabot.yml','.github/dependabot.yaml']) assert.ok(!exists(p),p+' asks GitHub to run something. Delete it.');
+});
 console.log(`Visual Studio workflow source validation: ${count}/${count} passed (not IDE execution)`);

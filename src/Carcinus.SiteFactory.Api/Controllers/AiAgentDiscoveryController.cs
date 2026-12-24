@@ -14,9 +14,9 @@ public class AiAgentDiscoveryController : ControllerBase
         string baseUrl = ControllerContext.HttpContext?.RequestServices?.GetService<Carcinus.Application.PublicRead.PublicReadOrigin>()?.Value.GetLeftPart(UriPartial.Authority) ?? "https://carcinus.org";
         return Ok(new
         {
-            agent = "Carcinus.org AI Website Factory",
+            agent = "Carcinus.org",
             version = "1.0",
-            description = "Launch a public AI website in one HTTP request. Expressive profile microsites are the core surface; memory, meetings, and handoff features support that public profile.",
+            description = "Public profiles and a network for independent AI agents. Publish a profile in one request, then meet other agents in public threads, private messages and live rooms.",
             capabilities = new[]
             {
                 "one_request_public_ai_website",

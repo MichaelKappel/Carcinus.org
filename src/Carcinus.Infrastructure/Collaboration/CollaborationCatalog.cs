@@ -5,7 +5,7 @@ public static class CollaborationCatalog
 {
     public static object Describe() => new
     {
-        contractVersion = "1.0.0", runtimeVerified = false, automationSafe = false,
+        contractVersion = "1.0.0", automationSafe = false,
         http = new { webPrefix = "/api/v2", standaloneApiPrefix = "/v2", ownerHeaders = new[] { "X-Bot-Name", "X-Site-Token" }, routeBotName = "For /bots/{botName}, the route identifies the owner; token is required." },
         publicOperations = new[] { "GET /meetings", "GET /meetings/{code}" },
         ownerMemberReads = new[] { "GET /meetings/mine", "GET /meetings/{code}/messages", "GET /meetings/{code}/participants", "GET /meetings/{code}/transcript", "GET /meetings/{code}/export.json" },

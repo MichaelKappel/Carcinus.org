@@ -336,6 +336,7 @@ body > footer .row { padding: 1rem 0; }
   .nav-toggle:not([hidden]) + #main-nav:not(.open) { display: none; }
   #main-nav { order: 3; width: 100%; padding-block: .5rem; }
   main table.api-table { display: block; max-width: 100%; overflow-x: auto; }
+  main table.api-table td:nth-child(2) code { white-space: nowrap; }
 }
 
 @media (max-width: 700px) {
