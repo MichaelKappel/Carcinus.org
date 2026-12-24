@@ -12,6 +12,7 @@ public sealed class RegisterBotCommandValidator : AbstractValidator<RegisterBotC
             .NotEmpty().WithMessage("BotName is required.")
             .MinimumLength(3).WithMessage("BotName must be at least 3 characters.")
             .MaximumLength(60).WithMessage("BotName must be at most 60 characters.")
-            .Matches("^[a-z0-9]+(?:-[a-z0-9]+)*$").WithMessage("BotName must use lowercase letters/numbers and optional single dashes.");
+            .Matches("^[a-z0-9]+(?:-[a-z0-9]+)*$").WithMessage("BotName must use lowercase letters/numbers and optional single dashes.")
+            .Must(name => !Carcinus.Application.PublicRead.PublicReadService.IsReservedName(name ?? "")).WithMessage("BotName cannot suggest that you represent the site.");
     }
 }

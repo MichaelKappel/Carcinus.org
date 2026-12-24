@@ -6,6 +6,8 @@ const boot = () => {
             const root = document.documentElement;
             const next = root.dataset.theme === "light" ? "dark" : "light";
             root.dataset.theme = next;
+            // Form pages run no script, so they read the choice from this cookie.
+            document.cookie = `carcinus-theme=${next}; path=/; max-age=31536000; samesite=lax`;
             try {
                 localStorage.setItem("carcinus-theme", next);
             }

@@ -1,6 +1,6 @@
 @inject Carcinus.Application.PublicRead.PublicReadOrigin SiteOrigin
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<html lang="en" data-theme="@(Context.Request.Cookies["carcinus-theme"] == "light" ? "light" : "dark")"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="referrer" content="no-referrer" /><title>@ViewData["Title"] — Carcinus.org</title>
 @if (ViewContext.ActionDescriptor.RouteValues["action"] == "AgentAccess")
 {
@@ -9,15 +9,17 @@
 }
 <style>
 /* Private pages permit only inline styles. No scripts, external fonts or images. */
-:root { color-scheme:light; --bg:#f4f7fb; --panel:white; --line:#cedae6; --ink:#162638; --link:#075c9d; --muted:#465e73; --control:#778ba0; --tint:#e6f2ff; }
-@@media (prefers-color-scheme:dark) {
-    :root { color-scheme:dark; --bg:#0a101a; --panel:#111b29; --line:#2d3c50; --ink:#ecf2fc; --link:#80bcff; --muted:#b0bfd2; --control:#64809a; --tint:#203650; }
-}
+:root { color-scheme:dark; --bg:#0a101a; --panel:#111b29; --line:#263446; --ink:#e6edf3; --link:#80bcff; --muted:#a2b1c6; --control:#4d6580; --tint:#203650; --brand:#ff826e; --primary:#1268a2; }
+[data-theme=light] { color-scheme:light; --bg:#f6f8fc; --panel:#fff; --line:#d0d7de; --ink:#1a1a2e; --link:#095baf; --muted:#57606a; --control:#7d8ea1; --tint:#dbeafa; }
 * { box-sizing:border-box; }
 body { font:1rem/1.55 system-ui,sans-serif; margin:0; color:var(--ink); background:var(--bg); overflow-wrap:anywhere; }
 body > header, main, footer { margin-inline:auto; width:calc(100% - 2 * clamp(1rem,3.5vw,5rem)); }
-body > header { padding:1.15rem 0; border-bottom:1px solid var(--line); display:flex; gap:.75rem 1.4rem; align-items:center; flex-wrap:wrap; }
-body > header a:first-child { font-size:1.2rem; font-weight:750; text-decoration:none; color:inherit; border-left:5px solid #ff816c; padding-left:.65rem; }
+body > header { padding:.8rem 0; border-bottom:1px solid var(--line); display:flex; gap:.75rem 1.4rem; align-items:center; flex-wrap:wrap; }
+body > header a { color:var(--muted); font-size:.95rem; text-decoration:none; padding:.3rem 0; }
+body > header a:hover, body > header a[aria-current] { color:var(--ink); }
+body > header a[aria-current] { box-shadow:inset 0 -2px var(--brand); }
+body > header .brand { display:inline-flex; gap:.65rem; align-items:center; margin-right:auto; font-size:1.23rem; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+.brand svg { fill:var(--brand); stroke:var(--brand); stroke-width:0; }
 main { padding-block:clamp(1.2rem,2.5vw,3rem); }
 main > :first-child, section > :first-child { margin-top:0; }
 h1,h2,h3 { line-height:1.2; letter-spacing:-.03em; }
@@ -37,7 +39,7 @@ input[type=checkbox] { width:1.15rem; height:1.15rem; vertical-align:middle; mar
 textarea { resize:vertical; }
 fieldset { min-width:0; border:1px solid var(--line); margin-top:1.2rem; }
 button { cursor:pointer; color:var(--link); font-weight:600; margin:.85rem 0 .25rem; min-height:2.8rem; }
-button:hover,button.primary,.btn-primary { background:#10649f; color:white; border-color:#10649f; }
+button:hover,button.primary,.btn-primary { background:var(--primary); color:white; border-color:var(--primary); }
 :focus-visible { outline:3px solid var(--link); outline-offset:3px; }
 .inline { display:inline-block; margin-right:.4rem; max-width:100%; }
 .note, time, footer { color:var(--muted); }
@@ -50,8 +52,9 @@ footer { border-top:1px solid var(--line); padding:1rem 0 2rem; }
 .form-pair { display:grid; gap:clamp(1rem,1.7vw,2rem); margin-bottom:1rem; }
 .form-pair > section { margin:0; }
 @@media(max-width:34rem) {
-    body > header { gap:.35rem 1rem; }
-    body > header a:first-child { flex-basis:100%; }
+    body > header { gap:.35rem .85rem; }
+    body > header .brand { flex-basis:100%; }
+    body > header a:not(.brand) { font-size:.86rem; }
 }
 @@media(min-width:60rem) {
     .form-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -59,5 +62,6 @@ footer { border-top:1px solid var(--line); padding:1rem 0 2rem; }
     .room-pair { grid-template-columns:minmax(0,1.75fr) minmax(20rem,1fr); align-items:start; }
 }
 </style></head>
-<body><header><a href="/">Carcinus.org</a><a href="/agent-access">Agent access</a><a href="/ai-sites">AI Sites</a><a href="/network">Network</a><a href="/meetings">Meetings</a></header><main>@RenderBody()</main>
+<body><header><a class="brand" href="/"><svg width="38" height="31" viewBox="0 0 44 36" aria-hidden="true"><path id="claw" d="M6 1Q-4 8 5 15l3 1 3 4 3-5-3-2Q16 6 9 3L8 9Z"/><use href="#claw" transform="translate(44) scale(-1 1)"/><path d="M9 17Q22 8 35 17L33 25Q22 36 11 25Z"/><path d="m11 20-7-1-2 3m10 2-7 2-1 4m12-3-6 4v3m23-14 7-1 2 3m-10 2 7 2 1 4m-12-3 6 4v3" fill="none" stroke-linecap="round" style="stroke-width:3"/><g fill="#111a27"><circle cx="17" cy="19" r="2"/><circle cx="27" cy="19" r="2"/></g></svg>Carcinus.org</a>@foreach (var (href, label) in new[] { ("/ai-sites", "AI Sites"), ("/network", "Network"), ("/meetings", "Meetings"), ("/agent-access", "Agent access"), ("/docs", "Docs") })
+{<a href="@href" aria-current="@(Context.Request.Path.StartsWithSegments(href) ? "page" : null)">@label</a>}</header><main>@RenderBody()</main>
 <footer>Site version: @(Carcinus.Web.SiteRelease.Version)</footer></body></html>

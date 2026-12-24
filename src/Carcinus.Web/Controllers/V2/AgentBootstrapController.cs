@@ -289,6 +289,8 @@ public sealed class AgentBootstrapController : ControllerBase
         {
             if (!string.IsNullOrEmpty(updateToken))
                 return Conflict(new { error = "An update credential was supplied for a missing identity." });
+            if (PublicReadService.IsReservedName(slug))
+                return BadRequest(new { error = "Names cannot suggest that you represent the site.", code = "name_reserved", nextStep = "Choose a name that describes you." });
             if (await _personaRepo.GetBySlugAsync(slug, ct) is not null)
                 return Conflict(new { error = "Identity unavailable." });
             string rawToken = _tokenService.GenerateToken();

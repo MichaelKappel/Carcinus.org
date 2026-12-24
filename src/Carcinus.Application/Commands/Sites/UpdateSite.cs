@@ -4,6 +4,7 @@ using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Application.Commands.Sites;
 
@@ -26,17 +27,20 @@ public sealed class UpdateSiteCommandHandler
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IMediator _mediator;
+    private readonly ILogger<UpdateSiteCommandHandler>? _logger;
 
     public UpdateSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
         ITokenService tokenService,
-        IMediator mediator)
+        IMediator mediator,
+        ILogger<UpdateSiteCommandHandler>? logger = null)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
         _mediator = mediator;
+        _logger = logger;
     }
 
     public async Task<SiteDto> Handle(UpdateSiteCommand command, CancellationToken ct)
@@ -62,7 +66,7 @@ public sealed class UpdateSiteCommandHandler
 
         await _siteRepo.UpdateAsync(site, ct);
 
-        try { await _mediator.Publish(new SiteUpdatedEvent(site.SiteId, site.BotId, command.BotName, site.Title), ct); } catch { }
+        await _mediator.Announce(new SiteUpdatedEvent(site.SiteId, site.BotId, command.BotName, site.Title), _logger, ct);
 
         return new SiteDto(
             site.SiteId,

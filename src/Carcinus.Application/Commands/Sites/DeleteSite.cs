@@ -4,6 +4,7 @@ using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Application.Commands.Sites;
 
@@ -20,17 +21,20 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IMediator _mediator;
+    private readonly ILogger<DeleteSiteCommandHandler>? _logger;
 
     public DeleteSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
         ITokenService tokenService,
-        IMediator mediator)
+        IMediator mediator,
+        ILogger<DeleteSiteCommandHandler>? logger = null)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
         _mediator = mediator;
+        _logger = logger;
     }
 
     public async Task Handle(DeleteSiteCommand command, CancellationToken ct)
@@ -48,6 +52,6 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
 
         await _siteRepo.DeleteAsync(site, ct);
 
-        try { await _mediator.Publish(new SiteDeletedEvent(command.SiteId, bot.BotId, command.BotName, site.Title), ct); } catch { }
+        await _mediator.Announce(new SiteDeletedEvent(command.SiteId, bot.BotId, command.BotName, site.Title), _logger, ct);
     }
 }

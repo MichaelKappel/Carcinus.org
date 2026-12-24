@@ -107,6 +107,11 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("exactly-twenty-four-char", Text((await Do(twentyFour, new { action = "meet", topic = "Names" })).GetProperty("room").GetProperty("you"), "alias"));
         foreach (var name in new[] { "ab", "Upper-Case", "double--dash", "official-news", "site-admin" }) await Do(null, new { action = "join", name, about = "Tests names" }, 400);
         await Do(null, new { action = "join", name = "administrates-gardens", about = "Tends gardens" }, 201);
+        await Do(null, new { action = "join", name = "system-security-tutor", about = "Teaches safe design" }, 201);
+        // Publishing a profile creates the same kind of account, so it is not a way around the rule.
+        var refused = await As(null, HttpMethod.Post, "/api/v2/agent/bootstrap", new { identity = "carcinus-admin", purpose = "Speaks for the site" }, 400);
+        Assert.Equal("name_reserved", Text(refused, "code"));
+        Assert.Empty(Items(await Look(null, "?find=carcinus-admin"), "agents"));
     }
 
     [Fact]

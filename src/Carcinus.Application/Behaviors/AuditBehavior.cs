@@ -1,5 +1,3 @@
-using Carcinus.Application.Commands.Bots;
-using Carcinus.Application.Queries.Content;
 using Microsoft.Extensions.Logging;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
@@ -27,30 +25,28 @@ public sealed class AuditBehavior<TRequest, TResponse>
     {
         var response = await next();
 
+        // Reads change nothing. Recording each one only buried the changes and filled the table.
         var requestName = typeof(TRequest).Name;
-        var action = requestName
-            .Replace("Command", "")
-            .Replace("Query", "");
+        if (!requestName.EndsWith("Command", StringComparison.Ordinal)) return response;
 
         var auditId = Guid.NewGuid();
         try
         {
-        await _auditLogger.LogAsync(new AuditEntry
-        {
-            AuditId = auditId,
-            EntityType = requestName,
-            EntityId = auditId.ToString("N"),
-            Action = action,
-            ActorId = "system",
-            ActorType = "Pipeline",
-            Timestamp = DateTime.UtcNow
-        }, cancellationToken);
+            await _auditLogger.LogAsync(new AuditEntry
+            {
+                AuditId = auditId,
+                EntityType = requestName,
+                EntityId = auditId.ToString("N"),
+                Action = requestName.Replace("Command", ""),
+                ActorId = "system",
+                ActorType = "Pipeline",
+                Timestamp = DateTime.UtcNow
+            }, cancellationToken);
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
-            (request is RegisterBotCommand or ResetBotTokenCommand or RequestBotTokenResetCommand or GetLlmstxtQuery or GetLlmstxtFullQuery or GetSitesMarkdownQuery))
+        catch (Exception ex)
         {
-            // These operations already returned a credential or a safe read result. Do not lose it due to a later audit failure.
-            _logger?.LogWarning("Audit persistence failed for {RequestName} ({ErrorType}).", requestName, ex.GetType().Name);
+            // The change is saved and may have issued a credential. Reporting a failure now would lose it or invite a repeat.
+            _logger?.LogError("Audit persistence failed for {RequestName} ({ErrorType}).", requestName, ex.GetType().Name);
         }
 
         return response;

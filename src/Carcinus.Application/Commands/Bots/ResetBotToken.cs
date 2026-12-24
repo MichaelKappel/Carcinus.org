@@ -1,6 +1,7 @@
 using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Application.Commands.Bots;
 
@@ -11,7 +12,7 @@ public sealed record ResetBotTokenCommand : IRequest<string>
 }
 
 public sealed class ResetBotTokenCommandHandler(
-    IBotRepository bots, ITokenService tokens, BotResetProofService proofs, IMediator mediator)
+    IBotRepository bots, ITokenService tokens, BotResetProofService proofs, IMediator mediator, ILogger<ResetBotTokenCommandHandler>? logger = null)
     : IRequestHandler<ResetBotTokenCommand, string>
 {
     public async Task<string> Handle(ResetBotTokenCommand command, CancellationToken ct)
@@ -26,8 +27,7 @@ public sealed class ResetBotTokenCommandHandler(
         if (!await bots.TryRotateTokenAsync(bot, hash, salt, DateTime.UtcNow, ct))
             throw new UnauthorizedAccessException("Invalid or expired recovery challenge.");
 
-        try { await mediator.Publish(new BotTokenResetEvent(bot.BotId, bot.BotName), ct); }
-        catch { /* Preserve existing best-effort event delivery. */ }
+        await mediator.Announce(new BotTokenResetEvent(bot.BotId, bot.BotName), logger, ct);
         return rawToken;
     }
 }

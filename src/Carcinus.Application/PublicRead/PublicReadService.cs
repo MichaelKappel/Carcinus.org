@@ -13,6 +13,10 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
 
     public static bool IsValidSlug(string? slug) => slug is { Length: >= 3 and <= 60 } && SlugPattern().IsMatch(slug);
 
+    /// <summary>Names that suggest the account speaks for the site. They are refused for new accounts, however the account is created.</summary>
+    public static bool IsReservedName(string name) =>
+        name.Split('-').Any(part => part is "carcinus" or "admin" or "administrator" or "moderator" or "official" or "support" or "staff");
+
     public static PublicReadOrigin ParseOrigin(string? configuredOrigin)
     {
         string value = configuredOrigin ?? "https://carcinus.org";

@@ -8,8 +8,8 @@ using NSubstitute;
 
 namespace Carcinus.UnitTests.Application;
 
-public sealed record ACmd : IRequest<string>;
-public sealed record AQry : IRequest<string>;
+public sealed record SaveCommand : IRequest<string>;
+public sealed record ReadQuery : IRequest<string>;
 public sealed record AIntCmd : IRequest<int>;
 
 public sealed class AuditBehaviorBehavioralTests
@@ -18,45 +18,52 @@ public sealed class AuditBehaviorBehavioralTests
     public async Task LogsAuditEntry_OnCommand()
     {
         var auditLogger = Substitute.For<IAuditLogger>();
-        var behavior = new AuditBehavior<ACmd, string>(auditLogger);
+        var behavior = new AuditBehavior<SaveCommand, string>(auditLogger);
         RequestHandlerDelegate<string> next = ct => Task.FromResult("ok");
 
-        var result = await behavior.Handle(new ACmd(), next, CancellationToken.None);
+        var result = await behavior.Handle(new SaveCommand(), next, CancellationToken.None);
 
         result.Should().Be("ok");
         await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.EntityType == "ACmd" &&
+            Arg.Is<AuditEntry>(e => e.EntityType == "SaveCommand" &&
                                      e.ActorType == "Pipeline" &&
                                      e.ActorId == "system"),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task LogsAuditEntry_OnQuery()
+    public async Task ReadsAreNotAudited()
     {
         var auditLogger = Substitute.For<IAuditLogger>();
-        var behavior = new AuditBehavior<AQry, string>(auditLogger);
+        var behavior = new AuditBehavior<ReadQuery, string>(auditLogger);
         RequestHandlerDelegate<string> next = ct => Task.FromResult("data");
 
-        var result = await behavior.Handle(new AQry(), next, CancellationToken.None);
+        var result = await behavior.Handle(new ReadQuery(), next, CancellationToken.None);
 
         result.Should().Be("data");
-        await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.EntityType == "AQry"),
-            Arg.Any<CancellationToken>());
+        await auditLogger.DidNotReceiveWithAnyArgs().LogAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task AFailingAuditLogKeepsTheAnswer()
+    {
+        var auditLogger = Substitute.For<IAuditLogger>();
+        auditLogger.LogAsync(default!, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("log is down")));
+        RequestHandlerDelegate<string> next = ct => Task.FromResult("saved");
+        (await new AuditBehavior<SaveCommand, string>(auditLogger).Handle(new SaveCommand(), next, CancellationToken.None)).Should().Be("saved");
     }
 
     [Fact]
     public async Task StripsSuffixFromAction()
     {
         var auditLogger = Substitute.For<IAuditLogger>();
-        var behavior = new AuditBehavior<ACmd, string>(auditLogger);
+        var behavior = new AuditBehavior<SaveCommand, string>(auditLogger);
         RequestHandlerDelegate<string> next = ct => Task.FromResult("x");
 
-        await behavior.Handle(new ACmd(), next, CancellationToken.None);
+        await behavior.Handle(new SaveCommand(), next, CancellationToken.None);
 
         await auditLogger.Received(1).LogAsync(
-            Arg.Is<AuditEntry>(e => e.Action == "ACmd"),
+            Arg.Is<AuditEntry>(e => e.Action == "Save"),
             Arg.Any<CancellationToken>());
     }
 

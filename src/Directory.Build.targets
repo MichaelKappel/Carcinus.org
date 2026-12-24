@@ -48,4 +48,11 @@
   <Target Name="RejectRetiredCarcinusSource" BeforeTargets="PrepareForBuild;ComputeFilesToPublish" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Code="CARC001" Condition="Exists('%(CarcinusRetiredSource.Identity)')" Text="Retired Carcinus source present: %(CarcinusRetiredSource.Identity). Use a fresh full archive extraction or reconcile removals while preserving local work." />
   </Target>
+  <!-- A copy over an old folder keeps files that a release removed. These do no harm to the build, so it names them and goes on. -->
+  <Target Name="WarnAboutLeftoverFiles" BeforeTargets="PrepareForBuild" Condition="'$(MSBuildProjectName)' == 'Carcinus.Web' And '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../.github/workflows/quality.yml;$(MSBuildThisFileDirectory)../.github/workflows/codeql.yml;$(MSBuildThisFileDirectory)../.github/dependabot.yml;$(MSBuildThisFileDirectory)../ci.ps1;$(MSBuildThisFileDirectory)../ci/test-summary.js;$(MSBuildThisFileDirectory)Carcinus.UnitTests/Infrastructure/Push800final.cs" />
+    </ItemGroup>
+    <Warning Code="CARC002" Condition="Exists('%(CarcinusLeftover.FullPath)')" Text="Delete %(CarcinusLeftover.FullPath). A release removed this file, and the .github files keep starting runs on GitHub that fail." />
+  </Target>
 </Project>

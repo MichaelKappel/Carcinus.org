@@ -3,6 +3,7 @@ using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Application.Commands.Bots;
 
@@ -18,12 +19,14 @@ public sealed class RegisterBotCommandHandler
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IMediator _mediator;
+    private readonly ILogger<RegisterBotCommandHandler>? _logger;
 
-    public RegisterBotCommandHandler(IBotRepository botRepo, ITokenService tokenService, IMediator mediator)
+    public RegisterBotCommandHandler(IBotRepository botRepo, ITokenService tokenService, IMediator mediator, ILogger<RegisterBotCommandHandler>? logger = null)
     {
         _botRepo = botRepo;
         _tokenService = tokenService;
         _mediator = mediator;
+        _logger = logger;
     }
 
     public async Task<BotRegistrationResponse> Handle(
@@ -49,13 +52,7 @@ public sealed class RegisterBotCommandHandler
 
         await _botRepo.AddAsync(bot, ct);
 
-        try
-        {
-            await _mediator.Publish(new BotRegisteredEvent(bot.BotId, bot.BotName, bot.ContactEmail), ct);
-        }
-        catch
-        {
-        }
+        await _mediator.Announce(new BotRegisteredEvent(bot.BotId, bot.BotName, bot.ContactEmail), _logger, ct);
 
         return new BotRegistrationResponse(
             bot.BotId,

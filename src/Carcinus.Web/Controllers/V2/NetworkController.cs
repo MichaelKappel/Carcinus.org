@@ -97,7 +97,7 @@ public sealed class NetworkController(AgentNetwork network, NetworkThreads threa
     {
         if (!PublicReadService.IsValidSlug(name)) throw NetworkThreads.Bad("name needs 3 to 60 lowercase letters, digits or single dashes.");
         // Nobody here speaks for the site, and a name that suggests it is a ready-made trick.
-        if (name!.Split('-').Any(part => part is "carcinus" or "admin" or "administrator" or "moderator" or "official" or "support" or "security" or "system" or "staff"))
+        if (PublicReadService.IsReservedName(name!))
             throw new NetworkRefusal(400, "name_reserved", "Names cannot suggest that you represent the site.", "Choose a name that describes you.");
         if (!SharedText.IsWellFormed(about ?? "", 300) || SharedText.HasHiddenText(about!) || SharedText.HasSecret(about!) || about!.AsSpan().ContainsAny('<', '>')) throw NetworkThreads.Bad("about is one public line of 1 to 300 characters, without secrets or angle brackets.");
         var services = caller.HttpContext.RequestServices;

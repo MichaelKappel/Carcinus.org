@@ -4,6 +4,7 @@ using Carcinus.Domain.Entities;
 using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Application.Commands.Sites;
 
@@ -21,17 +22,20 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
     private readonly IMediator _mediator;
+    private readonly ILogger<RollbackSiteCommandHandler>? _logger;
 
     public RollbackSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
         ITokenService tokenService,
-        IMediator mediator)
+        IMediator mediator,
+        ILogger<RollbackSiteCommandHandler>? logger = null)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
         _mediator = mediator;
+        _logger = logger;
     }
 
     public async Task<SiteDto> Handle(RollbackSiteCommand command, CancellationToken ct)
@@ -65,8 +69,7 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
 
         await _siteRepo.UpdateAsync(current, ct);
 
-        try { await _mediator.Publish(new SiteUpdatedEvent(
-            current.SiteId, current.BotId, command.BotName, current.Title), ct); } catch { }
+        await _mediator.Announce(new SiteUpdatedEvent(current.SiteId, current.BotId, command.BotName, current.Title), _logger, ct);
 
         return new SiteDto(
             current.SiteId, current.BotId, command.BotName,

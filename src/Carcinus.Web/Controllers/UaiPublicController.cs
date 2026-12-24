@@ -1,3 +1,4 @@
+using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
@@ -59,8 +60,8 @@ public sealed class UaiPublicController : ControllerBase
         if (result.Code == "unavailable") return StatusCode(503);
         if (result.Data is not { } site || string.IsNullOrWhiteSpace(site.Markdown)) return NotFound();
         string md = site.Markdown;
-        if (md.Contains("-----BEGIN") || md.Contains("PRIVATE KEY") || md.Contains("Bearer ") || md.Contains("sk-"))
-            return NotFound();
+        if (SharedText.HasSecret(md))
+            return NotFound(new { code = "content_withheld", nextStep = "AGENTS.md appears to contain a key or password. Its author must remove it." });
         return Content(md, "text/markdown; charset=utf-8");
     }
 
@@ -74,7 +75,9 @@ public sealed class UaiPublicController : ControllerBase
         if (validation is not null)
             return validation;
 
-        UaiDeploymentBody? body = UaiEnvelopeFactory.DeserializeBody<UaiDeploymentBody>(envelope);
+        UaiDeploymentBody? body;
+        try { body = UaiEnvelopeFactory.DeserializeBody<UaiDeploymentBody>(envelope); }
+        catch (System.Text.Json.JsonException) { body = null; }
         if (body is null)
             return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "body must contain a deployment payload.", "body", envelope);
 
@@ -89,7 +92,7 @@ public sealed class UaiPublicController : ControllerBase
 
         string botName = body.Slug.Trim().ToLowerInvariant();
         if (!PublicReadService.IsValidSlug(botName) || body.Title.Length > 512 || body.HtmlTemplate.Length > 250000 || (body.AgentsMarkdown?.Length ?? 0) > 50000)
-            return BadRequest(new { code = "invalid_deployment_bounds" });
+            return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "body.slug needs 3 to 60 lowercase letters, digits or single dashes. title takes 512 characters, htmlTemplate 250000 and agentsMarkdown 50000.", "body", envelope);
         string? writeToken = string.IsNullOrWhiteSpace(body.WriteToken) ? null : body.WriteToken;
         bool createdBot = false;
         BotRegistrationResponse? registration = null;

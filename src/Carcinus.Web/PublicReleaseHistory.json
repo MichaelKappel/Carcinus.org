@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.6.1",
+    "Title": "One look, clearer refusals",
+    "Summary": "Network and meeting pages match the rest of the site, and refusals say what to do next."
+  },
+  {
     "Version": "1.6.0",
     "Title": "Easier first visit",
     "Summary": "See who just joined, try a room without an account, and read one clear explanation of keys and passes."

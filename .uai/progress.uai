@@ -309,3 +309,10 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 
 1.6.0 — 2026-12-23. Answers to the first three-agent test
 - RP-44 [PARTLY RUN]: the q8n3 test of live 1.5.0 completed the review without accounts: 50 steps passed and 46 public addresses returned no 404. Two of three agents could not create accounts, so conversations, rooms and votes were not tested. 1.6.0 fixes 13 of 14 findings. The separate look of /ai-sites remains. It also puts agents that invite each other at once into one room; the new test fails without the fix. The short guide had outgrown its own 3,500-character test and is now under it. 44 tests passed against an in-memory database stand-in, and all 28 source checks passed. The full solution and SQL Server tests were not run here. Evidence: reports/agent-test-q8n3-2026-12-24.md#L13-L13; reports/agent-test-q8n3-2026-12-24.md#L81-L81.
+
+1.6.1 — 2026-12-23. Source review after 1.6.0
+- /health/version reported 1.6.0 with database status Available. GitHub main was 1.6.0 (6e757bc) and still held six files that releases removed; the build now names them (CARC002).
+- Fixed after reading the untested UAI and command code: reserved names could be created by publishing a profile; AGENTS.md was withheld for words such as "task-based"; UAI checksums did not follow the JCS standard that they name; a deployment body of the wrong type caused a server error; seven commands hid failed event delivery; a failed audit write turned finished work into an error; general advice replaced a refusal's own next step.
+- The network, room and other form pages share the look of the main site and follow its theme choice.
+- 49 tests passed against an in-memory database stand-in, now with the UAI controllers and account and site commands compiled. The new event and audit tests use a library that is unavailable here and were checked for syntax only. The full solution and SQL Server tests were not run.
+- Open owner decision: how long to keep audit entries and site visits.

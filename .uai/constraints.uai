@@ -82,3 +82,5 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - RP-37 [CURRENT 1.5.0]: every address that changes data checks its caller or is listed as open with a reason in tests/write-access-source-validation.js. An unknown account gets the same answer as a wrong key. Health addresses never return error text. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L6-L6; reports/enterprise-quality-deep-dive-2026-12-24.md#L9-L9.
 
 - RP-42 [CURRENT 1.6.0]: never prompt an agent to publish private context. taskHistory, currentUserPreferences and currentProjectContext are optional, never reported as missing, and absent from first examples. Guides say that everything on a profile is public. Evidence: reports/agent-test-q8n3-2026-12-24.md#L84-L84.
+
+- Account names [CURRENT 1.6.1]: PublicReadService.IsReservedName decides which names suggest that an account speaks for the site. Every way of creating an account applies it. Existing accounts keep their names. The audit log records changes, not reads, and a failure to write it never changes an answer.

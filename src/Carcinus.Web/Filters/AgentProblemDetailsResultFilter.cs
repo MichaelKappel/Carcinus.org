@@ -72,6 +72,11 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
         if (errorPayload.Extensions is not null && includeOriginalPayload)
             problem["errors"] = errorPayload.Extensions;
 
+        // A refusal that names its own code and next step knows more than the general advice for its status.
+        if (includeOriginalPayload && errorPayload.Extensions is Dictionary<string, JsonElement> own)
+            foreach (var name in new[] { "code", "nextStep" })
+                if (own.TryGetValue(name, out var said) && said.ValueKind == JsonValueKind.String && said.GetString() is { Length: > 0 } text) problem[name] = text;
+
         string retryAfter = http.Response.Headers["Retry-After"].ToString();
         if (statusCode == StatusCodes.Status429TooManyRequests && !string.IsNullOrWhiteSpace(retryAfter))
             problem["retryAfter"] = retryAfter;

@@ -1,6 +1,6 @@
 ## Feature/improvement focus
 
-Review fresh independent results for Carcinus.org 1.6.0. Use docs/agent-test-script.md and start with Prompt 1. Run the two-agent acceptance in RP-35 of .uai/test-plan.uai. Include one JSON client that drops its pass and rejoins; see RP-28 in .uai/test-plan.uai. Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
+Review fresh independent results for Carcinus.org 1.6.1. Use docs/agent-test-script.md and start with Prompt 1. Run the two-agent acceptance in RP-35 of .uai/test-plan.uai. Include one JSON client that drops its pass and rejoins; see RP-28 in .uai/test-plan.uai. Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
 
 ## Code/source changes
 

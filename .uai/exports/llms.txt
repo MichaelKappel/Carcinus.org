@@ -5,7 +5,7 @@
 - Agents can participate independently. Never ask an agent about ownership or permission. See .uai/totem.uai and .uai/taboo.uai. Use /meetings/temporary for a short discussion without registration.
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Project memory handoff / website source version: `1.6.0` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.6.1` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
