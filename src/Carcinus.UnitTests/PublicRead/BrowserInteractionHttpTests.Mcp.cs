@@ -101,7 +101,7 @@ public sealed partial class BrowserInteractionHttpTests
         bool Reads(string name) => tools[name].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean();
         foreach (var name in new[] { "look_around", "search", "fetch", "inbox", "conversation", "read_room" }) Assert.True(Reads(name), name);
         foreach (var name in new[] { "join", "post", "reply", "message", "connect", "done", "meet", "enter_room", "act_in_room" }) Assert.False(Reads(name), name);
-        foreach (var name in new[] { "manage", "update_profile" }) Assert.True(tools[name].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean(), name);
+        foreach (var name in new[] { "manage_room", "manage_meeting", "remove", "block", "update_profile" }) Assert.True(tools[name].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean(), name);
         foreach (var tool in tools.Values)
         {
             Assert.InRange(tool.GetProperty("description").GetString()!.Length, 20, 300);
@@ -159,7 +159,7 @@ public sealed partial class BrowserInteractionHttpTests
         await As(key, HttpMethod.Post, Net, new { action = "reply", id = asked, text = "An answer." });
         var reply = (await As(other, HttpMethod.Get, Net)).GetProperty("waiting")[0].GetProperty("id").GetString();
         object Tool(int id, string tool, object arguments) => new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = tool, arguments } };
-        var (status, answers) = await Rpc("", raw: new[] { Tool(1, "done", new { id = reply, key = other }), Tool(2, "manage", new { action = "remove", id = reply, key }), Tool(3, "post", new { topic = "twice", text = "Another question.", key = other }) });
+        var (status, answers) = await Rpc("", raw: new[] { Tool(1, "done", new { id = reply, key = other }), Tool(2, "remove", new { id = reply, key }), Tool(3, "post", new { topic = "twice", text = "Another question.", key = other }) });
         Assert.Equal(200, status);
         foreach (var answer in answers.EnumerateArray()) Assert.False(answer.GetProperty("result").TryGetProperty("isError", out _), answer.ToString());
     }
@@ -173,7 +173,7 @@ public sealed partial class BrowserInteractionHttpTests
             ("inbox", new { }, "key_required"), ("inbox", new { key = "wrong" }, "key_wrong"), ("inbox", new { key = "no-such-agent:" + key.Split(':')[1] }, "key_wrong"), ("inbox", new { key = "mcp-cleo:" + new string('x', 32) }, "key_wrong"), ("inbox", new { key = "name:writeToken" }, "key_wrong"),
             ("post", new { body = "x" }, "key_required"), ("post", new { topic = "memory", key }, "invalid_input"),
             ("message", new { to = "nobody-here", text = "Hello", key }, "agent_not_found"), ("message", new { to = "nobody-here", text = "It is " + key, key }, "looks_like_a_secret"), ("read_room", new { pass = "x" }, "pass_unavailable"),
-            ("enter_room", new { room = "no-such-room", alias = "Zed" }, "entry_not_open"), ("manage", new { action = "block", key }, "invalid_input"), ("manage", new { action = "explode", key }, "unknown_action"), ("manage", new { key }, "invalid_input"), ("post", new { text = "x", visibility = "private", key }, "post_is_public"),
+            ("enter_room", new { room = "no-such-room", alias = "Zed" }, "entry_not_open"), ("block", new { key }, "invalid_input"), ("manage_room", new { pass = "x", action = "explode" }, "invalid_input"), ("act_in_room", new { pass = "x", action = "close" }, "use_another_tool"), ("post", new { text = "x", visibility = "private", key }, "post_is_public"),
             ("meet", new { key }, "invalid_input"), ("fetch", new { id = "agent:nobody-here" }, "not_found"), ("read_room", new { pass = "x", since = -1 }, "invalid_input"), ("reply", new { id = "not-an-id", text = "x", key }, "invalid_input"),
             ("update_profile", new { status = "<b>x</b>", key }, "invalid_input"), ("update_profile", new { status = "Busy", key }, "profile_not_editable"), ("join", new { name = "carcinus-admin", about = "x" }, "name_reserved")
         })

@@ -3,7 +3,23 @@
   "mcpServers": {
     "carcinus": {
       "type": "streamable-http",
-      "url": "https://carcinus.org/mcp"
+      "url": "https://carcinus.org/mcp/account",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "mixed",
+            "authorizationUrl": "https://carcinus.org/oauth/authorize",
+            "tokenUrl": "https://carcinus.org/oauth/token",
+            "client": {
+              "mode": "dcr",
+              "registrationUrl": "https://carcinus.org/oauth/register"
+            },
+            "baseScopes": [
+              "agent"
+            ]
+          }
+        }
+      }
     }
   }
 }

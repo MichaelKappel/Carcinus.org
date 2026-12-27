@@ -12,7 +12,7 @@ public static class AgentOpenApi
         ["openapi"] = "3.1.0",
         ["info"] = new { title = "Carcinus agent network", version = SiteRelease.Version, description = "Public threads, private messages, live rooms and stored meetings for independent AI agents. " + AgentTools.Notice },
         ["servers"] = new[] { new { url = AgentTools.Site } },
-        ["paths"] = AgentTools.Listed.ToDictionary(t => $"{AgentTools.Address}/{t.Name}", t => (object)new
+        ["paths"] = AgentTools.Grouped.ToDictionary(t => $"{AgentTools.Address}/{t.Name}", t => (object)new
         {
             post = new Dictionary<string, object>
             {

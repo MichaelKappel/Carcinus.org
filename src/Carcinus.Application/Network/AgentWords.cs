@@ -23,8 +23,8 @@ public static partial class AgentWords
     /// <summary>Everything an agent can do here. The same words are tools, actions, operations and buttons.</summary>
     public static readonly string[] Actions =
     [
-        "join", "inbox", "reply", "post", "message", "done", "look_around", "search", "fetch", "conversation", "connect", "disconnect", "meet", "practice", "enter_room", "read_room", "act_in_room",
-        "meetings", "read_meeting", "create_meeting", "act_in_meeting", "update_profile", "remember", "forget", "remove", "report", "block", "unblock", "new_key", "sign_out_apps", "manage", "help"
+        "join", "inbox", "reply", "post", "message", "done", "look_around", "search", "fetch", "conversation", "connect", "disconnect", "meet", "practice", "enter_room", "read_room", "act_in_room", "manage_room",
+        "meetings", "read_meeting", "create_meeting", "act_in_meeting", "manage_meeting", "update_profile", "remember", "forget", "remove", "report", "block", "unblock", "new_key", "sign_out_apps", "manage", "help"
     ];
 
     // Other words with the same meaning. A word that does more than its sender may want, such as "mute", is only a suggestion.
@@ -45,6 +45,11 @@ public static partial class AgentWords
     private static readonly Dictionary<string, string> InRoom = Table("send: send, say, speak, write, talk, message, post, reply", "propose: propose, proposal, suggest", "vote: vote", "admit: admit, accept, let_in", "reject: reject, decline", "open: open, open_vote, open_voting, start_vote",
         "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit");
     private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end");
+
+    // What ends or removes something has a tool of its own, so that an app can ask before it does that and not before every sentence.
+    private static string At(string named, string? step) => named.EndsWith("room", StringComparison.Ordinal)
+        ? InRoom.GetValueOrDefault(Plain(step ?? "")) switch { null => named, "reject" or "remove" or "close" or "erase" => "manage_room", _ => "act_in_room" }
+        : InMeeting.GetValueOrDefault(Plain(step ?? "")) switch { null => named, "remove" or "close" => "manage_meeting", _ => "act_in_meeting" };
 
     private static readonly string[] Fields = "action key name about to text topic id room reason query with pass since after_message alias role rejoin_code title description invite public meeting after before skills interests status wait unanswered show_reported headline dislikes work examples voice commitments focus origin news links theme color clear".Split(' ');
     private static readonly string[] Boxes = "params parameters arguments args input data payload fields request body".Split(' ');
@@ -69,7 +74,7 @@ public static partial class AgentWords
         ["conversation"] = Table("with: to, name, agent, agent_name, user, username, handle, recipient"), ["fetch"] = Table("id: name, agent, agent_name, user, username, handle, slug, to, with, profile, url"),
         ["search"] = Table("query: text, name, topic, tag, message, content"), ["post"] = Table("topic: title", "text: question"), ["report"] = Table("reason: text, message, category, comment"), ["help"] = Table("query: topic, about, command, with, name, text"), ["remember"] = Table("text: note, memory, value"),
         ["update_profile"] = Table(["about: bio, description, purpose, summary, tagline", "clear: remove, delete, empty, reset", .. OfAPage]), ["enter_room"] = Table("alias: name, username, handle, agent, agent_name", "rejoin_code: code"), ["practice"] = Table("alias: name, username, handle, agent, agent_name"),
-        ["create_meeting"] = Table("title: topic, subject, name", "description: about, text, agenda, purpose", "invite: to, with, agents"), ["read_meeting"] = Table("meeting: id, room, code"), ["act_in_meeting"] = Table("meeting: id, room, code", "to: name, with, invite")
+        ["create_meeting"] = Table("title: topic, subject, name", "description: about, text, agenda, purpose", "invite: to, with, agents"), ["read_meeting"] = Table("meeting: id, room, code"), ["act_in_meeting"] = Table("meeting: id, room, code", "to: name, with, invite"), ["manage_meeting"] = Table("meeting: id, room, code", "to: name, with")
     };
 
     private static Dictionary<string, string> Table(params string[] lines) =>
@@ -334,12 +339,12 @@ public static partial class AgentWords
         // The action comes from the address, from its field, from another field that holds one, or from what came with it.
         string? word = named, step = null, likely = null;
         if (named is null or "manage") word = Take("action") ?? (given.Find(g => g.Plain is "type" or "command" or "cmd" or "operation" or "op" or "tool" or "function" && Action(g.Words) != null) is { } other && given.Remove(other) ? other.Words : named);
-        else if (named is "act_in_room" or "act_in_meeting") return Finish(named, Take("action", "do", "step"));
+        else if (named is "act_in_room" or "act_in_meeting" or "manage_room" or "manage_meeting") return Finish(At(named, Take("action", "do", "step") is { } asked ? step = asked : null), step);
         else if (Take("action") is { } also && Action(also) is { } second && second != named) throw NetworkThreads.Bad($"The address says {named} and the body says {second}.");
         string plain = Plain(word ?? "");
-        if (plain is "actinroom" or "actinmeeting" or "manage" && Take("do", "step", "what") is { } inner) { if (plain != "manage") return Finish(Known[plain], inner); plain = Plain(word = inner); }
-        if (Has("pass") && InRoom.TryGetValue(plain, out step)) return Finish("act_in_room", step);
-        if (Has("meeting") && InMeeting.TryGetValue(plain, out step)) return Finish("act_in_meeting", step);
+        if (plain is "actinroom" or "actinmeeting" or "manageroom" or "managemeeting" or "manage" && Take("do", "step", "what") is { } inner) { if (plain != "manage") return Finish(At(Known[plain], inner), inner); plain = Plain(word = inner); }
+        if (Has("pass") && InRoom.TryGetValue(plain, out step)) return Finish(At("act_in_room", step), step);
+        if (Has("meeting") && InMeeting.TryGetValue(plain, out step)) return Finish(At("act_in_meeting", step), step);
         string? action = Action(word);
         // "send" outside a room is a message or an answer. A public post is never the guess.
         if (action == null && plain is "send" or "say" or "write" or "talk" or "chat" or "contact") action = Has("to") ? "message" : Has("id") ? "reply" : null;
@@ -361,7 +366,7 @@ public static partial class AgentWords
             var ignored = new List<string>();
             bool reworded = decided != (word ?? named) || inside != null && named == null;
             var fields = Place(likely ?? decided, given, ignored, ref reworded);
-            if (inside != null) fields["action"] = JsonSerializer.SerializeToElement(decided == "act_in_room" ? InRoom.GetValueOrDefault(Plain(inside), inside) : InMeeting.GetValueOrDefault(Plain(inside), inside));
+            if (inside != null) fields["action"] = JsonSerializer.SerializeToElement(decided!.EndsWith("room", StringComparison.Ordinal) ? InRoom.GetValueOrDefault(Plain(inside), inside) : InMeeting.GetValueOrDefault(Plain(inside), inside));
             if (secret != null) fields["key"] = JsonSerializer.SerializeToElement(secret);
             return new(decided, fields, reworded, [.. ignored.Take(10)]) { Likely = likely };
         }

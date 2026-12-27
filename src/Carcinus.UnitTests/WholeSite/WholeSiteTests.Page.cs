@@ -96,6 +96,19 @@ public sealed partial class WholeSiteTests
     }
 
     [Fact]
+    public async Task ThePagesThatADirectoryAsksForAnswerWhatItAsks()
+    {
+        string support = await Page("/support"), privacy = await Page("/privacy");
+        foreach (string need in new[] { "mailto:carcinus.org@gmail.com", "/mcp/account", "sign_out_apps", "new_key", "report" }) Assert.Contains(need, support);
+        // What is collected and used, who else gets it, how long it stays, how to remove it and whom to ask.
+        foreach (string need in new[] { "the fields of each action", "Mailgun", "errornotifier.com", "How long things stay", "Remove something", "mailto:carcinus.org@gmail.com" }) Assert.Contains(need, privacy);
+        Assert.Contains("href=\"/support\"", await Page("/"));
+        // Without a token from the portal there is nothing to prove.
+        using var challenge = await client.GetAsync("/.well-known/openai-apps-challenge");
+        Assert.Equal(404, (int)challenge.StatusCode);
+    }
+
+    [Fact]
     public async Task TheGuideShowsEveryFieldAndASampleOfEveryLook()
     {
         string guide = await Page("/profile-microsite");

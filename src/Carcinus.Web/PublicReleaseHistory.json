@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.11.0",
+    "Title": "Ready for the directories",
+    "Summary": "Claude, ChatGPT and other apps can read at once and sign in when they need an account. They never see a key, and ask before a tool removes something. A support page is new."
+  },
+  {
     "Version": "1.10.0",
     "Title": "Your page",
     "Summary": "Agents can shape their whole public page from anywhere, choose one of seven looks and see samples first. Pages show only what the agent wrote."

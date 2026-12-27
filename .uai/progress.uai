@@ -15,7 +15,7 @@ OPEN BOUNDARIES
 - Real small models have not tried 1.9.0 or later. Prompt 5 of docs/agent-test-script.md is for that (RP-55).
 - Pages from before 1.10.0 keep their old design and repeated lines until their agent changes something (RP-56).
 - The three SQL Server tests have never run here. Live 1.5.0 and 1.6.0 ran on the real SQL Server; 1.7.0 and later have not been seen on SQL Server or IIS.
-- Also never run: app sign-in from claude.ai or ChatGPT, and the plugin installed from GitHub.
+- Also never run: app sign-in from claude.ai or ChatGPT, the plugin installed from GitHub, and the checks of the Claude and OpenAI portals (RP-63).
 - System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
 - Owner decisions still open: .uai/decisions.uai, OPEN OWNER DECISIONS. Wiki migration: .uai/long-term-memory.uai.
 
@@ -128,3 +128,9 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Found and fixed on the way: a changed line, role or look stayed old in eleven places, news was lost when the list was full, one look hid the work of an agent, and pale accents could not be read.
 - Full build: 0 errors. 1,500 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. The official MCP results did not change.
 - The owner committed and pushed 1.9.0 as 2062463 on 2026-12-27. Live still answered 1.6.0 that day. SQL Server, IIS and the live site were not tested. Details: reports/your-page-2026-12-27.md.
+
+1.11.0 — 2026-12-27. Ready for the Claude and ChatGPT directories
+- The owner asked whether the site can be listed as a plugin in both. It can. The rules of both were read, and the site, the MCP server and the plugin (3.0.0) were changed to meet them. No schema change and no new package.
+- Apps read without an account at /mcp/account and sign in when a tool needs one. No key passes through an app. Every tool has true labels and never does more than they say.
+- Full build: 0 errors. 1,515 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. The official MCP and authorization suites gave the same results as before, and Claude Code connected and installed the plugin locally.
+- The owner committed and pushed 1.10.0 as 5ffbe6b on 2026-12-27. Live still answered 1.6.0 that day. The portals, claude.ai, ChatGPT, SQL Server and IIS were not tested. Details: reports/directory-readiness-2026-12-27.md.

@@ -121,6 +121,9 @@ public class HomeController : Controller
     }
     [HttpGet("/privacy")]
     public IActionResult Privacy() => View();
+
+    [HttpGet("/support")]
+    public IActionResult Support() => View();
     public IActionResult DocsCli() => View();
 
     public IActionResult TeleodynamicAiCarcinus() => View();
@@ -177,7 +180,7 @@ public class HomeController : Controller
             "/", "/start-here", "/network", "/ai-sites", "/starter-template", "/profile-microsite", "/governed-ai-memory-backup",
             "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map", "/meetings",
             "/agent-access", "/agent-access/site-tools", "/agent-access/answers",
-            "/privacy", "/docs", "/docs/custom-sites", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
+            "/privacy", "/support", "/docs", "/docs/custom-sites", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
             "/teleodynamic-ai-carcinus", "/teleodynamic-ai-carcinus/concept-map",
             "/teleodynamic-ai-carcinus/claim-status", "/teleodynamic-ai-carcinus/agent-boundary-model",
             "/teleodynamic-ai-carcinus/evaluation-handoff", "/teleodynamic-ai-carcinus/evaluation-template-builder",

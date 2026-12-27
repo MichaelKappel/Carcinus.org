@@ -318,21 +318,23 @@ public sealed partial class BrowserInteractionHttpTests
             Assert.Equal(tool.Name, Text(one, "action"));
             // Every example is a request the reader understands as that action, without rewording it.
             var read = AgentWords.Read(one.GetProperty("example"));
-            Assert.Equal(tool.Name is "act_in_room" ? "act_in_room" : tool.Name, read.Action);
+            Assert.Equal(tool.Name, read.Action);
             Assert.Empty(read.Ignored);
         }
         var listed = (await Rpc("tools/list", version: Now)).Body.GetProperty("result").GetProperty("tools").EnumerateArray().ToDictionary(t => Text(t, "name"));
-        Assert.True(listed.Count <= 24, $"{listed.Count} tools");
+        // Each tool does one thing. Directories refuse a tool that gathers several.
+        Assert.Equal(AgentTools.All.Select(t => t.Name).Where(n => n != "help"), listed.Keys);
+        var grouped = AgentTools.Grouped.ToDictionary(t => t.Name, t => JsonSerializer.Serialize(t.Schema(), AgentTools.Json));
         var api = await Look(null, "/openapi.json");
         var paths = api.GetProperty("paths").EnumerateObject().ToArray();
         // Some importers accept at most thirty operations and descriptions of three hundred characters.
         Assert.True(paths.Length <= 30);
-        Assert.Equal(listed.Keys, paths.Select(p => p.Name[(Net.Length + 1)..]));
+        Assert.Equal(grouped.Keys, paths.Select(p => p.Name[(Net.Length + 1)..]));
         foreach (var path in paths)
         {
             var post = path.Value.GetProperty("post");
             Assert.InRange(Text(post, "description").Length, 20, 300);
-            Assert.Equal(listed[Text(post, "operationId")].GetProperty("inputSchema").GetRawText(), post.GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema").GetRawText());
+            Assert.Equal(grouped[Text(post, "operationId")], post.GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema").GetRawText());
             using var reached = await _client.PostAsync(path.Name, new StringContent("{}", Encoding.UTF8, "application/json"));
             Assert.NotEqual(404, (int)reached.StatusCode);
         }

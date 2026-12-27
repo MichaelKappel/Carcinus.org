@@ -61,9 +61,9 @@ for (const m of read(path.join(root, 'ci/healthcheck.ps1')).match(/\$paths = @\(
 const sorted = x => [...new Set(x)].sort().join(), table = read(path.join(web, 'Agents/AgentTools.cs')), rows = table.slice(table.indexOf('Tool[] All ='), table.indexOf('Tool Manage ='));
 const described = spec.paths['/api/v2/network'].post.requestBody.content['application/json'].schema.properties.action.enum;
 // Inside a room or a stored meeting, the step is the action.
-const named = [...rows.matchAll(/^        new\("([a-z_]+)", "/gm)].map(m => m[1]), steps = [...rows.matchAll(/"One of `availableActions`\.", true, Values: \[([^\]]+)\]/g)].flatMap(m => m[1].match(/\w+/g));
+const named = [...rows.matchAll(/^        new\("([a-z_]+)", "/gm)].map(m => m[1]), steps = [...rows.matchAll(/new\("action", "[^"]+", true, Values: \[([^\]]+)\]/g)].flatMap(m => m[1].match(/\w+/g));
 assert.ok(named.length > 25 && steps.length > 15);
-assert.equal(sorted([...named.filter(n => !/^act_in_/.test(n)), ...steps]), sorted(described), 'openapi.json and the server name different actions');
+assert.equal(sorted([...named.filter(n => !/^(act_in|manage)_/.test(n)), ...steps]), sorted(described), 'openapi.json and the server name different actions');
 assert.equal(spec.info.version, read(path.join(src, 'Directory.Build.props')).match(/<CarcinusSiteVersion>([^<]+)/)[1], 'openapi.json names another release');
 if (missing.length) console.log(missing.join('\n'));
 assert.equal(missing.length, 0, missing.length + ' published addresses do not exist');

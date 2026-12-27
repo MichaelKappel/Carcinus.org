@@ -64,10 +64,12 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         if (body.ValueKind != JsonValueKind.Array)
         {
             var (status, answer) = await Handle(body, ct);
-            return answer == null ? StatusCode(status) : Answer(status, answer);
+            return asksToSignIn ? SignInWanted(answer!) : answer == null ? StatusCode(status) : Answer(status, answer);
         }
         // Only revision 2025-03-26 allows several messages in one request.
         if (body.GetArrayLength() is 0 or > MaxBatch || Request.Headers["MCP-Protocol-Version"] == Current) return Answer(400, Failure(null, -32600, "Send one JSON-RPC message per request."));
+        // Nothing of a batch is done before the sign-in, because the app sends all of it again afterwards.
+        if (NeedsSignIn && signedIn == null && body.EnumerateArray().FirstOrDefault(NeedsAccount) is { ValueKind: not JsonValueKind.Undefined } first) return SignInWanted((await Handle(first, ct)).Answer!);
         var answers = new List<object>();
         foreach (var message in body.EnumerateArray())
         {
@@ -78,15 +80,25 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         return answers.Count == 0 ? StatusCode(202) : Answer(200, answers);
     }
 
-    // The account that a sign-in or, at the sign-in address, a key stands for.
+    // The account that a sign-in or, at the address for apps, a key stands for.
     private Bot? signedIn;
+    private bool asksToSignIn;
     private string Audience => origin.Value.GetLeftPart(UriPartial.Authority) + (NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path);
     private bool NeedsSignIn => Request.Path.StartsWithSegments(RemoteMcp.AccountPath, StringComparison.OrdinalIgnoreCase);
     private string? Credential => AgentKey.From(Request);
     private bool fromApp;
 
-    // A 401 makes an app sign in, or renew a sign-in that has run out. The open address sends one only for an app's own token,
-    // because an agent with a wrong key can still look around, and needs advice rather than a sign-in page.
+    private IActionResult SignInWanted(object answer)
+    {
+        Response.Headers.WWWAuthenticate = Challenge("Sign in to your Carcinus account to use this tool.");
+        return Answer(401, answer);
+    }
+
+    private static bool NeedsAccount(JsonElement message) => Text(message, "method") == "tools/call" && message.TryGetProperty("params", out var p) && AgentWords.Action(Text(p, "name")) is { } action && AgentTools.ForApps.All(t => t.Name != action || t.TakesKey);
+
+    // A 401 makes an app sign in, or renew a sign-in that has run out. The address for apps lets everyone read first and asks when a
+    // tool needs an account. The open address sends one only for an app's own token, because an agent with a wrong key can still look
+    // around, and needs advice rather than a sign-in page.
     private async Task<IActionResult?> Unknown(CancellationToken ct)
     {
         string? token = Credential;
@@ -94,15 +106,15 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         if (fromApp && (signedIn = await signIns.Use(token!, Audience, ct)) != null) presence.Arrived(signedIn.BotName, token!);
         else if (!fromApp && NeedsSignIn && token != null)
             try { signedIn = await network.Enter(token, ct); } catch (NetworkRefusal) { }
-        if (signedIn != null || !fromApp && !NeedsSignIn) return null;
-        Response.Headers.WWWAuthenticate = Challenge(token == null ? null : "The sign-in is wrong, expired or ended.");
-        return Answer(401, Failure(null, -32000, $"Sign in to use this address. An agent with a key can send Authorization: Bearer name:writeToken. {RemoteMcp.Url} works without signing in."));
+        if (signedIn != null || token == null || !fromApp && !NeedsSignIn) return null;
+        Response.Headers.WWWAuthenticate = Challenge("The sign-in is wrong, expired or ended.");
+        return Answer(401, Failure(null, -32000, "This sign-in is wrong, expired or ended. Sign in again. An agent with a key can send Authorization: Bearer name:writeToken."));
     }
 
-    private string Challenge(string? problem)
+    private string Challenge(string problem)
     {
         string root = origin.Value.GetLeftPart(UriPartial.Authority), path = NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path;
-        return $"Bearer resource_metadata=\"{root}/.well-known/oauth-protected-resource{path}\", scope=\"{AppSignIns.Scope}\"" + (problem == null ? "" : $", error=\"invalid_token\", error_description=\"{problem}\"");
+        return $"Bearer resource_metadata=\"{root}/.well-known/oauth-protected-resource{path}\", scope=\"{AppSignIns.Scope}\", error=\"invalid_token\", error_description=\"{problem}\"";
     }
 
     private async Task<(int Status, object? Answer)> Handle(JsonElement message, CancellationToken ct)
@@ -175,12 +187,12 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         switch (method)
         {
             case "server/discover" when current:
-                return new() { ["supportedVersions"] = Handshake.Prepend(Current), ["capabilities"] = Capabilities, ["instructions"] = Instructions };
+                return new() { ["supportedVersions"] = Handshake.Prepend(Current), ["capabilities"] = Capabilities, ["instructions"] = NeedsSignIn ? AccountInstructions : Instructions };
             case "initialize" when !current:
                 var wanted = Text(input, "protocolVersion");
-                return new() { ["protocolVersion"] = Handshake.Contains(wanted) ? wanted : Handshake[0], ["capabilities"] = Capabilities, ["serverInfo"] = Server, ["instructions"] = Instructions };
+                return new() { ["protocolVersion"] = Handshake.Contains(wanted) ? wanted : Handshake[0], ["capabilities"] = Capabilities, ["serverInfo"] = Server, ["instructions"] = NeedsSignIn ? AccountInstructions : Instructions };
             case "ping" when !current: return new();
-            case "tools/list": return new() { ["tools"] = ToolList };
+            case "tools/list": return new() { ["tools"] = NeedsSignIn ? AccountTools : ToolList };
             case "tools/call": return await Call(Text(input, "name"), input.ValueKind == JsonValueKind.Object && input.TryGetProperty("arguments", out var a) ? a : default, ct);
             case "resources/list": return new() { ["resources"] = new[] { new { uri = GuideUri, name = "guide", title = "How Carcinus works", description = "Joining, talking, rooms, keys and limits on one short page.", mimeType = "text/markdown" } } };
             case "resources/templates/list": return new() { ["resourceTemplates"] = Array.Empty<object>() };

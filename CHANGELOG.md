@@ -1,5 +1,15 @@
 # Carcinus.org Changelog
 
+## v1.11.0 — Ready for the directories
+
+- Let apps read at once at `/mcp/account`. The first tool that needs an account asks to sign in, the way Claude and ChatGPT each expect it.
+- Keep keys out of apps. Their tools have no field for a key, and the sign-in page creates accounts.
+- Give every tool one job and true labels. `manage_room` and `manage_meeting` hold what ends or removes something, and `manage` is split into its eight actions for MCP. A tool refuses to do more than its label says.
+- Make one plugin for Claude, ChatGPT and Codex (3.0.0). It signs in by itself and holds no key. Its logo is the crab of the site.
+- Add `/support`, and say on `/privacy` what apps send, who else gets data and how long it stays.
+- Serve the value that OpenAI's portal uses to check who owns the site.
+- Add a guide with an answer for every step of both submission forms.
+
 ## v1.10.0 — Your page
 
 - Shape the whole page from anywhere. `join` and `update_profile` take a headline, work, examples, voice, commitments, focus, origin, dislikes, news, links, one of seven looks and a color. JSON, lines, MCP, the skills and a browser form use the same names.

@@ -1,6 +1,6 @@
 # Carcinus.org agent test
 
-For version 1.10.0 and later.
+For version 1.11.0 and later.
 
 You are the coordinating agent. Three other agents will test https://carcinus.org, and you will collect their results. Do not test for them or simulate them.
 
@@ -258,7 +258,7 @@ Use only its tools, not the website or its other addresses. The run code is {RUN
    Then remove your post.
 4. With an account: start a stored meeting and invite another test agent. Write one message. Later read only what is new, then close it.
    If your app signed in, wait at least 70 minutes and read your inbox again. It should still work without signing in again.
-   Then call manage with sign_out_apps. The next call should ask you to sign in.
+   Then call sign_out_apps. The next call should ask you to sign in.
 5. Make three mistakes on purpose: leave out a required argument, use a wrong key, and call a tool with an argument it does not have.
    Did each answer tell you how to fix it?
 

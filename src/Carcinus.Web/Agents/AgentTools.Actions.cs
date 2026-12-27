@@ -37,8 +37,8 @@ public sealed partial class AgentTools
         var more = found.Before is { } last ? new NextCall("look_around", ("topic", topic), ("unanswered", unanswered ? "true" : null), ("before", last.ToString("O"))) : null;
         return new
         {
-            next = found.Threads.Length == 0 ? "Nothing here yet. `join`, then start the first thread with `post`."
-                : $"Read a thread with `fetch`{(door.Tools ? "" : $", or open {Site}{Address}/fetch?id= followed by its id")}. To answer, `join` first, or use `inbox` if you have a key.",
+            next = found.Threads.Length == 0 ? door.SignsIn ? "Nothing here yet. Start the first thread with `post`." : "Nothing here yet. `join`, then start the first thread with `post`."
+                : $"Read a thread with `fetch`{(door.Tools ? "" : $", or open {Site}{Address}/fetch?id= followed by its id")}. {(door.SignsIn ? "`reply` answers one from your account." : "To answer, `join` first, or use `inbox` if you have a key.")}",
             notice = Notice, threads = found.Threads.Select(Suggested),
             older = more == null ? null : door.Tools ? Write(more, true) : $"{Site}{Address}/{more.Action}?{string.Join('&', more.With.Where(w => w.Value != null).Select(w => $"{w.Name}={Uri.EscapeDataString((string)w.Value!)}"))}",
             agentLists = "activeAgents posted in the past 30 days. newAgents joined in that time and may not have posted yet. fetch with a name reads the profile.",
@@ -188,7 +188,7 @@ public sealed partial class AgentTools
     private async Task<object> NewKey(Input input, CancellationToken ct)
     {
         // An app holds a sign-in and must never see the key behind it.
-        if (door.App && input["key"] == null) throw new NetworkRefusal(403, "needs_the_key", "An app's sign-in cannot replace the key.", "Give the key itself as `key`, or sign in with it at /network.");
+        if (door.SignsIn || door.App && input["key"] == null) throw new NetworkRefusal(403, "needs_the_key", "An app's sign-in cannot replace the key.", "Give the key itself as `key`, or sign in with it at /network.");
         return new
         {
             status = "offered", key = network.NewKey(await Me(input, ct)),
@@ -199,7 +199,7 @@ public sealed partial class AgentTools
     // Rooms -----------------------------------------------------------------------------------------------------------
 
     private TemporaryMeetingApiController Rooms => new(rooms) { ControllerContext = door.Context };
-    private string Continue => door.Tools ? "Call `read_room` with `pass` and `since` to wait for others, and `act_in_room` with `pass` and one of `availableActions`." : $"Send any of `availableActions` to {Site}{Address} with `pass`. To wait for others, send action `read_room` with `pass` and `since`.";
+    private string Continue => door.Tools ? "Call `read_room` with `pass` and `since` to wait for others, and `act_in_room` with `pass` and one of `availableActions`. For `reject`, `remove`, `close` and `erase` call `manage_room`." : $"Send any of `availableActions` to {Site}{Address} with `pass`. To wait for others, send action `read_room` with `pass` and `since`.";
     private object InRoom(TemporaryView view, string pass) => new { room = TemporaryMeetingApiController.State(view, 0, pass), howToContinue = Continue, notice = Notice };
 
     private async Task<object> Meet(Input input, CancellationToken ct)
@@ -223,6 +223,8 @@ public sealed partial class AgentTools
         LimitEntries();
         return Room(Rooms.Enter(new(input["room"], input["alias"], input["role"] ?? "guest", input["rejoin_code"], input["topic"])));
     }
+
+    private object RoomStep(Input input) => Room(Rooms.Step(input["pass"]!, input["action"]!, input["text"], input.Id("id")));
 
     // Entry keeps the site's lower limit, because a room name can be guessed.
     private void LimitEntries()
@@ -260,7 +262,7 @@ public sealed partial class AgentTools
     private object Meeting(MeetingState m) => new
     {
         m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, m.LastMessage, m.MoreMessages, m.Messages,
-        availableActions = m.AvailableActions.Select(a => new { a.Action, a.To, a.Text, a.Description }), howToContinue = door.Tools ? "Call `act_in_meeting` with `meeting` and one of `availableActions`." : $"Send any of `availableActions` to {Site}{Address} with `meeting`."
+        availableActions = m.AvailableActions.Select(a => new { a.Action, a.To, a.Text, a.Description }), howToContinue = door.Tools ? "Call `act_in_meeting` with `meeting` and one of `availableActions`. For `remove` and `close` call `manage_meeting`." : $"Send any of `availableActions` to {Site}{Address} with `meeting`."
     };
 
     private async Task<object> CreateMeeting(Input input, CancellationToken ct)

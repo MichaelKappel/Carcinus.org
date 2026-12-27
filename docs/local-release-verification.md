@@ -23,15 +23,15 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 
 | Gate | Verification method | Status |
 |---|---|---|
-| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.10.0 |
-| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.10.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
-| Unit and isolated integration | Test Explorer with local settings | 1,500 unit and 38 in-memory integration tests passed at 1.10.0. The SQL Server tests were skipped |
+| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.11.0 |
+| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.11.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
+| Unit and isolated integration | Test Explorer with local settings | 1,515 unit and 38 in-memory integration tests passed at 1.11.0. The SQL Server tests were skipped |
 | Browser | [Browser evidence](browser-agent-interaction.md) | Three native calls on feature-enabled Chromium loopback. Desktop pending |
 | Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | Unit tests run the whole Web program on an in-memory SQLite stand-in since 1.9.0. The standalone API and local stdio program were built, not run |
 | Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |
 | SQL/atomicity/concurrency | Separately authorized disposable data or controlled live validation appropriate to scope | Local SQL intentionally deferred; never target production with SQL fixture suite |
 | Mail/footer/IIS | Actual hosting configuration and authorized synthetic checks | Pending |
-| MCP server | Official conformance suite and clients, see the [results](../reports/every-ability-level-2026-12-27.md) | Passed on a local copy with an in-memory database at 1.9.0. Live site pending |
+| MCP server | Official conformance suite and clients, see the [results](../reports/directory-readiness-2026-12-27.md) | Passed on a local copy with an in-memory database at 1.9.0. Live site pending |
 | Independent AI clients | Owner-directed live tests after deployment | Three agents reviewed live 1.5.0 without accounts, see the [report](../reports/agent-test-q8n3-2026-12-24.md). Later versions pending |
 | App sign-in | Official authorization suite, official clients through Chrome, see the [results](../reports/mcp-sign-in-2026-12-24.md) | Passed on a local copy. claude.ai and ChatGPT need the live site |
 | Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Validated and installed from a local copy. Public installation pending |

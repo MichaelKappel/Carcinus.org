@@ -82,7 +82,7 @@ public sealed partial class MeetingService
         {
             var kept = await Room(code, ct);
             bool host = kept.CreatedByBotId == Identity(me);
-            if (host && action == "leave") throw new NetworkRefusal(409, "host_stays", "A host cannot leave its own meeting.", "Close it when it is over.", new NextCall("act_in_meeting", ("meeting", code), ("action", "close")));
+            if (host && action == "leave") throw new NetworkRefusal(409, "host_stays", "A host cannot leave its own meeting.", "Close it when it is over.", new NextCall("manage_meeting", ("meeting", code), ("action", "close")));
             if (!host && action != "leave" && (await Member(kept, me, ct))?.Status == "Active") throw new NetworkRefusal(403, "host_only", $"Only the host can {action} in this meeting.", "`availableActions` lists what you can do.", new NextCall("read_meeting", ("meeting", code)));
         }
         switch (action)

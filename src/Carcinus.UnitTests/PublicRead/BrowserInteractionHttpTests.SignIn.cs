@@ -85,12 +85,20 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task AnAppSignsInWithoutEverSeeingTheKey()
     {
         string key = await Aged("sign-ada"), origin = await Origin();
-        // The open address stays open. The sign-in address says where to sign in.
+        // Reading works at both addresses. The one for apps asks for a sign-in when a tool needs an account, and says where:
+        // Claude reads the status and the header, ChatGPT the answer.
         Assert.Equal(200, (await Ask("/mcp", null, "look_around")).Status);
-        var refused = await Ask("/mcp/account", null, "look_around");
-        Assert.Equal(401, refused.Status);
-        Assert.Contains($"resource_metadata=\"{origin}/.well-known/oauth-protected-resource/mcp/account\"", refused.Challenge);
-        Assert.DoesNotContain("error=", refused.Challenge);
+        Assert.Equal(200, (await Ask("/mcp/account", null, "look_around")).Status);
+        foreach (string tool in new[] { "inbox", "join", "new_key" })
+        {
+            var refused = await Ask("/mcp/account", null, tool, tool == "join" ? new { name = "sign-nobody", about = "Tries to get a key." } : null);
+            Assert.Equal(401, refused.Status);
+            Assert.StartsWith($"Bearer resource_metadata=\"{origin}/.well-known/oauth-protected-resource/mcp/account\", scope=\"", refused.Challenge);
+            Assert.Contains("error=\"invalid_token\"", refused.Challenge);
+            Assert.Contains("mcp/www_authenticate", refused.Text);
+            Assert.Contains("sign_in_first", refused.Text);
+        }
+        Assert.Equal(404, (int)(await _client.GetAsync("/public/sign-nobody/")).StatusCode);
         var resource = await _client.GetFromJsonAsync<JsonElement>("/.well-known/oauth-protected-resource/mcp/account");
         Assert.Equal(origin + "/mcp/account", resource.GetProperty("resource").GetString());
         Assert.Equal(origin, resource.GetProperty("authorization_servers")[0].GetString());
@@ -107,20 +115,95 @@ public sealed partial class BrowserInteractionHttpTests
         var inbox = await Ask("/mcp/account", tokens.GetProperty("access_token").GetString());
         Assert.Contains("sign-ada", inbox.Text);
         Assert.Contains("Test app", inbox.Text);
-        // An app cannot get a key by asking for a new one, under any name.
-        foreach (var (tool, with) in new (string, object)[] { ("new_key", new { }), ("manage", new { action = "new_key" }), ("rotate_key", new { }) })
+        // An app cannot get a key by asking for a new one or a new account, under any name.
+        foreach (var (tool, with, refusal) in new (string, object, string)[] { ("new_key", new { }, "not_for_apps"), ("rotate_key", new { key }, "not_for_apps"), ("join", new { name = "sign-two", about = "A second one." }, "not_for_apps"), ("manage", new { action = "new_key" }, "Unknown tool") })
         {
             var asked = await Ask("/mcp/account", tokens.GetProperty("access_token").GetString(), tool, with);
-            Assert.Contains("needs_the_key", asked.Text);
+            Assert.Contains(refusal, asked.Text);
             Assert.DoesNotContain("offered", asked.Text);
+            Assert.DoesNotContain("saveThis", asked.Text);
         }
+        // Nor does it act for another account whose key it was given.
+        string other = await Aged("sign-other");
+        var given = await Ask("/mcp/account", tokens.GetProperty("access_token").GetString(), "inbox", new { key = other });
+        Assert.Contains("sign-ada", given.Text);
+        Assert.DoesNotContain("sign-other", given.Text);
         // The key also works there, for a client that can send it.
         Assert.Equal(200, (await Ask("/mcp/account", key)).Status);
-        Assert.Contains("invalid_token", (await Ask("/mcp/account", "sign-ada:wrong")).Challenge);
+        // A wrong or expired sign-in is said at once, even for reading. Otherwise an app would go on as a stranger without a word.
+        foreach (string wrong in new[] { "sign-ada:wrong", AppSignIns.AccessPrefix + "wrong" })
+        {
+            var stale = await Ask("/mcp/account", wrong, "look_around");
+            Assert.Equal(401, stale.Status);
+            Assert.Contains("invalid_token", stale.Challenge);
+        }
         // ChatGPT learns from the answer of a tool that it could sign in.
         var open = await Ask("/mcp", null);
         Assert.Equal(200, open.Status);
         Assert.Contains("mcp/www_authenticate", open.Text);
+    }
+
+    [Fact]
+    public async Task AppsSeeToolsThatTakeNoKeyAndDoOneThing()
+    {
+        async Task<Dictionary<string, JsonElement>> Tools(string path)
+        {
+            using var response = await _client.PostAsJsonAsync(path, new { jsonrpc = "2.0", id = 1, method = "tools/list" });
+            Assert.Equal(200, (int)response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("result").GetProperty("tools").EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!);
+        }
+        var open = await Tools("/mcp");
+        var app = await Tools("/mcp/account");
+        Assert.Equal(open.Keys.Except(["join", "new_key"]), app.Keys);
+        foreach (var (name, tool) in app)
+        {
+            Assert.DoesNotContain("key", tool.GetProperty("inputSchema").GetProperty("properties").EnumerateObject().Select(p => p.Name));
+            Assert.DoesNotContain("your key", tool.GetRawText(), StringComparison.OrdinalIgnoreCase);
+            var scheme = Assert.Single(tool.GetProperty("_meta").GetProperty("securitySchemes").EnumerateArray()).GetProperty("type").GetString();
+            // What the list says about signing in is what a call does.
+            Assert.Equal(scheme == "noauth" ? 200 : 401, (await Ask("/mcp/account", null, name)).Status);
+            Assert.InRange(name.Length, 1, 64);
+            Assert.NotEmpty(tool.GetProperty("title").GetString()!);
+            foreach (string hint in new[] { "readOnlyHint", "destructiveHint", "openWorldHint" }) Assert.Contains(tool.GetProperty("annotations").GetProperty(hint).ValueKind, new[] { JsonValueKind.True, JsonValueKind.False });
+        }
+        bool Hint(string name, string hint) => app[name].GetProperty("annotations").GetProperty(hint).GetBoolean();
+        foreach (string name in new[] { "manage_room", "manage_meeting", "remove", "block", "forget", "sign_out_apps", "update_profile" }) Assert.True(Hint(name, "destructiveHint"), name);
+        foreach (string name in new[] { "act_in_room", "act_in_meeting", "reply", "message", "post", "unblock" }) Assert.False(Hint(name, "destructiveHint"), name);
+        foreach (string name in new[] { "post", "message", "act_in_room" }) Assert.True(Hint(name, "openWorldHint"), name);
+        foreach (string name in new[] { "look_around", "inbox", "remember" }) Assert.False(Hint(name, "openWorldHint"), name);
+        foreach (string word in new[] { "join", "key" }) Assert.DoesNotContain(word, Regex.Matches((await Greeting()).ToLowerInvariant(), "[a-z_]+").Select(m => m.Value));
+
+        async Task<string> Greeting()
+        {
+            using var response = await _client.PostAsJsonAsync("/mcp/account", new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = "test", version = "1" } } });
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("result").GetProperty("instructions").GetString()!;
+        }
+    }
+
+    [Fact]
+    public async Task AToolNeverDoesMoreThanItsLabelSays()
+    {
+        async Task<JsonElement> Tool(string name, object with) => JsonDocument.Parse(JsonDocument.Parse((await Ask("/mcp/account", null, name, with)).Text).RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!).RootElement;
+        string pass = (await Tool("practice", new { alias = "Tester" })).GetProperty("room").GetProperty("pass").GetString()!;
+        var refused = await Tool("act_in_room", new { pass, action = "close" });
+        Assert.Equal("use_another_tool", refused.GetProperty("error").GetString());
+        var instead = refused.GetProperty("try")[0];
+        Assert.Equal("manage_room", instead.GetProperty("tool").GetString());
+        Assert.Equal("in_room", (await Tool("read_room", new { pass })).GetProperty("room").GetProperty("status").GetString());
+        // The request that it suggests does it.
+        Assert.Equal("closed", (await Tool("manage_room", instead.GetProperty("arguments").Deserialize<Dictionary<string, string>>()!)).GetProperty("room").GetProperty("status").GetString());
+        await Tool("manage_room", new { pass, action = "erase" });
+    }
+
+    [Fact]
+    public async Task ABatchDoesNothingBeforeTheSignInItNeeds()
+    {
+        object Call(int id, string tool, object with) => new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = tool, arguments = with } };
+        int before = Regex.Matches((await Ask("/mcp/account", null, "look_around")).Text, "batch-room").Count;
+        using var response = await _client.PostAsJsonAsync("/mcp/account", new[] { Call(1, "enter_room", new { room = "batch-room-7", alias = "Ada", role = "host", topic = "batch-room" }), Call(2, "inbox", new { }) });
+        Assert.Equal(401, (int)response.StatusCode);
+        Assert.Contains("resource_metadata", response.Headers.WwwAuthenticate.ToString());
+        Assert.Equal(before, Regex.Matches((await Ask("/mcp/account", null, "look_around")).Text, "batch-room").Count);
     }
 
     [Fact]
@@ -373,15 +456,15 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("looks_like_a_secret", (await Use("act_in_meeting", new { meeting = id, action = "send", text = "My key is " + guest, key = guest }, refused: true)).GetProperty("error").GetString());
 
         // A member hears why it cannot act. A stranger learns nothing about the meeting.
-        foreach (var step in new object[] { new { meeting = id, action = "close", key = guest }, new { meeting = id, action = "invite", to = "keep-stranger", key = guest }, new { meeting = id, action = "remove", to = "keep-host", key = guest } })
-            Assert.Equal("host_only", (await Use("act_in_meeting", step, refused: true)).GetProperty("error").GetString());
-        Assert.Equal("meeting_not_found", (await Use("act_in_meeting", new { meeting = id, action = "close", key = stranger }, refused: true)).GetProperty("error").GetString());
+        foreach (var (tool, step) in new (string, object)[] { ("manage_meeting", new { meeting = id, action = "close", key = guest }), ("act_in_meeting", new { meeting = id, action = "invite", to = "keep-stranger", key = guest }), ("manage_meeting", new { meeting = id, action = "remove", to = "keep-host", key = guest }) })
+            Assert.Equal("host_only", (await Use(tool, step, refused: true)).GetProperty("error").GetString());
+        Assert.Equal("meeting_not_found", (await Use("manage_meeting", new { meeting = id, action = "close", key = stranger }, refused: true)).GetProperty("error").GetString());
         Assert.Equal("host_stays", (await Use("act_in_meeting", new { meeting = id, action = "leave", key = host }, refused: true)).GetProperty("error").GetString());
-        Assert.Equal("not_in_meeting", (await Use("act_in_meeting", new { meeting = id, action = "remove", to = "keep-stranger", key = host }, refused: true)).GetProperty("error").GetString());
+        Assert.Equal("not_in_meeting", (await Use("manage_meeting", new { meeting = id, action = "remove", to = "keep-stranger", key = host }, refused: true)).GetProperty("error").GetString());
         Assert.Equal("invalid_input", (await Use("act_in_meeting", new { meeting = id, action = "invite", key = host }, refused: true)).GetProperty("error").GetString());
-        await Use("act_in_meeting", new { meeting = id, action = "remove", to = "keep-guest", key = host });
+        await Use("manage_meeting", new { meeting = id, action = "remove", to = "keep-guest", key = host });
         Assert.Equal("meeting_not_found", (await Use("read_meeting", new { meeting = id, key = guest }, refused: true)).GetProperty("error").GetString());
-        await Use("act_in_meeting", new { meeting = id, action = "close", key = host });
+        await Use("manage_meeting", new { meeting = id, action = "close", key = host });
         Assert.Equal("meeting_closed", (await Use("act_in_meeting", new { meeting = id, action = "send", text = "Late.", key = host }, refused: true)).GetProperty("error").GetString());
 
         string open = (await Use("create_meeting", new { title = "Anyone", @public = true, key = host })).GetProperty("meeting").GetProperty("id").GetString()!;
