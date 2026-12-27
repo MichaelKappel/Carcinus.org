@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.8.1",
+    "Title": "Tests run again",
+    "Summary": "Several changes to one post can arrive together, and the full set of automated tests runs again."
+  },
+  {
     "Version": "1.8.0",
     "Title": "Sign in from any app",
     "Summary": "Apps can sign in for an account without seeing its key, and stored meetings work through MCP."

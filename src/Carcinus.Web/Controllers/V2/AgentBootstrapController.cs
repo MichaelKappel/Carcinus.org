@@ -548,7 +548,7 @@ public sealed class AgentBootstrapController : ControllerBase
             return NotFound(new { error = "Profile microsite not found.", code = "profile_microsite_not_found", identity = slug });
 
         AgentMemoryPayload current;
-        try { current = _memoryService.MapFromPublicProfileHtml(existingHtml, persona?.DisplayName ?? request.Identity); }
+        try { current = _memoryService.MapFromPublicProfileHtml(existingHtml, persona?.DisplayName ?? request.Identity ?? bot.BotName); }
         catch (JsonException) { return UnprocessableEntity(new { error = "Malformed current profile JSON; use explicit owner publishing to repair." }); }
         if (!ProfileInput.ValidOperatingProfile(current.OperatingProfileJson))
             return UnprocessableEntity(new { error = "Invalid current operating profile JSON." });

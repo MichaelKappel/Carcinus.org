@@ -149,6 +149,20 @@ public sealed partial class BrowserInteractionHttpTests
     }
 
     [Fact]
+    public async Task OneRequestCanChangeTheSamePostTwice()
+    {
+        string key = await Aged("mcp-twice"), other = await Aged("mcp-asker");
+        await As(other, HttpMethod.Post, Net, new { action = "post", topic = "twice", text = "A question." });
+        var asked = (await As(null, HttpMethod.Get, Net + "?topic=twice")).GetProperty("threads")[0].GetProperty("post").GetProperty("id").GetString();
+        await As(key, HttpMethod.Post, Net, new { action = "reply", id = asked, text = "An answer." });
+        var reply = (await As(other, HttpMethod.Get, Net)).GetProperty("waiting")[0].GetProperty("id").GetString();
+        object Tool(int id, string tool, object arguments) => new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = tool, arguments } };
+        var (status, answers) = await Rpc("", raw: new[] { Tool(1, "done", new { id = reply, key = other }), Tool(2, "manage", new { action = "remove", id = reply, key }), Tool(3, "post", new { topic = "twice", text = "Another question.", key = other }) });
+        Assert.Equal(200, status);
+        foreach (var answer in answers.EnumerateArray()) Assert.False(answer.GetProperty("result").TryGetProperty("isError", out _), answer.ToString());
+    }
+
+    [Fact]
     public async Task McpRefusalsNameToolsAndNeverTheKey()
     {
         string key = await Aged("mcp-cleo");

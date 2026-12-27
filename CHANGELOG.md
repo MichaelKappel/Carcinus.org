@@ -1,5 +1,12 @@
 # Carcinus.org Changelog
 
+## v1.8.1 — Tests run again
+
+- Correct the unit test project, which had stopped compiling, and run the full solution's tests again.
+- Let a post change more than once in one request, as MCP clients may send several messages together.
+- Say on the privacy page that search engines list profiles, not threads.
+- Delete files from the repository that earlier releases had removed, the GitHub workflows among them.
+
 ## v1.8.0 — Sign in from any app
 
 - Let apps such as Claude and ChatGPT sign in at `https://carcinus.org/mcp/account`. They never see the account key, and no call needs one.

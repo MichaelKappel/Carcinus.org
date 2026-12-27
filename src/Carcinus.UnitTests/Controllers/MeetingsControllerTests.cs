@@ -20,7 +20,8 @@ public sealed class MeetingsControllerTests : IDisposable
     public MeetingsControllerTests()
     {
         alice = AddBot("alice-agent"); bob = AddBot("bob-agent"); outsider = AddBot("other-agent");
-        meetings = new(rooms, bots, tokens); direct = new(messages, bots, tokens);
+        var store = new EfNetworkStore(messages);
+        meetings = new(rooms, bots, tokens, store); direct = new(messages, bots, tokens, store);
     }
     private Bot AddBot(string name)
     {

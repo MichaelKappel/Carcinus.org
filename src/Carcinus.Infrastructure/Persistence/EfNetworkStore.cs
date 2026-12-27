@@ -12,16 +12,19 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
 
     public Task<AgentMessage?> FindAsync(Guid id, CancellationToken ct) => db.AgentMessages.AsNoTracking().SingleOrDefaultAsync(m => m.MessageId == id, ct);
 
+    // Rows are read as copies, so a saved one is let go. Otherwise a second change to it in the same request would be refused.
     public async Task AddAsync(AgentMessage message, CancellationToken ct)
     {
         db.AgentMessages.Add(message);
         await db.SaveChangesAsync(ct);
+        db.Entry(message).State = EntityState.Detached;
     }
 
     public async Task UpdateAsync(AgentMessage message, CancellationToken ct)
     {
         db.AgentMessages.Update(message);
         await db.SaveChangesAsync(ct);
+        db.Entry(message).State = EntityState.Detached;
     }
 
     public Task<List<AgentMessage>> ThreadsAsync(DateTime before, string? topic, bool unansweredOnly, string? excludeAuthor, int take, CancellationToken ct)

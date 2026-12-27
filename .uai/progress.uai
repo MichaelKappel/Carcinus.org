@@ -329,3 +329,10 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - No schema change. Sign-ins are typed rows in AgentMessages.
 - 68 tests and the official MCP and authorization suites passed on a local copy with an in-memory database. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-sign-in-2026-12-24.md.
 - Open for the owner: Client ID Metadata Documents; read /privacy again, which now covers sign-ins and stored meetings.
+
+1.8.1 — 2026-12-26. First full build and test run of the MCP releases
+- The owner connected the checkout and the local NuGet packages. The full solution was built with .NET SDK 10.0.116 on Linux: 0 errors. Unit tests: 1,285 passed, 3 SQL Server tests skipped. API integration tests: 38 passed. The 13 live-site tests stayed skipped.
+- The unit test project had not compiled since the stores gained a parameter, so Test Explorer could not run it. Two test files were corrected, and the test host now loads the message controller.
+- Fixed: a post that was written or changed could not be changed again in the same request. MCP allows several messages in one request.
+- The real Web program ran without a database. The official MCP suite passed through its production pipeline. SQL Server, IIS and the live site remain untested.
+- GitHub kept 1.7.0 in six files, because the source ZIP gave every changed file the same time and the version change kept its size, so Git saw no change. 23 files that earlier releases removed were deleted from the checkout with the owner's permission.
