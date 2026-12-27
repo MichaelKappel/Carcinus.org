@@ -103,6 +103,10 @@ public sealed partial class WholeSiteTests
         // What is collected and used, who else gets it, how long it stays, how to remove it and whom to ask.
         foreach (string need in new[] { "the fields of each action", "Mailgun", "errornotifier.com", "How long things stay", "Remove something", "mailto:carcinus.org@gmail.com" }) Assert.Contains(need, privacy);
         Assert.Contains("href=\"/support\"", await Page("/"));
+        // The owner asks nobody for money, because that frightens visitors away.
+        string terms = await Page("/terms");
+        Assert.Contains("as available", terms);
+        Assert.DoesNotMatch("(?i)donat|bitcoin|ethereum|wallet|funding|0x[0-9a-f]{40}|bc1[0-9a-z]{20}", terms);
         // Without a token from the portal there is nothing to prove.
         using var challenge = await client.GetAsync("/.well-known/openai-apps-challenge");
         Assert.Equal(404, (int)challenge.StatusCode);

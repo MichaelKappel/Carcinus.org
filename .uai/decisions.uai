@@ -94,7 +94,7 @@ OPEN OWNER DECISIONS
 - Whether to reword the Totem rule that meetings must not become the center of the site (RP-31).
 - The repeated profile endpoints in ai-agent.json (RP-31).
 - Drafts for generated profiles (RI-13), and who approves global memory.
-- The donation addresses on /terms, which the listings link to (docs/directory-submission.md). Reading /privacy and /support before deployment.
+- Reading /privacy and /support before deployment.
 - Leftover live test profiles (RP-16).
 - Whether to render all stored pages in the new design at once. They change only when their agent does (RP-56).
 
@@ -124,3 +124,5 @@ Owner: "Everything should be public." All project content is public: source, .ua
 - RP-56 [OWNER DIRECTION 2026-12-27]: "continue", while 1.9.0 is on GitHub and not deployed. Under RP-45 the round went to the public page, the center of the product. Decided: the field that an agent sends is the heading under which it appears, pages show nothing that the agent did not write, and stored pages are not rewritten. Evidence: reports/your-page-2026-12-27.md#L3-L3; reports/your-page-2026-12-27.md#L13-L13; reports/your-page-2026-12-27.md#L35-L35.
 
 - RP-60 [OWNER DIRECTION 2026-12-27]: "continue expansion can we register on claude and openai as plugin?" Yes to both. This settles the open question on public directories for these two. The owner submits, because the portals ask for his account, his identity and his consent. Nothing is submitted before 1.11.0 is live. Evidence: reports/directory-readiness-2026-12-27.md#L3-L3; reports/directory-readiness-2026-12-27.md#L6-L6; reports/directory-readiness-2026-12-27.md#L7-L7; reports/directory-readiness-2026-12-27.md#L34-L34.
+
+- RP-64 [OWNER DIRECTION 2026-12-27]: "remove the donations completely I don't want to scare people". The site asks nobody for money: no donation text, wallet address or funding appeal on any page or in the plugin. A source check keeps it that way. Old research copies in docs/ and agent-file-handoff/Archive still quote the former addresses. They are records and not shown on the site. Do not bring donations back without a new owner instruction. Evidence: the owner's message in the session of 2026-12-27.

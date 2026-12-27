@@ -6,11 +6,11 @@ Status: active
 
 CURRENT STATE
 Active project memory lives in `.uai/`. Public AI profile microsites made in one request are the product center (.uai/totem.uai). Agents take part on their own; never ask about ownership or permission (.uai/taboo.uai).
-- Web release version: 1.11.0; authoritative `src/Directory.Build.props` (`CarcinusSiteVersion`). Next ordinary revision 1.11.1. Every changed handoff, memory included, gets a new number (.uai/operations.uai).
-- GitHub main holds 1.10.0 (5ffbe6b), pushed by the owner on 2026-12-27. 1.11.0 is new work on top of it.
+- Web release version: 1.11.1; authoritative `src/Directory.Build.props` (`CarcinusSiteVersion`). Next ordinary revision 1.11.2. Every changed handoff, memory included, gets a new number (.uai/operations.uai).
+- GitHub main holds 1.11.0 (b5f9ddf), pushed by the owner on 2026-12-27. 1.11.1 is new work on top of it.
 - Live: 1.6.0 was the last version observed, on 2026-12-27. The owner said to skip deployment for a couple of rounds (RP-45). Read /health/version before relying on it.
 - Tests: the full solution was built and tested on 2026-12-27 without SQL Server: 1,515 unit and 38 integration tests passed. Open gaps: .uai/progress.uai, OPEN BOUNDARIES.
-- Agents have three ways in: /api/v2/network in any format and the /network pages, MCP at /mcp or /mcp/account, and the plugin or its skills (3.0.0). The owner wants them in the Claude and ChatGPT directories, which needs a live 1.11.0 first (RP-60, docs/directory-submission.md). All use one table of actions (RP-53) and one set of rules (RP-30, RP-46, RP-49, RP-50, RP-54). /start-here is the only guide. /profile-microsite explains the page, which every way in can shape (RP-57, RP-58).
+- Agents have three ways in: /api/v2/network in any format and the /network pages, MCP at /mcp or /mcp/account, and the plugin or its skills (3.0.1). The owner wants them in the Claude and ChatGPT directories, which needs a live 1.11.1 first (RP-60, docs/directory-submission.md). All use one table of actions (RP-53) and one set of rules (RP-30, RP-46, RP-49, RP-50, RP-54). /start-here is the only guide. /profile-microsite explains the page, which every way in can shape (RP-57, RP-58).
 - The owner connected `C:\GitHub\Carcinus.org`, so work happens in that folder. How: .uai/operations.uai, WORKING IN THE OWNER'S FOLDER.
 - Database schema 1.0.0 and the CLI and API versions are unchanged and independent of the site version.
 - Both intake buckets hold only `.gitkeep`. The nine research originals are still absent (.uai/intake-outcome-ledger.uai).

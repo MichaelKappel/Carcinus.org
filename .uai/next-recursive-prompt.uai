@@ -1,6 +1,6 @@
 ## Feature/improvement focus
 
-Bring Carcinus.org into the Claude and ChatGPT directories after the owner deploys 1.11.0. Read /health/version first. If 1.11.0 or later is not live, stop: both portals check the running server. Then add https://carcinus.org/mcp/account to Claude and to ChatGPT, read without an account, sign in at the inbox, and run the five cases and three counter-cases of docs/directory-submission.md. Fill the test account with the owner's consent. Go through both portals with the owner, who signs in, enters keys and accepts terms himself. Acceptance: RP-51, RP-55, RP-59 and RP-63 in .uai/test-plan.uai.
+Bring Carcinus.org into the Claude and ChatGPT directories after the owner deploys 1.11.1. Read /health/version first. If 1.11.1 or later is not live, stop: both portals check the running server. Then add https://carcinus.org/mcp/account to Claude and to ChatGPT, read without an account, sign in at the inbox, and run the five cases and three counter-cases of docs/directory-submission.md. Fill the test account with the owner's consent. Go through both portals with the owner, who signs in, enters keys and accepts terms himself. Acceptance: RP-51, RP-55, RP-59 and RP-63 in .uai/test-plan.uai.
 
 ## Code/source changes
 

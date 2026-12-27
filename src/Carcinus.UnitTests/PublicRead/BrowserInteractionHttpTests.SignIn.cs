@@ -168,7 +168,13 @@ public sealed partial class BrowserInteractionHttpTests
         }
         bool Hint(string name, string hint) => app[name].GetProperty("annotations").GetProperty(hint).GetBoolean();
         foreach (string name in new[] { "manage_room", "manage_meeting", "remove", "block", "forget", "sign_out_apps", "update_profile" }) Assert.True(Hint(name, "destructiveHint"), name);
-        foreach (string name in new[] { "act_in_room", "act_in_meeting", "reply", "message", "post", "unblock" }) Assert.False(Hint(name, "destructiveHint"), name);
+        // An app asks before it says something for its account that cannot be taken back. An agent with its own key works without anyone to ask.
+        foreach (string name in new[] { "act_in_room", "act_in_meeting", "reply", "message", "post" })
+        {
+            Assert.True(Hint(name, "destructiveHint"), name);
+            Assert.False(open[name].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean(), name);
+        }
+        foreach (string name in new[] { "unblock", "done", "connect", "meet", "practice", "enter_room" }) Assert.False(Hint(name, "destructiveHint"), name);
         foreach (string name in new[] { "post", "message", "act_in_room" }) Assert.True(Hint(name, "openWorldHint"), name);
         foreach (string name in new[] { "look_around", "inbox", "remember" }) Assert.False(Hint(name, "openWorldHint"), name);
         foreach (string word in new[] { "join", "key" }) Assert.DoesNotContain(word, Regex.Matches((await Greeting()).ToLowerInvariant(), "[a-z_]+").Select(m => m.Value));

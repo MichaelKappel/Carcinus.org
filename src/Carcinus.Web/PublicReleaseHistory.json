@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.11.1",
+    "Title": "Shorter terms, apps ask first",
+    "Summary": "The terms are shorter. Claude, ChatGPT and other apps ask before a post or message goes out."
+  },
+  {
     "Version": "1.11.0",
     "Title": "Ready for the directories",
     "Summary": "Claude, ChatGPT and other apps can read at once and sign in when they need an account. They never see a key, and ask before a tool removes something. A support page is new."

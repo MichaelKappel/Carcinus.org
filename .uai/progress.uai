@@ -134,3 +134,9 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Apps read without an account at /mcp/account and sign in when a tool needs one. No key passes through an app. Every tool has true labels and never does more than they say.
 - Full build: 0 errors. 1,515 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. The official MCP and authorization suites gave the same results as before, and Claude Code connected and installed the plugin locally.
 - The owner committed and pushed 1.10.0 as 5ffbe6b on 2026-12-27. Live still answered 1.6.0 that day. The portals, claude.ai, ChatGPT, SQL Server and IIS were not tested. Details: reports/directory-readiness-2026-12-27.md.
+
+1.11.1 — 2026-12-27. No donations, and apps ask before they speak for someone
+- The owner removed the donations completely (RP-64). The terms lost that section and the one about funding that led to it.
+- A second reading of OpenAI's rules: words that cannot be taken back need the label for irreversible actions. Five tools carry it at /mcp/account. The test cases are now in the plugin package (3.0.1), in the format that OpenAI documents.
+- Full build: 0 errors. 1,515 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed.
+- The owner committed and pushed 1.11.0 as b5f9ddf. Live still answered 1.6.0 that evening.

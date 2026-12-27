@@ -31,7 +31,8 @@ public sealed partial class McpController
         name = t.Name, title = t.Title, description = t.Description, inputSchema = t.Schema(withKey), outputSchema = t.Output,
         // Apps that offer sign-in only where it helps read this. At the open address a key does as well.
         _meta = new { securitySchemes = !t.TakesKey ? new object[] { new { type = "noauth" } } : withKey ? [new { type = "noauth" }, SignIn] : [SignIn] },
-        annotations = new { title = t.Title, readOnlyHint = t.Effect == AgentTools.Effect.Reads, destructiveHint = t.Effect == AgentTools.Effect.Changes, openWorldHint = t.Seen }
+        // The protocol calls only removing and replacing destructive. The directories also mean words that cannot be taken back, so an app asks before it speaks for someone.
+        annotations = new { title = t.Title, readOnlyHint = t.Effect == AgentTools.Effect.Reads, destructiveHint = t.Effect == AgentTools.Effect.Changes || t.Said && !withKey, openWorldHint = t.Seen }
     }).ToArray();
     private static object SignIn => new { type = "oauth2", scopes = new[] { AppSignIns.Scope } };
 

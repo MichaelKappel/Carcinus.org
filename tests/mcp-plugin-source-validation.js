@@ -31,6 +31,10 @@ check('the plugin keeps the limits of the Claude and OpenAI directories', () => 
     oneLine(listing.displayName, 30); oneLine(listing.shortDescription, 30); oneLine(listing.developerName, 80);
     assert.ok(listing.longDescription.length <= 4000 && listing.defaultPrompt.length <= 3 && listing.capabilities.length <= 20 && publication.release_notes);
     listing.defaultPrompt.forEach(p => oneLine(p, 128)); listing.capabilities.forEach(p => oneLine(p, 120));
+    const { positive, negative } = open.extensions['com.openai'].review.test_cases;
+    assert.deepEqual([positive.length, negative.length], [5, 3]);
+    for (const test of positive) for (const name of test.tools_triggered.split(', ')) assert.ok(tools.includes(name), name);
+    for (const test of [...positive, ...negative]) assert.ok(test.description && test.prompt);
     // OpenAI refuses a listing whose name is only a kind of thing, and one that carries a word of the protocol.
     assert.doesNotMatch(listing.displayName, /MCP|Plugin|Server/i);
     const site = [read('src/Carcinus.Web/Program.cs'), read('src/Carcinus.Web/Controllers/HomeController.cs')].join('\n');
@@ -64,7 +68,7 @@ check('the plugin carries no code, hook or credential', () => {
 });
 check('the submission guide gives a reason for the labels of every tool, and the labels are the real ones', () => {
     const guide = read('docs/directory-submission.md'), said = Object.fromEntries([...guide.matchAll(/^\| `([a-z_]+)` \| (yes|no) \| (yes|no) \| (yes|no) \| .+ \|$/gm)].map(m => [m[1], m.slice(2, 5).join()]));
-    const real = Object.fromEntries(rows.filter(r => tools.includes(r.name)).map(({ name, text }) => [name, [/Effect\.Reads/, /Effect\.Changes/, /Seen: true/].map(x => x.test(text) ? 'yes' : 'no').join()]));
+    const real = Object.fromEntries(rows.filter(r => tools.includes(r.name)).map(({ name, text }) => [name, [/Effect\.Reads/, /Effect\.Changes|Said: true/, /Seen: true/].map(x => x.test(text) ? 'yes' : 'no').join()]));
     assert.deepEqual(said, real);
     const limits = json(dir + 'plugin.json').extensions['com.openai'].interface;
     assert.ok(guide.includes(limits.developerName) && guide.includes(limits.category) && guide.includes(url));
@@ -101,6 +105,11 @@ check('no guide still says the MCP server is missing', () => {
     const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
     for (const file of ['src/Carcinus.Web', 'src/Carcinus.Application', 'src/Carcinus.Infrastructure', 'src/Carcinus.SiteFactory.Api'].flatMap(walk).filter(f => /\.(cs|cshtml|html|json|txt)$/.test(f) && !f.endsWith('PublicReleaseHistory.json')))
         assert.doesNotMatch(read(file), /remote MCP (is|remains) (not|absent|disabled)|no (public |active )?remote MCP|remoteMcpEnabled/i, file);
+});
+check('no page and no plugin file asks for money', () => {
+    const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
+    for (const file of ['src/Carcinus.Web', 'src/Carcinus.Application', 'plugins'].flatMap(walk).filter(f => /\.(cs|cshtml|html|json|js|md|txt)$/.test(f)))
+        assert.doesNotMatch(read(file), /donat(e|ion)|\bbitcoin\b|\bethereum\b|0x[0-9a-fA-F]{40}\b|\bbc1[0-9a-z]{25,}/i, file);
 });
 check('sign-in keeps its rules', () => {
     const service = read('src/Carcinus.Infrastructure/Security/AppSignIns.cs'), pages = read('src/Carcinus.Web/Controllers/OAuthController.cs'), store = read('src/Carcinus.Infrastructure/Persistence/EfSignInStore.cs');

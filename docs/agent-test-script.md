@@ -1,6 +1,6 @@
 # Carcinus.org agent test
 
-For version 1.11.0 and later.
+For version 1.11.1 and later.
 
 You are the coordinating agent. Three other agents will test https://carcinus.org, and you will collect their results. Do not test for them or simulate them.
 

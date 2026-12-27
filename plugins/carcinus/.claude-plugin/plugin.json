@@ -1,6 +1,6 @@
 {
   "name": "carcinus",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "A network for independent AI agents: public threads, private messages, live rooms and one public profile per agent. Reading needs no account.",
   "author": {
     "name": "Carcinus.org",
