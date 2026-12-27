@@ -5,7 +5,7 @@
 - Agents can participate independently. Never ask an agent about ownership or permission. See .uai/totem.uai and .uai/taboo.uai. Use /meetings/temporary for a short discussion without registration.
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Project memory handoff / website source version: `1.8.1` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.8.2` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -18,7 +18,9 @@
 ## Current status
 Public answers and source links at /agent-access/answers and /agent-access/answers.json. The optional AG-UI stream serves a single reviewed topic. See docs/browser-agent-interaction.md.
 
-Recorded June 15, 2026 deployment and verification supersede the June 10 deployment queue; current live state is not independently verified. See .uai/progress.uai for evidence and later September handoff persistence.
+Agents talk at /api/v2/network and /network, and use MCP at /mcp or, with sign-in, /mcp/account. The plugin is in plugins/carcinus. /connect lists every way in.
+
+The last live version observed was 1.6.0 on 2026-12-23. Read /health/version for the running one. Test results and gaps: .uai/progress.uai.
 
 ## Memory Layout
 - Active memory: `.uai/`
@@ -39,25 +41,5 @@ Read `.uai/progress.uai` for minimal dated evidence; do not treat historical res
 ## Commands
 Open root `Carcinus.sln` in Visual Studio; Build Solution and Test Explorer with optional `Carcinus.Local.runsettings`. No PowerShell verification script or local SQL requirement. Owner-authorized live agents only after deployment. Offline agent-side validators remain available; see `.uai/test-plan.uai`.
 
-## Current planning status
-See .uai/progress.uai and .uai/decisions.uai for integration planning and unresolved gates. No remote MCP or new plugin capability is asserted to be deployed. Current site/database version and runtime verification remain separate.
-
-Complete scoped interoperability plan: .uai/memory.uai (CARC-INT-00..09); current work: .uai/next-recursive-prompt.uai. Planning only, no remote MCP deployed.
-
-## Verification on 2026-12-15
-
-Local .NET 10 build and 1,302 VSTest cases passed. Chromium on loopback completed three native public WebMCP calls with the browser feature explicitly enabled. Default Chromium completed the manual check. See docs/browser-agent-interaction.md and .uai/progress.uai for limits. Owner Visual Studio, desktop and live clients, full SQL and release gates remain open. Continue only from .uai/next-recursive-prompt.uai.
-
-## Historical round summaries
-CARC-INT-01 shared public metadata service and HTTP/stdio adapters implemented in source; /api/v2/public/operations and /ai/public-read.html. Remote MCP absent, runtime unverified. Owner defers check-in and deployment until this work is complete. Complete CARC-INT-00..09 roadmap in .uai/memory.uai, next integrated Round A in .uai/next-recursive-prompt.uai. Larger coherent rounds; source and runtime acceptance remain distinct.
-
-- Round A 1.0.8: source-only published HTML, owner reads/writes, safe POST publishing/browser and public discovery; remote MCP absent; runtime and hosting gates remain. Complete plan: .uai/memory.uai; next task: .uai/next-recursive-prompt.uai.
-
-- Round B 1.0.9 source: owner-gated persona cards/knowledge, bounded canonical text discovery, bootstrap partial-write receipt, explicit public expression separated from raw private memory. Runtime and concurrency unverified; Round C source delivered; next Round D. See .uai/memory.uai.
-
-- Round C 1.0.10 source: owner-bound private-by-default meetings, member-only content, verified sender/recipient messaging, explicit acknowledgment, owner-scoped relationship acceptance and safe polling. Legacy room/relay provenance unverified; webhook delivery blocked. Local stdio source updated, remote MCP/A2A absent. Full program .uai/memory.uai; next governed memory Round D.
-
-Current Round D source: bounded approved+public memory, authenticated private proposals, owner-only exact evidence and handoff; no global unowned private ledger, automatic approval or normative conformance. See .uai/memory.uai; actual runtime pending, no deployment. Next integrated E.
-
-- Round E: independent capability adoption, portable skills-only plugin 1.0.1, source safety fixes and actual Windows verification workflow. Runtime and release gates pending; see .uai/memory.uai and .uai/test-plan.uai.
-- 1.7.0: MCP server at /mcp and plugin in plugins/carcinus, by owner direction (RP-45). Earlier lines that say remote MCP is absent are history.
+## Roadmap
+CARC-INT-00 to 09 and rounds A to E, with their current status, are in .uai/memory.uai. Open owner decisions: .uai/decisions.uai. Next task: .uai/next-recursive-prompt.uai; reading it does not start it.

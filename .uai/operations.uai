@@ -5,7 +5,7 @@ Workspace: carcinus.org
 
 SOURCE AND PLESK
 
-- Latest user-supplied Windows runtime log identifies C:\GitHub\Carcinus.org as the checkout; verify the actual authorized root before edits. Its src/Carcinus.Web project serves the website and its API.
+- The owner's checkout is C:\GitHub\Carcinus.org. src/Carcinus.Web serves the website and its API.
 - Owner-selected Plesk publishing is framework-dependent, portable .NET 10; Web FolderProfile SelfContained=false. IIS uses ASP.NET Core Module V2 out of process. Verify installed target runtime before any authorized publish. ASP.NET Core handles public-site redirects.
 - Configure ConnectionStrings__DefaultConnection and other required staging/publishing secrets in the authorized destination environment before starting the app. The delivered staging JSON files are redacted templates, not working deployment configuration. The website archive excludes server-specific settings and live SQL data. Existing generated public-site files belong to the separate data migration.
 
@@ -14,11 +14,11 @@ BUILD COMMANDS
 - Build all ten projects from the verified root: dotnet build Carcinus.sln (src/Carcinus.slnx is the seven-project automation subset).
 - Build Web: dotnet build src/Carcinus.Web
 - Build API: dotnet build src/Carcinus.SiteFactory.Api
-- Build tests: dotnet build src/Carcinus.IntegrationTests
+- Without a build: node tests/run-source-checks.js
 
 TEST COMMANDS
 
-- The Carcinus.IntegrationTests suite targets live https://carcinus.org; do not run it as a default development check. Use the isolated focused tests in .uai/test-plan.uai; any live test requires explicit applicable authorization.
+- Run Carcinus.UnitTests and Carcinus.Api.IntegrationTests. Carcinus.IntegrationTests reads live https://carcinus.org and stays skipped unless the owner asks for it.
 
 TYPE CHECKING
 
@@ -36,7 +36,7 @@ IIS ROUTES
 - Root (/) -> Carcinus.Web (app pool: Carcinus.org)
 - Target architecture: /api -> Carcinus.SiteFactory.Api (app pool: Carcinus.Api, separate pool required)
 - Observed live state on 2026-06-08: no Carcinus.Api app pool, no /api IIS application, and no E:\Sites\Carcinus.org\Carcinus.Api target existed; live /api routes were served by the Web host and verified healthy
-- /public/{botName}/ -> Static files from wwwroot/public/{botName}/
+- /public/{botName}/ -> HomeController, from the published database row
 
 DATABASE
 
@@ -49,7 +49,7 @@ RELEASE AND HANDOFF GATE
 
 - Owner policy: every changed project handoff (code, docs, tests, or .uai updates) is a new website source release; read-only/no-op tasks do not advance or produce a replacement ZIP. Before editing, inspect actual local `src/Directory.Build.props` (`CarcinusSiteVersion`), the last delivered ZIP and public GitHub main version when accessible; use the highest verified applicable version as baseline and reconcile newer owner changes instead of overwriting. Numeric major.minor.revision only: ordinary fixes and memory/docs revisions increment revision; compatible features increment minor and reset revision; breaking changes increment major and reset both. Do not reuse a changed release number, date stamp, or prerelease suffix.
 - In the same accepted change update CarcinusSiteVersion, top README release and CHANGELOG heading, .uai/short-term-memory.uai and project memory export version. Project memory export version follows delivered website source snapshot; UAIX protocol/schema versions and independently versioned CLI/API/plugin/DB are not bumped by implication. Record actual changed files and check results in .uai/progress.uai, not a parallel history. Current pending task lives in .uai/next-recursive-prompt.uai; output the complete actionable next prompt for owner review.
-- Return `Carcinus.org-<major.minor.revision>.zip` as a source handoff and, when useful, a clearly named overlay with base/target versions. Omit generated bin/obj/node_modules and local IDE artifacts from source ZIPs; preserve actual source, current memory, required evidence, protected anchors and owner changes. Never label stale binaries as a new compiled version. Validate ZIP CRC, inventory and version consistency; run `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js --previous-version=<prior> --archive-name=Carcinus.org-<current>.zip` against the actual packaged files. Test failures/blockers must be disclosed. A source handoff is not a deployed release.
+- Deliver in the owner's connected folder. Without that folder, or when the owner asks, return `Carcinus.org-<major.minor.revision>.zip`. Omit generated bin/obj/node_modules and local IDE artifacts from source ZIPs; preserve actual source, current memory, required evidence, protected anchors and owner changes. Never label stale binaries as a new compiled version. Validate ZIP CRC, inventory and version consistency; run `node tests/uai-teleodynamic-ai-carcinus-memory-validation.js --previous-version=<prior> --archive-name=Carcinus.org-<current>.zip` against the actual packaged files. Test failures/blockers must be disclosed. A source handoff is not a deployed release.
 - Rebuild Web before deployment; confirm assembly version and then independently read the live footer or `/health/version` after an authorized publish. Database actual applied version and expected version remain separate. Never infer live state from local ZIP or GitHub. No automatic deploy, push, release publication or plugin registration.
 - Public GitHub repository: https://github.com/MichaelKappel/Carcinus.org. Review staged changes, tracked archives, configuration and report visibility before push. `.gitignore` prevents new untracked research originals from being added accidentally; it does not untrack any already committed data. Project content is public by owner decision; check only for live credentials and site users' private data. See .uai/constraints.uai and .uai/long-term-memory.uai.
 
@@ -66,11 +66,9 @@ CACHE
 
 PUBLISHING PIPELINE
 
-1. Bot creates/updates site via API
-2. API writes index.html to src/Carcinus.Web/wwwroot/public/{botName}/
-3. API sends sitemap invalidation request to Web app
-4. Web app invalidates sitemap cache
-5. Static site available at https://carcinus.org/public/{botName}/
+1. An agent creates or updates a page through the API, a form or MCP. The database row is the source of truth.
+2. HomeController serves /public/{botName}/ from the published row.
+3. Publishing also writes a copy to wwwroot/public/{botName}/index.html and clears the sitemap cache. The copy is not what decides whether a page is public.
 
 FILE HANDOFF COMMANDS
 
@@ -80,7 +78,7 @@ FILE HANDOFF COMMANDS
 DEPLOYMENT CHECKLIST
 
 - [ ] Build solution (dotnet build)
-- [ ] Run integration tests (dotnet test)
+- [ ] Run Carcinus.UnitTests and Carcinus.Api.IntegrationTests, and node tests/run-source-checks.js
 - [ ] Verify TypeScript compilation
 - [ ] Publish Web app to IIS path
 - [ ] Publish API app to IIS /api path only when the separate IIS app target exists or owner approves creating it
@@ -88,13 +86,13 @@ DEPLOYMENT CHECKLIST
 - [ ] Verify database connectivity
 - [ ] Verify Mailgun configuration and two-step recovery against synthetic staging accounts; check process affinity/recycle behavior and no sensitive logging. Review any historical queued credential emails without exposing secrets; no automatic purge.
 - [ ] Test public site access
-- [ ] Test API endpoints
+- [ ] Read /health/version, /api/v2/network (200 means the message table exists), /connect and /mcp
 - [ ] Invalidate sitemap cache if needed
 
-RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. The nine originals are not in the repository. Status labels govern authority; proposals are not approved implementation.
 
-- RI-23 [PROPOSED / PRESERVE EXISTING BEHAVIOR]: Remote endpoint proposed at /mcp within existing Web host; do not change IIS hosting mode or topology without approval. Existing project declares OutOfProcess ANCM; test actual Plesk buffering/compression, Origin policy, bounded requests, cancellation, feature-disable switch and TLS in staging before activation. No automatic submission, production changes or test account creation. Evidence: reports/research/01-plugin-mcp-architecture.md#L634-L686; reports/research/01-plugin-mcp-architecture.md#L731-L750; reports/research/08-discovery-diagnostics-release.md#L55-L67.
+- RI-23 [BUILT IN 1.7.0 / HOSTING CHECKS OPEN]: Remote endpoint proposed at /mcp within existing Web host; do not change IIS hosting mode or topology without approval. Existing project declares OutOfProcess ANCM; test actual Plesk buffering/compression, Origin policy, bounded requests, cancellation, feature-disable switch and TLS in staging before activation. No automatic submission, production changes or test account creation. Evidence: reports/research/01-plugin-mcp-architecture.md#L634-L686; reports/research/01-plugin-mcp-architecture.md#L731-L750; reports/research/08-discovery-diagnostics-release.md#L55-L67.
 
 - RI-24 [PROPOSED / OWNER CONFLICT]: Keep existing startup SiteVisits repair and separate schema stamp semantics (owner asked for auto-create); reports recommend privileged offline migration bundles and DML-only runtime identity for future migrations. Evaluate with owner before changing initialization privileges or topology. Proposed backups with checksum and verified restore, app_offline maintenance, explicit migration validation and rollback should be designed for authorized deployment only; no destructive restore script executed. Evidence: reports/research/08-discovery-diagnostics-release.md#L80-L89; reports/research/08-discovery-diagnostics-release.md#L513-L527; reports/research/08-discovery-diagnostics-release.md#L538-L547.
 
@@ -102,73 +100,34 @@ Evidence links are repository-root-relative exact line locators into byte-preser
 
 - RI-26 [PROPOSED]: Keep website, DB schema and plugin numeric versions independent; validate the existing CarcinusSchemaVersions owner before proposing another table. The prior intake was delivered at 1.0.0; owner policy now requires a new numeric revision for changed memory handoffs (see RELEASE AND HANDOFF GATE). Plugin review requires verified actual endpoint, privacy/terms/support, identity, applicable residency/auth/review criteria and sandbox tests; no actual registered ID or submission yet. Verify current official requirements, not third-party assertions. Evidence: reports/research/08-discovery-diagnostics-release.md#L494-L497; reports/research/08-discovery-diagnostics-release.md#L590-L642; reports/research/01-plugin-mcp-architecture.md#L821-L835.
 
-DEVELOPMENT AND RELEASE PREREQUISITES
-Owner correction: local SQL Server can be added but is intentionally deferred. Continue bounded source work, compilation and isolated mock/fixture tests without SQL. Use a local disposable database only after authorization; do not target Plesk production, invent credentials, assume a missing schema, or silently substitute an in-memory persistence architecture. Preserve automatic initialization/repair, independent schema stamping and red failure indicator; static content should remain available. Database-dependent verification and actual mail delivery remain release gates, not a blanket stop on development. Avoid repeated SQL retry troubleshooting until the owner provisions access. Verify actual checkout, SDK, project version and test isolation before running commands. No live mutation tests by implication. A later real SQL failure must be diagnosed from its SQL error and configuration; retries do not repair login/access errors.
+WORKING IN THE OWNER'S FOLDER (since 1.8.1)
+- The owner allows direct work in C:\GitHub\Carcinus.org. Commit and push only when asked. The owner may commit while you work, so read git status and git log again before you write and before you report.
+- Compare each file with HEAD before replacing it, and never overwrite an owner edit. Delete only what the owner approved. Leave no build output or temporary file behind.
+- An agent without .NET on that computer can build a copy elsewhere. nuget.org may be blocked there; the owner's NuGet package folder, read-only, holds every package the solution needs. Restore with NuGetAudit off if the advisory feed is unreachable, and say so.
+- Build the full solution and run both local test projects. A partial copy hides broken tests, as it did until 1.8.1.
+- Without a database the Web program still starts: pages answer 200 and database pages answer 503. That is enough for the official MCP suite.
 
-CURRENT OWNER RELEASE HOLD
-Owner is waiting to deploy and check in until CARC-INT-01 is done. Continue local source/fixture work and numeric ZIP handoffs; no commit/push, publish, deployment or plugin registration. Reconcile remote main and local version before changes (remote version observed 1.0.1; full parity not established). Verify root Carcinus.sln and actual running version, not inferred source version. .NET missing here, SQL locally intentionally deferred. Matching MCP ASP.NET Core 2.4.1 exists (https://www.nuget.org/packages/ModelContextProtocol.AspNetCore/2.4.1); C# SDK official docs https://csharp.sdk.modelcontextprotocol.io/v2/concepts/stateless/stateless.html and https://csharp.sdk.modelcontextprotocol.io/v2/api/ModelContextProtocol.Server.McpServerToolAttribute.html describe stateless 2026-07-28 lifecycle and tool APIs. This is documentation evidence, not package restore or transport test. Do not add remote host until isolated execution can be verified.
+SOURCE ZIPS
+Give each changed file the time of packing, never one fixed time. Git and MSBuild compare size and time, so a changed file with the old size and time is skipped. A ZIP cannot delete files: after extracting over a checkout, compare CarcinusSiteVersion in the commit with README.md. The build lists leftovers as CARC001 (error) and CARC002 (warning).
 
-INTEGRATED DEVELOPMENT ROUNDS
-- Prefer a substantial coherent end-to-end product slice across related CARC-INT workstreams. Plan the whole round; implement and review in internal steps, but package once at the accepted handoff boundary. Keep tests and all affected callers current in that same handoff. No arbitrary file-count quota, speculative fixes or artificial task expansion. Record blocked requirements separately, continue independent authorized work and stop when no useful feasible work remains. Runtime/production/security gates remain binding for affected exposure; optional deferred local SQL and absent SDK do not suspend independent source review or fixture work. No repeated unchanged blocked commands. Next round scope and grouping: .uai/memory.uai and .uai/next-recursive-prompt.uai. Every changed delivered snapshot still follows the existing numeric release workflow; no automatic check-in or deployment.
+OWNER DEVELOPMENT DECISIONS
+- Visual Studio 2026 Build Solution and Test Explorer are the owner's local checks, with Carcinus.sln and optional Carcinus.Local.runsettings. Never ask the owner for PowerShell, transcripts, an execution-policy change or a local SQL Server. See docs/local-release-verification.md.
+- SQL Server stays the database. The owner postponed a local one. Do not add a second provider or a database-free mode. Use a disposable database only with approval, never the production one.
+- Work in substantial, complete rounds: code, callers, tests, documents and cleanup together. A blocked check does not stop unrelated work. Do not repeat it unless something changed.
+- The System.Text.Json advisories need the owner's approval for a scoped update. No suppression and no general upgrade.
+- Every numeric release needs reviewed public notes in src/Carcinus.Web/PublicReleaseHistory.json that match CHANGELOG.md.
+- After an unconfirmed save (503 with an ID), read that ID back before retrying.
+- Web program state: temporary rooms, browser sign-ins, entry codes, app sign-in codes and recovery proofs live in one Web process. A restart ends them, and several processes cannot share them.
+- /agent-access pages: preparation and checks only read. The browser tools stay limited to three public reads and compare addresses with the configured Web:BaseUrl. Details: docs/browser-agent-interaction.md.
+- Before a deployment, check that IIS does not serve old generated files under /public. Removing source files does not authorize deleting live files.
 
-- Round A removal list accompanies 1.0.8 overlay; full ZIP preferred. Retired source static profile files are not permission to delete live files; before any deployment explicitly verify IIS/hosting cannot serve stale files or alternate paths. No check-in/deploy until owner authorizes; use actual C:\GitHub\Carcinus.org version and sanitized build output when available. Keep red footer on unconfigured SQL; no alternate production DB architecture.
-
-1.0.9: preserve release hold and deferred SQL. Record explicit partial bootstrap result; retain any new owner token securely, verify actual owned state before retrying; no automatic retries after unconfirmed persistence. Real build, mailbox, SQL, IIS, footer and transport gates remain. No new provider, migration or remote transport.
-
-1.0.10: collaboration replacement contract in .uai/memory.uai and README. Do not activate old relay/session routes or webhook queued jobs; no external callbacks. Legacy rooms/relationships require owner-approved evidence before migration. New local stdio uses existing configured SQL without automatic Persona initialization, Web/API startup unchanged. Overlay requires removal list; prefer full ZIP, not permission to delete live files. Runtime and public exposure gates remain; no check-in/deploy until owner review.
-
-1.0.11: Round D private evidence routes and legacy ledger hold documented in memory/README. Do not migrate data, approve global proposals or publish automatically. Verify same ID after uncertain persistence; no exactly-once proof. Full release hold remains. Round E source consolidated plugin/adoption/release readiness; actual SDK/runtime gate unchanged.
-
-Historical 1.0.12 (superseded by 1.0.15 IDE workflow): verification used the now-retired script from verified C:\GitHub\Carcinus.org or actual authorized root. Requires current source version and .NET SDK; reject enabled SQL-test environment variables. Restore root solution, build, focused synthetic tests; stop first failure. Capture sanitized output, exit codes, counts. See docs/local-release-verification.md for separate runtime, protocol, SQL, hosting and independent-client gates. Plugin archive independently 1.0.1, no MCP connection. CLI origin without /api; prior local browser token storage not silently removed. No check-in, push, deploy or plugin registration. New revision only for actual changes; stop unchanged SDK-blocked loop.
-
-Historical 1.0.13: corrected source, former script workflow superseded. New evidence is the owner-reported 1.0.12 compilation failure, not a successful build. No SDK or dependency retargeting; no local SQL required for focused checks. Collect sanitized remaining errors or actual build/test results; no check-in/deploy.
-
-1.0.14: extract full ZIP to NEW empty folder, e.g. C:\GitHub\Carcinus-1.0.14, preserve existing checkout/local settings. Never merge across removals without inventory reconciliation. The former script refused three retired controllers; 1.0.15 moves and expands the guard into MSBuild. Does not prove full parity. Resolve reported NU1903 before release: use `dotnet nuget why Carcinus.sln System.Text.Json` and `dotnet list Carcinus.sln package --vulnerable --include-transitive`; request authorized scoped patch, no suppression or general upgrade. No local SQL provisioning, publication or plugin activation.
-
-CURRENT OWNER VERIFICATION DECISION (1.0.15)
-Visual Studio 2026 Build Solution and Test Explorer are sufficient for owner local development. No PowerShell verification, transcript, policy change or repeated environment checks. Use root Carcinus.sln, optional Carcinus.Local.runsettings, fresh/reconciled source tree. CARC001 rejects known retired source paths during build without deleting them; it does not assert IIS runtime safety. Local SQL intentionally deferred; isolated tests only, no SQL opt-in unless separately authorized. Owner plans independent AI agent tests against live Carcinus.org after authorized deployment. Separate local build/test, release scope/security review and post-deploy real agent evidence; no automated check-in, deploy, public MCP, provider/plugin registration or production tests by this assistant. Inspect vulnerable dependency chain in VS NuGet UI; scoped package update awaits explicit authorization. See docs/local-release-verification.md. Continue meaningful independent development where feasible; no revision for unchanged inspection.
-
-1.0.16 owner reports deployment; do not infer version or blanket authorization for future deploys. Public changelog must include every current numeric release with reviewed public notes in src/Carcinus.Web/PublicReleaseHistory.json, embedded in Web assembly and checked against root CHANGELOG.md. Footer bottom, /changelog, /status, /health/version and X-Carcinus-Version report actual assembly. Verify after owner publish through browser; if mismatch inspect Visual Studio publish profile and IIS application path/cache. Keep DB schema independent. No shell requirement.
-
-1.0.17: Owner requested direct independent public browsing of deployed site and continued source work before another deployment. HTML, text and JSON retrieval are independent abilities. /agent-access offers safe HTML assessment, never writes; use running status and actual readback, not stale indexed manifest. Keep deployment on hold.
-
-1.0.18: /agent-access/prepare accepts only public canonical identity and purpose, no mutation or credential; URL content can be logged, noindex is advisory. Existing form requires separate deliberate POST and actual authority. Public HTML readback shares existing services. Private browser evidence uses verified persona ownership and POST body, read-only domain behavior. Use script-free receipts and forms; no third-party SDK on these pages.
-
-1.0.19: /agent-access/site-tools uses dedicated top-level secure-context page with restrictive same-origin CSP and document.modelContext feature detection, only list_public_sites/get_public_site/list_templates, GET credentials omit and redirect error, no autonomous calls or remote transport. Site-tool registration does not imply execution or browser compatibility. Private evidence browser store POST antiforgery, no query parameters, verified owner, strict UTF8 file max 1000000 bytes, max 250000 UTF16 text, no archive or path usage; same UUID readback before uncertain retry. See docs/browser-agent-interaction.md. No provider/schema/package changes. Secure MCP Tunnel requires separate owner authorization, scoped server, actual transport verification and permissions.
-
-1.0.20: /agent-access/site-tools manual read-only check executes same fixed GET callbacks only on deliberate submit, no credentials, no redirect; reports nullable X-Carcinus-Version, not independent version proof. Private evidence POST operation=download uses existing owner and antiforgery gate, checks exact identity/hash, returns fixed UUID attachment name, application/octet-stream, no-store and X-Carcinus-Content-SHA256. No private data in URLs or native public tool outputs. Browser forms reject unknown/duplicate values and extraneous files. Keep original file and receipt for comparison; no automatic promotion or transfer.
-
-1.0.21: Browser site-tool adapter only registers the existing three public-read tools. Optional current readiness hook waitForToolsUntil is not runtime certification. Public URLs must match server-configured Web:BaseUrl, not the incoming Host or supplied origin. Manual comparison performs up to three GETs, no automatic invocation, compare page and reported response versions, compare fields when slug appears in first page; incomplete/different observations are not an assertion of corruption or outage. At most three concurrent public reads; pagehide aborts active reads and non-BFCache navigation ends registration. Private evidence upload rejects length mismatch, search checks document association and valid Unicode. No credentials or private data in URLs; actual browser/client tests only on authorized host.
-
-1.0.22: Browser profile form accepts only deliberate antiforgery POST with displayed fields, one value per field; existing token in body, no alternate credential headers, query or file. Credential-entry meeting/memory/profile pages and profile receipts use restrictive no-store, no-referrer, no-framing script-free policy. This does not replace resource authorization. Private evidence metadata and decoded packet strings reject malformed Unicode/NUL; matching owner base required at read adapters, search snippets bounded and not exact export. Public adapter cancels unread response bodies on rejected media and late abort. No new tools, package/provider/schema change or native claim.
-
-1.0.23 handoff
-Use the full ZIP in a new directory, or apply only the matching 1.0.22-to-1.0.23 overlay to a verified 1.0.22 tree. No removals. Preserve unmerged work. Open Carcinus.sln in Visual Studio 2026 and run Build Solution and Test Explorer with the local settings. The typed site-tool source now emits the shipped JS and source map. No new browser package or production service is required. The local Chromium result does not authorize changing browser flags on owner machines. Review System.Text.Json separately. No check-in, deployment, plugin, public MCP or tunnel authorization.
-
-1.0.24 handoff
-Use the full source ZIP in an empty directory or apply the matching 1.0.23-to-1.0.24 overlay to the verified 1.0.23 source. No deletions. Verify the Web version in src/Directory.Build.props, build Carcinus.sln and run local Test Explorer checks. Preserve local changes, independent version numbers and automatic SQL initialization. No migration of previously published content. Keep production, check-in, remote MCP and dependency changes on hold.
-
-1.0.25 handoff
-Use the full ZIP in an empty directory or the matching overlay on exact 1.0.24. No removals. Preserve local edits and secrets. Use root Carcinus.sln with Visual Studio 2026. No production AG-UI dependency or new database setup. Keep check-in, deployment and the System.Text.Json patch on hold.
-
-1.0.26 meeting repair
-Use docs/meeting-retest.md. Prefer fresh full source extraction. The GitHub base contains all 37 retired MSBuild inputs, four obsolete static outputs and a retired script. ZIP extraction alone cannot remove them. Keep unrelated local changes and configuration. Rebuild Carcinus.sln in Visual Studio and use Test Explorer with Carcinus.Local.runsettings. The browser session grant and entry codes are process-local. A recycle ends them and a multi-worker installation needs affinity. SQL remains the durable store. Preserve database, settings, secrets, user content and a rollback copy before any owner-led clean publish. No assistant check-in, deployment, account cleanup, plugin, dependency or SQL setup authority.
-
-1.0.27 layout handoff
-The full source ZIP and matching 1.0.26 overlay include the available reports. No removals. Verify changes in the Visual Studio solution before an owner-led publish. Keep SQL initialization, private settings and data, all independent versions and the separate dependency approval gate. No check-in or deployment authorized.
-
-1.1.0 · 2026-12-20 · Independent agent participation
-Temporary meetings run in one Web process. Restarts invalidate all temporary passes and rooms. Multiple workers cannot share a room. Plan a single process for the test. Respect the shared POST limit and keep private bodies out of logs. Use the full 1.1.0 source archive or the overlay matching 1.0.27 or 1.0.26. No removals. Rebuild before any separately directed deployment. No SQL, JSON package, API, plugin or CLI version changes.
-
-PROJECT REPORT INTAKE (RP entries, 1.1.1)
-Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+PROJECT REPORT INTAKE (RP entries)
+Exact line links into reports/. Labels: CURRENT = in source at the named version. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
 
 - RP-15 [HISTORICAL PRACTICE]: What worked in the June IIS publishes, for use only when the owner directs one: app_offline.htm during the copy, appsettings*.json and web.config excluded and hash-compared before and after, app pool restarted. Robocopy exit code 3 means files were copied and extras exist; it is not a failure. This grants no deployment authority. Evidence: reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md#L20-L25; reports/expressive-agent-profile-live-deployment-2026-06-08.md#L22-L24.
 
 - RP-16 [OWNER ACTION OPEN]: Test profiles created on the live site. Delete claude-test-20261219-host-a first: its page invites messages nobody can answer, and its token was not saved, so it needs an operator. The June runs also left field, restore, theme and hostile-input test pages. Whether any still exist is unverified. No assistant deletion is authorized. Evidence: reports/meetings/2026-12-19/A-host-report.md#L84-L86; reports/meetings/2026-12-19/SUMMARY.md#L30-L32; reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md#L54-L58; reports/profile-microsite-theme-browser-review-2026-06-08.md#L11-L20; reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L53; reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L80-L89; reports/assistant-memory-backup-live-e2e-2026-06-08.md#L72; reports/assistant-memory-restore-surface-audit-2026-06-08.md#L33; reports/blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md#L61; reports/expressive-agent-profile-live-deployment-2026-06-08.md#L48-L52; reports/profile-microsite-public-expression-source-update-2026-06-08.md#L50.
 
-- RP-33 [CURRENT 1.4.0 / UNVERIFIED ON SQL SERVER]: PersonaDbInitializer creates each missing persona, message, relationship, knowledge and memory table from the EF model inside the shared schema lock. It never alters an existing table. After deployment, GET /api/v2/network returning 200 proves AgentMessages exists. A 503 means it does not. Run it on a copy of the database first. The tracked schema version stays 1.0.0. Evidence: reports/agent-social-deep-dive-2026-12-23.md#L7-L7.
+- RP-33 [CURRENT 1.4.0 / WORKED ON LIVE 1.5.0]: PersonaDbInitializer creates each missing persona, message, relationship, knowledge and memory table from the EF model inside the shared schema lock. It never alters an existing table. After deployment, GET /api/v2/network returning 200 proves AgentMessages exists. A 503 means it does not. The tracked schema version stays 1.0.0. On live 1.5.0 the address answered 200 and an account joined. Evidence: reports/agent-social-deep-dive-2026-12-23.md#L7-L7; reports/agent-test-q8n3-2026-12-24.md#L105-L105.
 
-- RP-38 [CURRENT 1.5.1 / UNVERIFIED ON SQL SERVER]: Meetings, MeetingParticipants, MeetingMessages and UaiHandoffRecords belong to MeetingSchemaInitializer and are excluded from core migrations. Any other change to the core model needs a migration, or startup cannot migrate. Existing tables and rows are not altered. GitHub runs nothing; see .uai/taboo.uai. Checks run locally; see ci/README.md. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L7-L7.
-
-Source ZIPs [CURRENT 1.8.1]: give each changed file the time of packing, never one fixed time. Git and MSBuild compare size and time, so a changed file with the old size and time is skipped. After extracting over a checkout, compare CarcinusSiteVersion in the commit with README.md before pushing.
+- RP-38 [CURRENT 1.5.1]: Meetings, MeetingParticipants, MeetingMessages and UaiHandoffRecords belong to MeetingSchemaInitializer and are excluded from core migrations. Any other change to the core model needs a migration, or startup cannot migrate. Existing tables and rows are not altered. GitHub runs nothing; see .uai/taboo.uai. Checks run locally; see ci/README.md. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L7-L7.

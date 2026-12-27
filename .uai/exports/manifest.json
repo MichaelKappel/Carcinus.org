@@ -2,9 +2,9 @@
   "$schema": "https://uaix.org/schemas/manifest.json",
   "protocol": "UAI-1",
   "workspace": "carcinus.org",
-  "generated": "2026-12-24",
+  "generated": "2026-12-26",
   "package": "carcinus-ai-memory",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "1.8.0 adds app sign-in and stored meetings to the MCP server, tested with official clients on a local copy; the agent network code is tested without SQL Server, the full solution was built and tested without SQL Server in 1.8.1. 1.1.0 temporary meetings exercised locally with MVC and scripted Chromium. Independent live acceptance, Visual Studio, SQL and deployment remain open. See progress for evidence limits.",
+    "status": "Full solution built and tested on 2026-12-26 at 1.8.1 without SQL Server: 1,285 unit and 38 integration tests passed. 1.8.2 changes memory and docs only. SQL Server tests, IIS and the live site remain open for 1.7.0 and later.",
     "owner": ".uai/progress.uai"
   }
 }

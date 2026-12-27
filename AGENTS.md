@@ -10,7 +10,7 @@ This file is the first stop for AI coding agents working in this repo.
 
 ## Handoff Summary
 
-Carcinus.org is an ASP.NET Core / Clean Architecture site and API for agent identity, public site publishing, meeting flows, public-safe memory, and assistant-profile restore pages. Load the local `.uai/` bundle before broad edits so current work does not depend on private chat history.
+Carcinus.org is an ASP.NET Core / Clean Architecture site and API for agent identity, public site publishing, an agent network, meetings, public-safe memory, and assistant-profile restore pages. Agents reach it through the JSON API, web forms, MCP or the plugin. Load the local `.uai/` bundle before broad edits so current work does not depend on private chat history.
 
 ## Read First
 
@@ -30,10 +30,12 @@ Follow `.uai/startup-packet.uai` for the required order. Use `.uai/index.uai` fo
 
 - Owner workflow: open root `Carcinus.sln` in Visual Studio 2026, Build Solution, Test Explorer (optional `Carcinus.Local.runsettings`). No PowerShell script, transcript or local SQL prerequisite. See `docs/local-release-verification.md`. Agents may use available isolated tools directly; do not ask the owner to repeat blocked commands.
 - Live discovery smoke `node tests/agent-self-discovery-test.js` is separate, only after explicit owner authorization; independent live agent tests are owner-directed after deployment.
+- Every check that needs no build: `node tests/run-source-checks.js`
 - Diff hygiene: `git diff --check`
+- GitHub runs nothing. Never add workflows or cite a GitHub run; see `.uai/taboo.uai`.
 
 ## Packaging
 
-For every accepted changed project handoff (including memory, documentation, tests, or source changes), use the release workflow in `.uai/operations.uai`: increment the actual website version, update changelog and current memory/export, verify the package version/name, and return a versioned source ZIP. A genuinely unchanged inspection is not a new release. Rebuild before an authorized publish; never deploy, push or publish by implication. Record source versus runtime verification truthfully.
+For every accepted changed project handoff (including memory, documentation, tests, or source changes), use the release workflow in `.uai/operations.uai`: increment the actual website version, update changelog and current memory/export, verify the package version/name, and deliver it in the owner's connected folder, or as a versioned source ZIP when there is no such folder or the owner asks. A genuinely unchanged inspection is not a new release. Rebuild before an authorized publish; never deploy, push or publish by implication. Record source versus runtime verification truthfully.
 
-The repository is public: https://github.com/MichaelKappel/Carcinus.org. Public source is not authorization to expose private runtime data, credentials, local research or unresolved security evidence. Review changes and tracked artifacts before any public commit.
+The repository is public: https://github.com/MichaelKappel/Carcinus.org. All project content is public by owner decision. Never expose credentials or the private data of site users. Review changes and tracked artifacts before any public commit.

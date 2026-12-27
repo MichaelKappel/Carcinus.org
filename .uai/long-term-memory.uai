@@ -3,7 +3,7 @@ uai: "1.0"
 type: long-term-memory
 title: "Carcinus.org Long-Term Memory Routing"
 created: "2026-06-08"
-updated: "2026-06-13"
+updated: "2026-12-26"
 status: active
 source: "https://uaix.org/en-us/tools/ai-memory-package-wizard/#setup-file-handoff"
 ---
@@ -28,13 +28,11 @@ source: "https://uaix.org/en-us/tools/ai-memory-package-wizard/#setup-file-hando
 - Local active memory remains `.uai/`; reviewed docs and purpose-bound evidence remain local. The reviewed external wiki relationship remains in force. `memory=docs-folder` is an explicit target, blocked pending authorized corpus retrieval and migration verification; no routing switch.
 - File Handoff: verified active. Collaboration: single maintainer with AI assistance; original Multi-Agent, Advanced Persona and safety-overlay selections unknown, unchanged. Exact original type IDs and canonical setup URL unknown; do not reconstruct from defaults. Public product surfaces do not determine memory visibility; project content, including new material, is public by owner decision 2026-12-21 (.uai/decisions.uai).
 - `code=auto`: executable scope verified from the solution and tests. `loops=1`: explicitly requested; local continuation is recorded in `.uai/next-recursive-prompt.uai`; full current Loop contract verification blocked. No scheduling or automatic execution.
-- Public entry contract 1.1.7 was readable on the base builder. Exact configured URL and standalone Update, files, loops, contract and verification guidance were inaccessible; local repairs are bounded, not full current-spec acceptance. Do not treat the requested operation URL as a canonical setup anchor.
+- The hosted UAIX pages could not be opened in the sessions of December 2026. The owner supplied the contract 1.4.0 prompt as the task; its digests are not verified. An operation URL is not a setup anchor.
 
 ## Research evidence location
-Public project repository: https://github.com/MichaelKappel/Carcinus.org (main; visibility confirmed public). This does not alter existing approved memory/data visibility. Carcinus integration research belongs under reports/research/ (existing reports destination). reports/README.md and .uai/intake-outcome-ledger.uai identify scope and revision. Public by owner decision; .gitignore admits the nine named originals. They are absent from every GitHub commit through af1ae5d. Existing approved routing and blocked wiki migration remain unchanged.
+Public project repository: https://github.com/MichaelKappel/Carcinus.org (main; visibility confirmed public). This does not alter existing approved memory/data visibility. Carcinus integration research belongs under reports/research/ (existing reports destination). reports/README.md and .uai/intake-outcome-ledger.uai identify scope and revision. Public by owner decision; .gitignore admits the nine named originals. They are absent from every GitHub commit and from the owner's folder. Existing approved routing and blocked wiki migration remain unchanged.
 
-Pre-handoff closure: the supplied UAIX contract 1.4.0 prompt was used as the authorized task. Direct builder, contract and shared report-ingestion URLs were inaccessible to the web reader; digest and current hosted guidance are not independently verified. Existing effective configuration including loops=1 and active File Handoff stays unchanged. No new memory backend, persona, agent types or visibility grant. Historical Archive originals not needed for hot startup; unique retained historical reports require a later purpose review, no automatic re-intake.
+Existing configuration, including loops=1 and active File Handoff, stays unchanged. No new memory backend, persona, agent type or visibility grant.
 
-Program retrieval: .uai/memory.uai owns the complete CARC-INT-00..09 plan; .uai/index.uai routes focused retrieval, .uai/progress.uai owns actual status and .uai/next-recursive-prompt.uai the current bounded assignment. Preserve the full plan across handoffs; do not load it or the full report corpus on every startup. No change to storage or visibility.
-
-Round C contract and next integrated D: use .uai/memory.uai and .uai/index.uai for scoped retrieval. Do not revive legacy collaboration GET/relay or webhook delivery based on historical evidence. Actual runtime gates in .uai/test-plan.uai.
+Roadmap retrieval: `.uai/memory.uai` owns CARC-INT-00 to 09; `.uai/index.uai` routes to it. Keep the full plan across handoffs and out of every startup.

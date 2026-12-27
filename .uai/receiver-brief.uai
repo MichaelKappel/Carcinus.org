@@ -12,9 +12,7 @@ WORKSPACE TARGET RESOLUTION
 
 - The workspace root is C:\GitHub\Carcinus.org\
 - Source code is under src/
-- Primary solution file: src/Carcinus.slnx
-- Legacy solution file: src/Carcinus.VisualStudio.sln
-- For Visual Studio 2026 open root Carcinus.sln (all ten projects); use the existing src/Carcinus.slnx for established automation. See README for prerequisites.
+- Solution: root Carcinus.sln, all ten projects. src/Carcinus.slnx is a seven-project subset.
 
 FIRST-RESPONSE EXPECTATIONS
 
@@ -29,7 +27,6 @@ SUPPORT BOUNDARIES
 
 - This memory package covers the carcinus.org workspace only
 - Do not place dev.michaelkappel.com code here
-- UAI/ was referenced historically but is absent from this snapshot; use current verified public guidance when available.
 - The Clean Architecture layers (Domain, Application, Infrastructure) now contain implemented assistant-memory, discovery, API, and persistence behavior; preserve the layer boundaries when changing code.
 
 SELECTED SETUP MODE
@@ -43,10 +40,9 @@ File handoff buckets:
 TARGETED-CHECK EXPECTATIONS
 
 Before making changes:
-- Verify solution builds
-- Run integration tests
-- Check appsettings.json for configuration
-- Verify IIS deployment paths if deploying
+- Read git status and git log; the owner may have committed since the last handoff
+- Run node tests/run-source-checks.js
+- Build Carcinus.sln and run the two local test projects; see .uai/test-plan.uai
 - Preserve separable source architecture; do not change deployment topology without approval. See .uai/operations.uai.
 
 MEMORY EXPORT PATHS

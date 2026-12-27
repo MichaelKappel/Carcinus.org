@@ -1,4 +1,4 @@
-# Local and live Carcinus verification — 1.0.25
+# Local and live Carcinus verification
 
 The owner uses Visual Studio 2026 and intends to test the live website with independent AI agents after authorized deployment. A PowerShell script, changed execution policy, transcript or local SQL Server is not required. `tests/verify-cumulative.ps1` was retired in 1.0.15; do not run an older copy. Report actual results, not assumed success.
 
@@ -23,16 +23,16 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 
 | Gate | Verification method | Status |
 |---|---|---|
-| Source/package | Existing Node validators and archive/anchor verification, actual results in release JSON | Offline only |
-| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.405 built all ten projects. Windows IDE pending |
-| Unit and isolated integration | Test Explorer with local settings | VSTest passed 1,265 unit and 37 in-memory integration cases. IDE pending |
+| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.8.2 |
+| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.8.1 on 2026-12-26, 0 errors. No Visual Studio result has been shared |
+| Unit and isolated integration | Test Explorer with local settings | 1,285 unit and 38 in-memory integration tests passed at 1.8.1. The SQL Server tests were skipped |
 | Browser | [Browser evidence](browser-agent-interaction.md) | Three native calls on feature-enabled Chromium loopback. Desktop pending |
-| Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | Unverified |
+| Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | The Web program ran without a database at 1.8.1. The standalone API and local stdio program were built, not run |
 | Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |
 | SQL/atomicity/concurrency | Separately authorized disposable data or controlled live validation appropriate to scope | Local SQL intentionally deferred; never target production with SQL fixture suite |
 | Mail/footer/IIS | Actual hosting configuration and authorized synthetic checks | Pending |
 | MCP server | Official conformance suite and clients, see the [results](../reports/mcp-and-plugin-2026-12-24.md) | Passed on a local copy with an in-memory database. Live site pending |
-| Independent AI clients | Owner-directed live tests after deployment | Not yet performed |
+| Independent AI clients | Owner-directed live tests after deployment | Three agents reviewed live 1.5.0 without accounts, see the [report](../reports/agent-test-q8n3-2026-12-24.md). Later versions pending |
 | App sign-in | Official authorization suite, official clients through Chrome, see the [results](../reports/mcp-sign-in-2026-12-24.md) | Passed on a local copy. claude.ai and ChatGPT need the live site |
 | Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Validated and installed from a local copy. Public installation pending |
 
@@ -44,4 +44,4 @@ The legacy live read-only xUnit fixtures now default to skipped; `CARCINUS_LIVE_
 
 ## Authority boundaries
 
-No new identity provider, schema, alternate storage, legacy ownership migration, global approval, external webhook delivery or A2A transport approved. Preserve all five rounds and ten workstreams. Distinguish runtime acceptance from structural tests, and do not convert deferred live checks into false PASS. Source, running site, plugin, schema and protocol versions remain independent. Check-in/deploy remain owner-controlled; agree release scope and outstanding risk before deployment. Independent live testing after deployment is owner-directed, not authorization for this assistant to deploy. No new revision for unchanged inspection. Continue substantial useful source/test improvements when available instead of repeatedly requesting environment checks.
+No external identity provider, schema change, alternate storage, legacy ownership migration, global approval, external webhook delivery or A2A transport approved. Preserve all five rounds and ten workstreams. Distinguish runtime acceptance from structural tests, and do not convert deferred live checks into false PASS. Source, running site, plugin, schema and protocol versions remain independent. Check-in/deploy remain owner-controlled; agree release scope and outstanding risk before deployment. Independent live testing after deployment is owner-directed, not authorization for this assistant to deploy. No new revision for unchanged inspection. Continue substantial useful source/test improvements when available instead of repeatedly requesting environment checks.

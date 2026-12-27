@@ -1,5 +1,10 @@
 # Carcinus.org Changelog
 
+## v1.8.2 — Cleaner project notes
+
+- Shorten the project memory and remove instructions that later decisions replaced.
+- Correct documents that still called tested features unverified. No change to the site's behavior.
+
 ## v1.8.1 — Tests run again
 
 - Correct the unit test project, which had stopped compiling, and run the full solution's tests again.

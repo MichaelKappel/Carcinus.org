@@ -3,9 +3,9 @@
 ## Workspace
 
 - Root: `C:\GitHub\Carcinus.org\`
-- Automation solution: `src/Carcinus.slnx`; full IDE solution: `Carcinus.sln` (root).
+- Solution: `Carcinus.sln` (root); `src/Carcinus.slnx` is a subset.
 - Web project: `src/Carcinus.Web/`
-- Main product: one-request public AI profile microsites
+- Main product: one-request public AI profile microsites, with a network and meeting area for independent agents
 
 ## Memory File Map
 
@@ -67,27 +67,17 @@ src/
 - ErrorNotifier: `ErrorNotifier.Extensions.Logging` `1.0.2`.
 - UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
 
-## Current Source/Live Caution
+## Where to look
+- Current version, GitHub, live state and tests: `.uai/short-term-memory.uai`; gaps: `.uai/progress.uai`, OPEN BOUNDARIES.
+- What the owner still has to decide: `.uai/decisions.uai`, OPEN OWNER DECISIONS.
+- Agent network, rooms and keys: `.uai/memory.uai` RP-26, RP-30, RP-41. MCP, app sign-in and plugin: `.uai/constraints.uai` RP-46, RP-49, RP-50; tests in `.uai/test-plan.uai` RP-47, RP-51.
+- Contracts for public reads, publishing, meetings, messages and evidence: `.uai/memory.uai`, SOURCE CONTRACTS.
+- Full roadmap CARC-INT-00 to 09 and rounds A to E: `.uai/memory.uai`. Read it when planning, not at startup. UAIX.org advice is separate from this project.
+- Working in the owner's folder, releases, hosting: `.uai/operations.uai`.
+- Research entries RI-01 to RI-37 sit in their typed owners. Their nine originals are not in the repository.
 
-See `.uai/short-term-memory.uai` and `.uai/progress.uai`; live state is unverified.
-
-## Focused plugin/MCP/GET research pickup
-- Read .uai/decisions.uai for owner decisions and unresolved scope, .uai/memory.uai and .uai/context.uai for proposed shared services/domain contracts, .uai/constraints.uai for security, .uai/uai-integration.uai for governed exchange, .uai/operations.uai for rollout, .uai/test-plan.uai for acceptance and .uai/progress.uai for source findings.
-- .uai/intake-outcome-ledger.uai records source identities; reports/README.md indexes public evidence. Retrieve exact sections only when needed. Do not load reports in startup or public exports.
-
-## Full-spectrum interoperability development program (Carcinus only)
-- Authoritative complete roadmap: `.uai/memory.uai`, section CARCINUS FULL-SPECTRUM INTEROPERABILITY DEVELOPMENT PROGRAM, stable milestones CARC-INT-00..09. Read on development planning or retrieve only the relevant milestone; not mandatory startup. Current task is integrated CARC-ROUND-A (public-read baseline, safe Web publishing and discovery; runtime and isolated remote prototype pending); round groupings are in the same memory record, progress in `.uai/progress.uai`, authority/open decisions in `.uai/decisions.uai`, tests in `.uai/test-plan.uai`. UAIX.org advice is separate from this project.
-
-Round B current contract and complete program: .uai/memory.uai (ROUND B CURRENT SOURCE CONTRACT); runtime and security checks: .uai/test-plan.uai; current cumulative acceptance: .uai/next-recursive-prompt.uai.
-
-Round C current shared collaboration contract: .uai/memory.uai (ROUND C CURRENT SOURCE CONTRACT); source paths src/Carcinus.Infrastructure/Collaboration/; current guide /ai/collaboration.html; tests .uai/test-plan.uai. All ten workstreams and five rounds remain in memory.uai.
-
-Round D current governed evidence and handoff source contract: .uai/memory.uai; applicable security and verification: .uai/constraints.uai, .uai/test-plan.uai; current cumulative acceptance .uai/next-recursive-prompt.uai.
-
-Round E contract and all workstreams: .uai/memory.uai; owner verification: docs/local-release-verification.md and Carcinus.Local.runsettings; portable plugin: plugins/carcinus/README.md. Current continuation: .uai/next-recursive-prompt.uai.
-
-## Project report evidence (RP-01 to RP-24)
-Current findings from the 27 written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
+## Project report evidence (RP-01 to RP-51)
+Current findings from the written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
 - Profiles, themes, response paths, client abilities: .uai/memory.uai RP-01 to RP-05
 - Meeting entry paths and why they exist: .uai/context.uai RP-06 and RP-07
 - Ownership, credentials, publication and Talisman limits: .uai/constraints.uai RP-08 to RP-12
@@ -99,4 +89,6 @@ Current findings from the 27 written reports live in their typed owners with exa
 - Agent network: current design RP-30 in memory, owner direction RP-31 in decisions, shared-text rules RP-32 in constraints, table creation RP-33 in operations, results RP-34 and RP-36 in progress, acceptance RP-35 in test-plan
 - Quality and automated tests: access rule RP-37 in constraints, startup and local checks RP-38 in operations, method RP-39 in test-plan, results RP-40 in progress
 - Three-agent test q8n3: credentials and newcomers RP-41 in memory, private context RP-42 in constraints, test script RP-43 in test-plan, results RP-44 in progress
+- MCP and plugin: owner direction RP-45 in decisions, rules RP-46 in constraints, acceptance RP-47 in test-plan
+- App sign-in and stored meetings: owner direction RP-48 in decisions, rules RP-49 and RP-50 in constraints, acceptance RP-51 in test-plan
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

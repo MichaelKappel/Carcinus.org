@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.8.2",
+    "Title": "Cleaner project notes",
+    "Summary": "Project documents match what was built and tested. Nothing changes on the site."
+  },
+  {
     "Version": "1.8.1",
     "Title": "Tests run again",
     "Summary": "Several changes to one post can arrive together, and the full set of automated tests runs again."

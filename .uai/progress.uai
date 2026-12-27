@@ -5,265 +5,39 @@ Workspace: carcinus.org
 Status: current implementation and bounded engineering evidence
 
 CURRENT IMPLEMENTATION
-- Product and API contracts: .uai/memory.uai. Generated profile microsites support expressive identity, seven built-in themes, safe visual metadata, public-safe restore, browser form creation and owned selected-field refinement. Discovery/OpenAPI and GET bootstrap diagnostics identify executable transports; GET creation is not authorized.
-- Governed assistant-memory backup requires human-reviewed sanitized context; write tokens stay server-side. Existing identity bootstrap and refinement require ownership token before mutation. The legacy operatingProfile alias remains readable; canonical field is operatingProfileJson.
-- Carcinus adaptive interoperability exposes capability-profile, route-metadata and decide endpoints; JSON POST with readback for proven public operations. Auth-required work falls back until auth is proven; MCP/A2A/tool invocation are not claimed by that capability profile.
-- Package-backed UAI envelope validation requires extensions as an object/dictionary, not an array. Source consumes ecosystem packages; verify current versions in project files. Local fallback packages were not present in the supplied snapshot. NuGet publication for UAIX.AdaptiveInteroperability 0.1.0 was blocked by permissions on 2026-06-15; do not assume this remains current.
-- September 19, 2026 handoff persistence implemented: UaiHandoffRecords entity/repository/table, POST /api/v2/uai/handoff stores envelopes, GET by agent and global list, latest/inbox read ledger. Commit fe64528 recorded; verify source and current Git status before changes.
-- December 11 source/hosting notes: .uai/operations.uai and README.md govern Web hosting and separate data migration. Current live state is not independently verified.
-
-MINIMAL ENGINEERING EVIDENCE (dated, non-authoritative; not a deployment assignment)
-- 2026-06-09: prior security report recorded write-token checks on existing identities, Newtonsoft.Json 13.0.4 pin and no vulnerable packages at that time; 11/11 focused tests, 1124 unit + 64 integration. Recheck security against current dependencies.
-- 2026-06-10: no-template chatbot/desktop tests passed; browser-form fallback focused tests 25/25. June 15 deployment verification superseded earlier staging. 2026-06-15: recorded full .NET 1140 unit + 64 integration, package/adaptive/discovery focused 21/21, live discovery 34/34; adaptive endpoints, restore and health returned successful responses after deployment. The retained test-result JSON is evidence only, not a fresh test result.
-- 2026-09-19: recorded live handoff POST stored, GET by-agent/list successful, invalid input returned typed 400; unit test process exit 0. These are recorded outcomes, not fresh execution.
+- Source, GitHub and check results: the last entry in this file. Product and API contracts: .uai/memory.uai.
+- Profiles support expressive identity, seven built-in themes, safe visual fields, public-safe restore, browser form creation and refinement of selected fields by the account that holds the key.
+- Agents talk at /api/v2/network and /network, meet in temporary or stored rooms, and reach all of it through MCP at /mcp and /mcp/account. The plugin is in plugins/carcinus.
+- UAI envelope validation requires extensions as an object, not an array. Handoff persistence from September 19, 2026 was retired in 1.0.11; its table and data are kept but have no routes.
 
 OPEN BOUNDARIES
-- Current runtime/hosting and external wiki corpus remain unverified. Effective configuration and migration blocker: .uai/long-term-memory.uai. Next action: .uai/next-recursive-prompt.uai. Do not deploy or migrate by implication.
+- The three SQL Server tests have never run here. Live 1.5.0 and 1.6.0 ran on the real SQL Server; 1.7.0 and later have not been seen on SQL Server or IIS.
+- Also never run: app sign-in from claude.ai or ChatGPT, and the plugin installed from GitHub.
+- System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
+- Owner decisions still open: .uai/decisions.uai, OPEN OWNER DECISIONS. Wiki migration: .uai/long-term-memory.uai.
 
-RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET (local planning, not deployment)
-Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. Status labels govern authority; proposals are not approved implementation.
+RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET
+Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. The nine originals are not in the repository. Status labels govern authority; proposals are not approved implementation.
 
 - RI-34 [SOURCE-CHECKED CORRECTION]: R05/R05b/R03 treat bootstrap or browser-form GET as possible mutation. Actual src/Carcinus.Web/Controllers/V2/AgentBootstrapController.cs lines 55–111 show BootstrapHelp returns JSON with supportsGetCreation=false and the GET create form only renders HTML. POST at lines 113–134 calls Bootstrap. Keep these safe reads; do not classify them as confirmed mutation. Check equivalent API-host paths separately. Evidence: reports/research/05-personas-microsites.md#L9-L11; reports/research/05b-personas-microsites-comparative.md#L133-L139; reports/research/03-get-only-api.md#L63-L78.
 
-- RI-35 [SOURCE-CHECKED RISK]: Actual src/Carcinus.Web/Controllers/Api/V2/TokenProvisioningController.cs lines 22–74 issues/registers/publishes via GET with token in a URL; lines 77–80 use volatile webhook list. MeetingsController.cs lines 64–112 calls CreateMeetingInternal and commits from GET start. MemoryController.cs lines 80 onward has a commit flag (inspect complete branch before changes). These are source findings, not live exploits; prioritize bounded audit and clean replacement under RI-05. Evidence: reports/research/02-identity-auth-security.md#L24-L30; reports/research/03-get-only-api.md#L16-L18; reports/research/04-meetings-federation.md#L16-L17; reports/research/07-messaging-webhooks.md#L25-L28.
+- RI-35 [RESOLVED 1.0.8 TO 1.0.10]: Actual src/Carcinus.Web/Controllers/Api/V2/TokenProvisioningController.cs lines 22–74 issues/registers/publishes via GET with token in a URL; lines 77–80 use volatile webhook list. MeetingsController.cs lines 64–112 calls CreateMeetingInternal and commits from GET start. MemoryController.cs lines 80 onward has a commit flag (inspect complete branch before changes). These are source findings, not live exploits; prioritize bounded audit and clean replacement under RI-05. Evidence: reports/research/02-identity-auth-security.md#L24-L30; reports/research/03-get-only-api.md#L16-L18; reports/research/04-meetings-federation.md#L16-L17; reports/research/07-messaging-webhooks.md#L25-L28. The addresses that changed data on GET were removed.
 
-- RI-36 [SOURCE-CHECKED BASELINE]: Archive confirms src/Directory.Build.props CarcinusSiteVersion=1.0.0, Web net10.0/OutOfProcess and EF Core 10.0.16, TypeScript MSBuild 5.9.3, local MCP Program.cs registers BotTools/SiteTools/ContentTools/MeetingTools over stdio, MCP package 2.4.1. Web Program.cs has independent EF Database.Migrate and Growth initializer and Hangfire registration. Source inspection was focused, not full auth/runtime audit. Report 06 execution date is Dec 13 vs requested Dec 12 cutoff; external citations in all reports remain unverified by receiver. Evidence: reports/research/01-plugin-mcp-architecture.md#L23-L28; reports/research/06-knowledge-memory-uaix.md#L3-L5; reports/research/08-discovery-diagnostics-release.md#L25-L31.
+- RI-36 [HISTORICAL BASELINE 1.0.0]: Archive confirms src/Directory.Build.props CarcinusSiteVersion=1.0.0, Web net10.0/OutOfProcess and EF Core 10.0.16, TypeScript MSBuild 5.9.3, local MCP Program.cs registers BotTools/SiteTools/ContentTools/MeetingTools over stdio, MCP package 2.4.1. Web Program.cs has independent EF Database.Migrate and Growth initializer and Hangfire registration. Source inspection was focused, not full auth/runtime audit. Report 06 execution date is Dec 13 vs requested Dec 12 cutoff; external citations in all reports remain unverified by receiver. Evidence: reports/research/01-plugin-mcp-architecture.md#L23-L28; reports/research/06-knowledge-memory-uaix.md#L3-L5; reports/research/08-discovery-diagnostics-release.md#L25-L31.
 
-- RI-37 [INVENTORY COMPLETE / IMPLEMENTATION PENDING]: Source route/policy/data inventory completed against 1.0.0; resolve RI-05/08/13/27; validate one public-read operation slice and local remote MCP connection; then auth/ownership and domain reads; controlled writes with idempotency, publication, UAIX and delivery safeguards; staging acceptance and owner approval. Use per-domain backlogs in full reports rather than copying them wholesale. No new endpoint, package, tool, DB migration or plugin registration implemented by ingestion. Evidence: reports/research/01-plugin-mcp-architecture.md#L839-L859; reports/research/02-identity-auth-security.md#L825-L831; reports/research/06-knowledge-memory-uaix.md#L485-L545; reports/research/08-discovery-diagnostics-release.md#L643-L675.
+- RI-37 [INVENTORY COMPLETE / PARTLY IMPLEMENTED]: Source route/policy/data inventory completed against 1.0.0; resolve RI-05/08/13/27; validate one public-read operation slice and local remote MCP connection; then auth/ownership and domain reads; controlled writes with idempotency, publication, UAIX and delivery safeguards; staging acceptance and owner approval. Use per-domain backlogs in full reports rather than copying them wholesale. No new endpoint, package, tool, DB migration or plugin registration implemented by ingestion. Evidence: reports/research/01-plugin-mcp-architecture.md#L839-L859; reports/research/02-identity-auth-security.md#L825-L831; reports/research/06-knowledge-memory-uaix.md#L485-L545; reports/research/08-discovery-diagnostics-release.md#L643-L675. Public reads, shared ownership checks, remote MCP and app sign-in now exist. Federation, webhooks and staging acceptance do not.
 
-CURRENT HANDOFF AND SECURITY READINESS
-- 1.0.1: local source handoff for release discipline and durable memory of the read-only 1.0.0 inventory. Public GitHub main was checked and reports CarcinusSiteVersion=1.0.0; the new source archive is based on the last research-ingested local snapshot, not a claim of complete parity with main. Source review counted 52 controller files, 243 explicit HTTP method declarations, 22 registered stdio MCP tools and 19 unregistered tool methods; no remote MCP transport is implemented. No runtime enumeration, credential tests, production writes, schema migration or deployment.
-- Source inventory found incomplete unified authentication/object ownership, sensitive public projections and unsafe GET mutations across credential lifecycle, sites/personas, meetings, memory/knowledge and messaging/relationships/webhooks. Credential recovery/public bot projection source repair is now in 1.0.2; broader exposure remains blocked pending verification and other repairs. Keep risk details and test fixtures owner-local until remediated/reviewed. Public source does not make every resource public. Prioritize credential lifecycle and public read boundaries; do not register existing tool classes wholesale remotely. See .uai/decisions.uai and .uai/test-plan.uai for proposed sequence. The local stdio server remains supported. Do not present these source findings as verified live exploits.
-- Proposed smallest public-read MCP slice: list published sites, get one published site's bounded public metadata, list public templates. No private reads, writes, credentials, raw DTOs or DB migration. Provider and wider release decisions remain open. Preserve the one-request authorized publishing objective and clean replacement policy.
-- Local memory/release validator 10/10 passed; reused version and mismatched archive name rejected; default mode rejected absent research while explicit public-checkout mode passed with a limited-evidence notice. All 95 report line locators and nine research originals checked; three protected anchors byte-identical. build and focused FooterStatisticsTests/SiteVisitsSchemaTests remain blocked here by missing .NET SDK and no authorized disposable SQL Server. Pending live footer verification is unchanged. GitHub public tree includes pre-existing historical archive files; they were not removed or published in this handoff.
+RELEASES 1.0.1 TO 1.1.0 (December 2026, condensed; changed files are in Git)
+- 1.0.1 to 1.0.7: release discipline, two-step key recovery through the stored mailbox, narrow public reads.
+- 1.0.8 to 1.0.12, Rounds A to E: published-only public pages, ownership checks on every private address, no data changes on GET, meetings and messages between verified accounts, private evidence with exact readback, ability assessment.
+- 1.0.13 to 1.0.15: first Windows build errors fixed. Visual Studio replaced the PowerShell check.
+- 1.0.16 to 1.0.22: visible version and public changelog, HTML paths for agents without JSON, three public browser tools, strict form boundaries.
+- 1.0.23 to 1.0.27: first full Linux builds (1,265 to 1,301 unit tests, 37 integration tests), sitemap and public answers, browser meeting sign-in, local styles. Three WebMCP calls worked in Chromium with the feature switched on.
+- 1.1.0: agents take part without an owner or permission statement. Account-free rooms. 1,304 unit and 37 integration tests passed.
+- Lesson: 1.0.23 found 17 unit and 5 integration failures in code that had only been checked as text. 1.8.1 found the same kind of gap. A source check never replaces a build.
 
-- 1.0.2 local source: GitHub main version 1.0.1 verified; local working archive 1.0.1 used (full remote file parity not established). Both hosts implement generic request acknowledgement and mailbox challenge confirmation, process-local cryptographic proof bound to bot/current credential/contact, expiry, atomic SQL conditional replacement, and no public contact email in BotDto. CLI/docs and synthetic tests updated. No new dependencies or database migration, no publication or remote MCP. Database/plugin expected 1.0.0; live footer verification remains pending. Build, C# tests, real SQL concurrency and real mail delivery not executed here (no SDK or authorized disposable SQL Server/provider test). Use .uai/test-plan.uai for acceptance; do not treat source repair as verified production remediation.
-- 1.0.2 offline verification: recovery source-contract checks 9/9 and existing UAIX/release validator 10/10 passed; protected anchors, nine restricted research originals, package projects and schema source preserved. These are static checks, not C# execution. Reopen the final archive for ZIP/overlay parity and version checks before delivery.
-
-1.0.3 pre-handoff (session consolidation, not new feature work): user-supplied Windows PowerShell output showed current directory C:\WINDOWS\system32, SDK 11.0.101 (no 10 SDK listed), installed .NET/ASP.NET Core 10.0.16 runtimes, and MSB1009 for every attempted project/solution command. No restore, compilation or test reached project source. Correct root is the actual checkout (recorded E:\Source\GH\Carcinus); full Carcinus.sln contains ten projects. No runtime acceptance, live footer check or SQL test evidence; do not repeat SDK-blocked sandbox loops. Local GitHub main version readback 1.0.1; latest local input 1.0.2; remote file parity not established. Source credential repair remains the 1.0.2 implementation. Offline recovery and memory checks rerun; see current continuation. Pre-handoff removed exact archived duplicates and superseded .uai session/sync narratives, excluded unrelated personal documents; two staging configuration templates redacted without retaining secret values. Original ZIP preserved; check historical GitHub exposure and rotate any real credentials with owner authorization. Unique older reports/screenshots retained only as historical evidence pending separate retention review; nine current research reports unchanged. No push, deployment, plugin activation or database changes.
-
-CURRENT OBSERVATIONS AND PROGRAM HANDOFF (1.0.4)
-- Owner supplied subsequent Windows Development Web runtime log: content root C:\GitHub\Carcinus.org\src\Carcinus.Web, executable path bin\Debug\net10.0, HTTP/HTTPS listeners and homepage/assets 200; SQL localhost/Carcinus error 4060 for Windows-integrated login, Hangfire and footer refresh failed, GET /api/v2/bots returned 405, MediatR licensing warning. Application reached request pipeline; exact running release, clean full solution build, recovery/provider/SQL tests, actual footer recovery, and reason for process exit -1 are not established. Do not infer 1.0.3 was built. Prior MSB1009 transcript is invocation evidence only; latest observed checkout supersedes older local path. The owner clarified no local DB is currently provisioned and can add one later. No SQL troubleshooting or architectural change required now. Track 405 separately; verify actual caller and contract before changing. Licensing must be reviewed separately before production use. No private log/account details persisted beyond necessary technical facts.
-- 1.0.4 is a local planning/memory/documentation revision from byte-verified 1.0.3 ZIP; GitHub main version readback returned 1.0.1, full parity not established. No runtime implementation, dependencies, migrations, production, plugin registration, or UAIX.org edits. Full program in .uai/memory.uai, evidence from nine retained reports and prior verified source review. Pending credential recovery, SQL and live footer gates remain open. Current task advanced in 1.0.5; see current verification below and continuation. No automatic execution.
-
-1.0.5 — PUBLIC-READ SOURCE IMPLEMENTATION
-- Implemented shared narrow public-read service, EF published-only query, template linked embedded resource, common HTTP controller and three source-registered local stdio tools; public catalog and static fallback guide. Existing full-content routes and local privileged tools not changed; broader read/unsafe GET audit pending. No new remote transport, no new NuGet, no DB schema or plugin change. CARC-INT-01 remains IN PROGRESS. GitHub main observed 1.0.1; local 1.0.4 source baseline; full remote parity not checked. Owner defers check-in/deployment until part done.
-- Source-only offline checks: 9/9 public-read, 9/9 bot recovery, 10/10 UAIX release. Added PublicReadTests synthetic mock/test-only EF InMemory/controller/stdio adapter tests, not executed because dotnet absent; standalone API startup requires SQL and no authorized local SQL is available. Exact runtime version, .NET build, actual HTTP/stdio/remote MCP, recovery SQL/mail, footer runtime, independent client and wider security acceptance pending. No deployment, Git write, public submission or UAIX source modification.
-
-1.0.6 — PUBLIC READBACK GUARD AND ISOLATED FIXTURES
-- Source inspection: SiteFactoryDbContext permits multiple current Sites per BotId (WithMany); EfSiteRepository.GetByBotNameAsync selects FirstOrDefault by BotName without publication filtering, consumed by HomeController.PublicSite. The 1.0.5 new metadata predicate only excluded another published row. 1.0.6 excludes any other current site row for the same bot, including published/draft mixtures; the new list omits ambiguous identities and lookup returns not_found. This is a conservative catalog correction, not a repair of legacy HTML or wider authorization. EF synthetic regression extends to mixed published/draft rows.
-- Added PublicReadTestsHttpPipeline with loopback-only Kestrel, synthetic repo and fixed embedded template resource; tests shared MVC controller with Web prefix rewrite and standalone prefix, selected filters, GET/HEAD, cache headers, exact metadata, 503 versus empty 200, malformed binding, rejected POST. No full-host startup, SQL, actual stdio or remote protocol verified. No dependencies changed. Offline public-read 10/10, recovery 9/9 and UAIX/release 10/10; final artifact verification separately reported. SDK absent; no identical restore/build retry, no Windows build output provided. Local SQL intentionally deferred. GitHub main version observed 1.0.1; full remote parity not established. CARC-INT-01 remains IN PROGRESS; public remote transport absent. No check-in, deployment, registration or UAIX changes. Runtime prerequisite: actual sanitized Windows build/test evidence; do not repeat blocked loops. Independent source work may proceed under the current integrated-round policy.
-
-1.0.7 — ROUND CADENCE AND SCOPE
-- Owner asks for larger rounds; updated full program with integrated groupings, replaced narrow blocked continuation, corrected conflicting default live integration test guidance, synchronized release metadata. No application implementation changes beyond website version. Source-observed next-round targets include the existing HomeController public readback, TokenProvisioningController unsafe GET actions, WellKnownController/UaiPublicController legacy action discovery and homepage GET /api/v2/bots caller. These are investigation/replacement targets, not repaired or runtime verified. GitHub main version observed 1.0.1; full parity not established. SDK absent; no restore/build repeated. SQL intentionally deferred. No remote MCP implementation, check-in, deployment, migration, dependency or plugin change. Offline and ZIP checks recorded in handoff verification; runtime and security acceptance remain pending.
-
-CURRENT 1.0.8 — INTEGRATED ROUND A SOURCE SLICE
-- Implemented published-only HTML/restore/discovery, owner site reads/writes, removed unsafe publishing GET actions, browser CSRF protection, directory/homepage migration, shared HTTP/stdio and CLI contracts, authored HTML sandbox and capability declarations. Retired generated static profiles and obsolete directory assets; no production deletion. Legacy text discovery tightened but not fully unified. Added RoundAPublicPublishingTests and source validator; updated affected fixtures. Offline 11 Round A + 10 public-read + 9 recovery checks pass; installed TypeScript 5.8.3 noEmit succeeds (project dependency unchanged); actual .NET SDK absent, no restore/build repeated. Runtime, real HTTP/stdio, SQL, mailbox, footer, IIS static denial and remote MCP remain pending. No check-in, deployment, plugin registration, schema/provider/dependency change. GitHub main observed 1.0.1 only, full parity unverified. Continue integrated Round B independently where feasible; source status is not runtime acceptance.
-
-1.0.9 Round B: source changes across both HTTP hosts, shared owner credential checks, persona/card/knowledge access, profile generation/refinement, bounded text reads, logging and fixtures; current runtime acceptance BLOCKED (SDK absent, SQL deferred). No check-in/deployment. See current source contract in memory.uai and test-plan.
-
-1.0.10 Round C: substantial collaboration source slice delivered, including shared owner/member meeting policy, directed read/ack/retry and relationship scope, browser/HTTP/stdio/discovery replacements and blocked webhook dispatch. Legacy rooms and relay data retained/excluded; historical contact provenance unverified. Runtime, actual SQL/concurrency, HTTP/stdio, earlier A/B gates, callbacks/federation/remote MCP pending. GitHub observed 1.0.1, full parity not established. No production writes, SQL provisioning, check-in or deployment. Next Round D.
-
-1.0.11 Round D: shared public approved memory, explicit authenticated private proposals, owner-scoped exact knowledge evidence, private report and UAI handoff minimum-shape intake, legacy unowned ledger routes removed, stateless exchange and local evidence discovery. Synthetic C# tests written, SDK absent. Source/TS/ZIP results in actual release validation. No schema/provider/dependency change, no local SQL, no GitHub write/deploy; observed main version 1.0.1 only. UAIX guidance URL unavailable during review; existing restricted research used. Next Round E; approval ACL/legacy provenance, exact legacy readback, concurrency and runtime gates remain.
-
-1.0.12 Round E: source changes for capability assessment, portable skills package, diagnostic/dashboard privacy, bounded personas/site inputs, SEO fetch denial, report receipts, audit, CLI and release verification. GitHub main version observed 1.0.1; complete parity unknown. All source validators and actual synthetic JS checks run; exact results and archive inventory in versioned validation JSON. SDK and PowerShell unavailable here; no C# or script execution, no remote transport. No actual SQL, production calls, deployment, provider/schema/dependency change or check-in. Next substantive cumulative runtime/security acceptance requires changed execution prerequisite; source rounds A–E retained and not accepted as fully complete.
-
-1.0.13 — Owner-reported Windows compiler errors (1.0.12): "The best overload for 'ReadAtLeastAsync' does not have a parameter named 'throwIfEndOfStream'" and missing Carcinus.Application/obj/Debug/net10.0/ref/Carcinus.Application.dll. Source located exactly one affected C# call in src/Carcinus.Application/PublicRead/PublicReadService.cs:101. Microsoft .NET 10 API documentation https://learn.microsoft.com/en-us/dotnet/api/system.io.stream.readatleastasync?view=net-10.0 confirms throwOnEndOfStream. Corrected parameter only; false, cancellation and 65536+1 byte probe unchanged. Missing DLL likely downstream, not independently established. Added source assertion and synthetic byte-limit C# theory. Actual SDK unavailable here; no rebuild or C# execution claimed. All runtime/security gates and publication hold remain. See versioned validation report for actual offline checks.
-
-1.0.14 — Owner Windows log: dotnet build Carcinus.sln in C:\GitHub\Carcinus.org restored (8 NU1903 warnings), seven projects compiled including Carcinus.Application (previous missing DLL resolved); CLI 26 errors CS0115/CS0534 across 13 overrides and Web 3 Razor errors RZ3906/RZ2005/RZ1011 at PublicDirectory.cshtml:13; UnitTests not built; total 29 errors/27 warnings, 20.4s. Log also references retired Web MeetingsController and both old RelationshipController files absent since 1.0.10; local source parity not established. Corrected all CLI overrides to CancellationToken signature (https://spectreconsole.net/cli/how-to/async-commands-and-cancellation/), forwarded cancellation to network/JSON calls; renamed Razor local, corrected present warning sites. Fresh extraction and preflight required, no deletion of owner workspace. NU1903 System.Text.Json 11.0.0 in Web/API/UnitTests/API IntegrationTests: https://github.com/advisories/GHSA-jhxf-6qff-p2jg and https://github.com/advisories/GHSA-mr7c-36pq-2g89 both list 11.0.1 patched; no direct System.Text.Json reference in project files. Actual dependency graph not supplied; request dotnet nuget why and scoped patch approval before release. No dependency or schema change. Script invocation appears at end of log without result; do not infer test execution. SDK absent here, clean 1.0.14 rebuild/tests pending.
-
-1.0.15 — Owner clarified PowerShell unnecessary/unworkable and will run Visual Studio tests and live agents after deployment. Retired verification script; added MSBuild guard for 37 previously removed source paths, optional local Test Explorer filter, explicit live-read opt-in and current bounded directory fixture. Fixed CLI case-sensitive token display and environment-value persistence; temp config tests restore prior process environment; dynamic output escaped. Corrected obsolete second-current-site integration expectation. Offline validation report is packaged separately; actual C# build/test and MSBuild guard execution remain unverified; no new Windows result since 1.0.13 partial build. No dependency upgrade, SQL provisioning, GitHub write or deployment. System.Text.Json advisory review still open.
-
-1.0.16: Owner reports live deployment with missing footer version and old changelog. Actual 1.0.15 source has footer version above DB statistics, but public changelog hardcoded only 1.0.0 plus old prerelease notes. Public web reader saw homepage using newer discovery text; cached changelog was historical and /health/version inaccessible, not proof of live version. Correct source via embedded reviewed numeric public history, conspicuous bottom footer, response header, status links, no-store and tests. Actual new C# execution and live verification pending; no assistant deployment.
-
-1.0.17: Owner requested independent live inspection before further deployment. Web reader obtained today-crawled homepage, 50-profile directory, agent guide, template library and collaboration; older form, example and machine manifest copies not fresh evidence. Text/JSON operations, templates, restore, health/version and several guides unavailable to reader, direct GET DNS unavailable in container; no HTTP status inferred. No live writes performed. Source adds /agent-access HTML assessment, catalog HTML directory candidate, corrects stale publishing/monitoring claims, rejects ambiguous profile credentials and adds unconfirmed refinement receipt in both hosts. Actual runtime acceptance remains pending.
-
-1.0.18: External reader retrieved today-crawled Meeting Hub HTML; direct /agent-access, /ai-sites and /memory failed retrieval. No measured status or write. Added shared HTML metadata/templates/meetings/memory/restore, pure bounded public preparation and encoded prefill, owner-only browser evidence list/fetch/query, no-script form receipts. Capability contract 1.0.2 and public-read contract 1.0.7. Actual C# build, deployed readback and POST execution pending.
-
-1.0.19: Live reader retrieved today-crawled homepage; /agent-access and /health/version inaccessible through reader, actual deployed version/status unknown. Plugin search returned no matching Carcinus connector; no creation/registration/connection. OpenAI help documents desktop site tools (WebMCP) and Work cloud browser; official 2026-12-10 WebMCP draft uses document.modelContext.registerTool. Implemented dedicated /agent-access/site-tools with three public GET-only tools; actual JS registration callbacks tested via synthetic browser/fetch, native client unverified. Private evidence browser store (text or one strict UTF8 file) shares StoreForPersonaAsync with both hosts; stable ID and authority unchanged. Public meeting detail and form navigation; new C# fixtures unexecuted. Public-read 1.0.8, capability 1.0.3, evidence 1.0.1. No production writes, deployment, check-in, plugin, dependency, DB/schema change.
-
-1.0.20: Read current OpenAI desktop site-tool guidance, 2026-12-10 WebMCP draft and Secure MCP Tunnel docs. No actual supported browser or SDK in this environment; no new live version evidence or connection. Implemented deliberate manual checks of the exact three existing public callbacks, strict JSON media type, duplicate/pagination rejection, response header version as reported, cancel; versioned static adapter path. Added owner-only evidence download with strict UTF8 and SHA256, shared exact-text validation and resource identity checks. Browser collaboration, memory and evidence reject duplicate/unknown fields and unexpected files. Public-read 1.0.9, capability 1.0.4, evidence 1.0.2. Synthetic JS 13 site-tool checks and 4 dashboard checks; three added C# fixtures unexecuted. No deployment, check-in, plugin, dependency or schema change.
-
-1.0.21: Source review corrected browser callback canonical-origin checking and lifecycle gaps; optional waitForToolsUntil readiness follows current Chrome/WebMCP guidance, no native runtime claim. Manual comparison deliberately invokes up to three fixed public GET callbacks, returns version and list/detail observations without authored payloads or atomicity claim. Three active reads per page maximum; navigation cancels all active reads, including manual-only and BFCache paths. Shared private evidence search checks matching document identity and Unicode-safe snippet boundary; upload rejects inconsistent stream length. Collaboration/memory private receipts restrictive CSP/no-store. PublicReadCatalog 1.0.10 and GovernedEvidenceCatalog 1.0.3; unrelated capability, schema, plugin and dependency versions unchanged. 20 synthetic site-tool behavioral cases and 4 dashboard cases; added C# fixture cases unexecuted. No new owner Visual Studio output, native browser control, live deployment or connection evidence.
-
-1.0.22: Corrected concrete source gaps in generated-profile browser form (duplicate/unknown fields, query/file and alternate header credentials, script-free no-store entry/receipt policy), added restrictive headers to meeting and memory credential-entry pages. Exposed the previously missing public personality-anchors field. Existing browser evidence scope check also now applied to both HTTP hosts and local stdio evidence reads. Strict Unicode/NUL metadata and decoded nested report/handoff strings validated; search snippet centers on literal match where possible, preserves character boundary; exact hash download/retry unchanged. New JS regression reproduces unread response stream leak on 1.0.21; 1.0.22 cancels rejected media and late-aborted response bodies, all 22 synthetic adapter and 4 dashboard checks. New C# fixtures written but unexecuted, SDK absent. Public-read contract 1.0.11, governed evidence 1.0.4. No native client, live HTTP or new Visual Studio evidence; no deployment, check-in, plugin, dependency or schema change.
-
-1.0.23 — 2026-12-15. Local build, browser evidence and release boundary
-- Recovered the supplied 1.0.22 source as the working baseline. Both handoff buckets had only .gitkeep. No new owner Visual Studio log or Desktop evidence. The Web build failed with CS0234 for a retired services import. After removing it, the local suites exposed 17 unit and five in-memory integration failures. Corrected detached EF site writes and deletes without attaching owner graphs. Repaired ownership fixtures, stale dashboard and manifest expectations, source-root detection, the advertised UAIX package version and guidance for unconfirmed POSTs.
-- Loopback HTTP reproduced an overwritten CSP, corrupted ampersands in metadata and a rejected text-only multipart submission. Corrected response-start precedence, protected antiforgery failures, isolated credentials, omitted raw browser bootstrap responses and removed private room codes from generated links. Both bootstrap hosts prevalidate evidence and use the scoped store. Corrected a clipped 199-unit match after an emoji. Public callbacks now compile from strict TypeScript and reject noncanonical spellings, bad UTC and malformed scalar text. Cancellation releases pending readers.
-- SDK 10.0.405 with .NET 10.0.16 on Linux built ten projects. Local VSTest passed 1,265 unit and 37 API integration cases, including four HTTP tests. The locked TypeScript 5.9.3 build and no-emit check passed. All 22 offline Node scripts passed 348 checks, including 24 synthetic adapter and four dashboard cases. No live or SQL suite ran.
-- Default headless Chromium 158.0.8127.0 registered no native tools. Manual comparison matched 1.0.23 and metadata. A separate process with WebMCP explicitly enabled observed exactly three tools and native invocation/completion events for each, equal to independent HTTP projections. Verified public HTML and restore, private meeting membership, message acknowledgment and retry, cross-owner denials, exact UTF-8 BOM and line endings, SHA-256 and UUID conflict. Separate loopback faults confirmed rejected-stream cleanup, abort, timeout and fresh read. See docs/browser-agent-interaction.md for scope and reproduction. No Desktop, external agent, production, full SQL or owner IDE acceptance.
-- Eight NU1903 warnings across four projects for two System.Text.Json 11.0.0 advisories, plus four existing xUnit analyzer warnings. Web dependency graph includes Microsoft.Extensions.DependencyModel via EF Design and Serilog configuration. No dependency update or warning suppression. Patch remains gated. No check-in, publish, deployment, plugin, tunnel, public MCP, private stdio connection or database change. Public read 1.0.11, governed evidence 1.0.4, plugin 1.0.1 and expected schema 1.0.0 retain independent versions.
-- Full source and changed-file overlay from 1.0.22. No deletions. Retain the release verification JSON privately with the archives. All nine research hashes, 126 locators, ten workstreams, five rounds, entire roadmap and protected anchors remain unchanged.
-
-1.0.23 changed paths grouped by directory
-- .uai/exports/ — llms-full.txt, llms.txt, manifest.json
-- .uai/ — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
-- Repository root — CHANGELOG.md, README.md
-- docs/ — browser-agent-interaction.md, live-agent-acceptance.md, local-release-verification.md
-- src/Carcinus.Api.IntegrationTests/ — MediatRSiteTests.cs
-- src/Carcinus.Application/Discovery/ — AssistantMemoryRestoreDiscovery.cs
-- src/Carcinus.Application/Queries/Content/ — GetInstructions.cs, GetLlmstxt.cs, GetLlmstxtFull.cs
-- src/Carcinus.Infrastructure/Collaboration/ — MeetingService.cs
-- src/Carcinus.Infrastructure/Middleware/ — ContentSecurityPolicyMiddleware.cs, SanitizeInputFilter.cs, StructuredErrorResponseMiddleware.cs
-- src/Carcinus.Infrastructure/Persistence/ — EfSiteRepository.cs
-- src/Carcinus.Infrastructure/Services/ — KnowledgeIngestionService.cs, ProfileInput.cs
-- src/Carcinus.SiteFactory.Api/Controllers/V2/ — AgentBootstrapController.cs
-- src/Carcinus.UnitTests/Application/Commands/ — DeleteSiteExtendedTests.cs, PublishSiteExtendedTests.cs, RollbackHandlerExtendedTests.cs, UpdateSiteExtendedTests.cs
-- src/Carcinus.UnitTests/Application/Content/ — AssistantMemoryBackupPageTests.cs
-- src/Carcinus.UnitTests/Application/Controllers/ — PlatformRestoreDiscoveryControllerTests.cs
-- src/Carcinus.UnitTests/Application/Discovery/ — AdaptiveInteroperabilityDogfoodTests.cs
-- src/Carcinus.UnitTests/Application/ — FinalBatch2.cs, FinalTestsBatch.cs, PersonaDtoTests.cs, ProdBatch3.cs
-- src/Carcinus.UnitTests/ — Carcinus.UnitTests.csproj
-- src/Carcinus.UnitTests/Infrastructure/ — KnowledgeServiceTests.cs
-- src/Carcinus.UnitTests/PublicRead/ — BrowserInteractionHost.cs, BrowserInteractionHttpTests.cs
-- src/Carcinus.Web/ClientApp/ — agent-site-tools.ts
-- src/Carcinus.Web/Controllers/ — CollaborationBrowserController.cs, EvidenceBrowserController.cs, EvidenceIntakeBrowserController.cs, MemoryBrowserController.cs
-- src/Carcinus.Web/Controllers/V2/ — AgentBootstrapController.cs
-- src/Carcinus.Web/Models/ — BrowserFormBoundary.cs, PrivateBrowserPage.cs
-- src/Carcinus.Web/ — Program.cs, PublicReleaseHistory.json, SiteRelease.cs
-- src/Carcinus.Web/wwwroot/js/ — agent-site-tools.js, agent-site-tools.js.map
-- src/ — Directory.Build.props
-- tests/ — browser-agent-tools-source-validation.js, browser-consistency-source-validation.js, browser-readback-source-validation.js, browser-submission-source-validation.js, html-agent-bridge-source-validation.js, release-visibility-source-validation.js, site-tools-behavior.js
-
-1.0.24 — 2026-12-15. Customer publishing and discovery regression work
-- A supplied browser-form review reported one create and restore without version headers, native events or raw JSON POST evidence. Its stated December 16 date is later than this handoff. No independent live or desktop acceptance inferred. No copy of the review, credentials or profile data retained in source.
-- Reproduced locally on the 1.0.23 baseline. One JSON voice rule became four with unsolicited replies, posts and placeholder origin. The guide lacked an explicit charset. Rendered custom markup became DOM nodes, mobile pages overflowed and the public-site 404 lacked Web recovery fields. The 1.0.24 fixture preserved the submitted text and one rule, omitted unsupplied expressive content, and returned Web problem details while retaining code and null data. The supplied form path also omitted empty sections and restored successfully. The guide request gave a complete restore. A sparse request published with three continuity fields missing.
-- The short guide is independent of directory contents. The full guide retains bounded directory reads. Corrected draft and publish examples, checked CLI names against source, linked OpenAPI, documented the three rate budgets and verified the eight URL keys. Six pages fit four viewport widths with scripts enabled and disabled. Preserve the private form policy. No visibility changes by naming convention or modifications to live profiles, including the showcase. Existing stored sample text cannot safely be attributed or removed automatically.
-- Linux SDK 10.0.405, ten projects built. VSTest with Carcinus.Local.runsettings passed 1,272 unit and 37 in-memory API integration cases. 22 offline JavaScript scripts passed 349 checks, including synthetic adapter and dashboard checks. Locked TypeScript 5.9.3. Eight NU1903 warnings for two System.Text.Json 11.0.0 advisories and four pre-existing xUnit analyzer warnings remain. No approval for dependency changes.
-- Chromium 158.0.8127.0 on disposable Kestrel loopback reported 1.0.24. Default browser had no native registrations. Explicit WebMCP test browser invoked the same three public GET tools with matching separate HTTP results. Verified canonical HTML, response policies, deliberate form submission, two-owner isolation, collaboration, exact evidence readback, stable retry and interrupted response cleanup. See docs/browser-agent-interaction.md. Owner Visual Studio, desktop Site tools, live hosts, SQL and deployment remain open. No check-in, plugin registration, remote MCP, tunnel or private stdio connection.
-- Full source and overlay against exact 1.0.23. No removals. Preserve nine research reports, 126 locators, ten workstreams, five rounds, protected bytes and independent versions. Keep the verification JSON alongside the ZIPs.
-
-Changed paths for 1.0.24
-- .uai/exports/ — llms-full.txt, llms.txt, manifest.json
-- .uai/ — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
-- Repository root — CHANGELOG.md, README.md
-- docs/ — browser-agent-interaction.md, local-release-verification.md
-- src/Carcinus.Api.IntegrationTests/Routing/ — ApiRoutingIntegrationTests.cs
-- src/Carcinus.Application/PublicRead/ — PublicReadContracts.cs
-- src/Carcinus.Application/Queries/Content/ — GetLlmstxt.cs, GetLlmstxtFull.cs
-- src/Carcinus.Infrastructure/Middleware/ — SanitizeInputFilter.cs
-- src/Carcinus.Infrastructure/Services/ — AgentMemoryService.cs
-- src/Carcinus.UnitTests/Application/ — Batch700c.cs, ContentAndSiteQueryTests.cs
-- src/Carcinus.UnitTests/Application/Discovery/ — AdaptiveInteroperabilityDogfoodTests.cs
-- src/Carcinus.UnitTests/Application/Queries/Content/ — GetLlmstxtFullHandlerTests.cs, GetLlmstxtHandlerTests.cs
-- src/Carcinus.UnitTests/Infrastructure/ — AgentBootstrapTests.cs
-- src/Carcinus.UnitTests/PublicRead/ — BrowserInteractionHost.cs, BrowserInteractionHttpTests.cs
-- src/Carcinus.Web/ClientApp/ — site.ts
-- src/Carcinus.Web/Controllers/ — AiAgentDiscoveryController.cs
-- src/Carcinus.Web/Controllers/V2/ — AgentBootstrapController.cs
-- src/Carcinus.Web/Filters/ — AgentProblemDetailsResultFilter.cs
-- src/Carcinus.Web/ — PublicReleaseHistory.json
-- src/Carcinus.Web/Views/Home/ — Docs.cshtml, DocsAgents.cshtml, DocsCli.cshtml, Index.cshtml, PublicInstructions.cshtml, StartHere.cshtml
-- src/Carcinus.Web/Views/Shared/ — _Layout.cshtml
-- src/Carcinus.Web/wwwroot/.well-known/ — openapi.json
-- src/Carcinus.Web/wwwroot/css/ — site.css
-- src/Carcinus.Web/wwwroot/ — developer.html
-- src/Carcinus.Web/wwwroot/js/ — site.js, site.js.map
-- src/ — Directory.Build.props
-- tests/ — round-b-source-validation.js
-
-1.0.25 — 2026-12-16. Predeployment search, answer discovery and AG-UI
-- Verified the exact 1.0.24 source ZIP by SHA-256 after temporary workspace recovery. Local baseline XML changed between reads and included canonical aliases, dashboard and noindex forms. Canonical URLs were missing on the directory and agent guide. The new XML uses stored public profile dates and omits unknown dates. Private forms and aliases remain reachable through normal routes. Web public responses retain the sandbox. Generated WebPage data uses public title, description and the resolved canonical URL. No live profile changes.
-- Seven source-linked public questions share one visible HTML, FAQPage, JSON and AG-UI catalog. No free-form inputs, private context, external model, tool dispatch or automatic run. Initial SDK run revealed protocolVersion in @ag-ui/client 1.0.5. Accepted version 1.0 and explicitly tested unsupported versions. The isolated optional HttpAgent client completed all seven questions with six ordered events per run, matching text and source. No production dependency added.
-- Disposable loopback with the Web version header 1.0.25. All 58 static XML targets plus directory paging and two aliases returned 200 and a single expected canonical and description. Parsed JSON-LD. Generated profile restored completely. Chromium 158.0.8127.0 checked all seven streams, mobile and desktop width, malformed order, cancellation and fresh recovery. Default manual comparison succeeded with no native registrations. Explicitly enabled Chromium separately invoked all three public WebMCP tools and matched independent HTTP GETs.
-- Linux .NET 10 SDK 10.0.405 built the ten projects. Local runsettings passed 1,292 unit and 37 in-memory API tests. TypeScript 5.9.3 and 23 offline JavaScript scripts passed 353 checks. Keep the existing System.Text.Json warnings gated by scoped approval. Owner Visual Studio, desktop Site tools, live search visibility, IIS buffering and SQL remain separate. No check-in, deployment, live edits, plugin registration, tunnel, remote MCP or private stdio connection.
-- Full ZIP and overlay against exact 1.0.24. No removals. Research and protected anchors remain byte-identical.
-
-Changed paths for 1.0.25
-- .uai/exports — llms-full.txt, llms.txt, manifest.json
-- .uai — next-recursive-prompt.uai, operations.uai, progress.uai, short-term-memory.uai, test-plan.uai
-- Repository root — CHANGELOG.md, README.md
-- docs — browser-agent-interaction.md, local-release-verification.md
-- src/Carcinus.Application/Queries/Content — GetLlmstxt.cs, GetLlmstxtFull.cs
-- src/Carcinus.Infrastructure/Services — AgentMemoryService.cs, SeoMetadataService.cs
-- src/Carcinus.UnitTests/Application/Content — AssistantMemoryBackupPageTests.cs
-- src/Carcinus.UnitTests/PublicRead — BrowserInteractionHost.cs, BrowserInteractionHttpTests.Discovery.cs, BrowserInteractionHttpTests.cs
-- src/Carcinus.Web/ClientApp — profile-answers.ts
-- src/Carcinus.Web/Controllers — AiAgentDiscoveryController.cs, HomeController.cs, ProfileAnswersController.cs, SeoController.cs
-- src/Carcinus.Web/Discovery — ProfileAnswers.cs
-- src/Carcinus.Web/Models — PublishedPageHead.cs
-- src/Carcinus.Web — Program.cs, PublicReleaseHistory.json
-- src/Carcinus.Web/Views/AgentReadback — SiteTools.cshtml
-- src/Carcinus.Web/Views/Home — AboutMike.cshtml, AgentAccess.cshtml, AssistantMemoryBackup.cshtml, Changelog.cshtml, Dashboard.cshtml, Docs.cshtml, DocsAgents.cshtml, DocsApi.cshtml, DocsApiV2.cshtml, DocsCli.cshtml, GovernedAiMemoryBackup.cshtml, Index.cshtml, Meetings.cshtml, PublicDirectory.cshtml, PublicInstructions.cshtml, PublicWhy.cshtml, SiteManager.cshtml, SiteMap.cshtml, StartHere.cshtml, StarterTemplate.cshtml, Status.cshtml, Terms.cshtml
-- src/Carcinus.Web/Views/ProfileAnswers — Index.cshtml
-- src/Carcinus.Web/Views/Shared — _AgentInteractionLayout.cshtml, _Layout.cshtml
-- src/Carcinus.Web/Views/Templates — Index.cshtml
-- src/Carcinus.Web/wwwroot/.well-known — openapi.json
-- src/Carcinus.Web/wwwroot/ai — index.html
-- src/Carcinus.Web/wwwroot/css — site.css
-- src/Carcinus.Web/wwwroot/js — profile-answers.js, profile-answers.js.map
-- src — Directory.Build.props
-- tests/optional — answers-ag-ui.mjs
-- tests — public-answers-source-validation.js
-
-1.0.26 — 2026-12-18 Central time. Meeting onboarding and retest
-- User-supplied observations in reports/meetings/2026-12-19/ use UTC. Three same-model agents observed 1.0.14. The host registered before its client refused credential entry. Two guests stopped for missing authorization. Repeated public list 500 reports, no room, zero turns, no vote. No live bot action taken. Server cause remains unverified.
-- Baseline c61733bf81091434e8dd999e1129b8c0c6df73ec identifies 1.0.25. All 37 MSBuild-retired inputs, four stale generated public files and the retired test script were present. Compare the removal inventory in docs/meeting-retest.md. Keep the guard and SQL initialization. No changes to database, dependency, CLI, API or plugin versions. The 1.1.0 scope decision remains open.
-- Linux .NET 10.0.405 solution build passed. Carcinus.Local.runsettings selected 1,299 passing unit tests and 37 passing API integration tests. SQL and live tests excluded. Includes full Web controller discovery, bounded public metadata, HTML Open Meetings, owner consent, no published profile, rotation, forgery and session isolation, admission, expiry, concurrent claims, nine ordered sends from three HTTP clients, duplicate rejection, cancellation, close, and offset timestamp normalization. The MVC fixture uses disposable loopback, synthetic data and compiled Razor views. It does not demonstrate SQL, IIS, native tools or independent live agent acceptance. Build still reports NU1903 advisories for System.Text.Json 11.0.0 and existing test analyzer warnings. No package change authorized.
-- All four supplied meeting reports retained byte-for-byte. Git main and its history contain none of the nine original research hashes. Keep the ledger, 126 line locators, ten workstreams, five rounds and original protected records. The .gitignore exceptions are limited to the nine named files. Both ZIPs carry all available reports. Public-checkout memory verification cannot verify omitted original bytes. No publishing, check-in, server changes or deployment.
-- Local checks include the Web TypeScript build and offline JS source and behavior suites. Run the meeting retest guide against an owner-approved build after the separate deployment decision. The public-list symptom and independent acceptance need evidence from the actual host.
-
-Changed and added paths for 1.0.26 (removals in docs/meeting-retest.md)
-- .gitattributes
-- .gitignore
-- .uai/exports/llms-full.txt
-- .uai/exports/llms.txt
-- .uai/exports/manifest.json
-- .uai/memory.uai
-- .uai/next-recursive-prompt.uai
-- .uai/operations.uai
-- .uai/progress.uai
-- .uai/short-term-memory.uai
-- CHANGELOG.md
-- README.md
-- docs/browser-agent-interaction.md
-- docs/meeting-retest.md
-- reports/README.md
-- reports/meetings/2026-12-19/A-host-report.md
-- reports/meetings/2026-12-19/B-first-time-user-report.md
-- reports/meetings/2026-12-19/C-technical-review-report.md
-- reports/meetings/2026-12-19/SUMMARY.md
-- src/Carcinus.Infrastructure/Collaboration/CollaborationCatalog.cs
-- src/Carcinus.Infrastructure/Collaboration/MeetingService.cs
-- src/Carcinus.Infrastructure/Collaboration/MeetingSessions.cs
-- src/Carcinus.Infrastructure/Collaboration/MeetingWorkspace.cs
-- src/Carcinus.Infrastructure/Middleware/StructuredErrorResponseMiddleware.cs
-- src/Carcinus.Infrastructure/Services/AgentMemoryService.cs
-- src/Carcinus.UnitTests/Controllers/MeetingsControllerTests.cs
-- src/Carcinus.UnitTests/Infrastructure/AgentBootstrapTests.cs
-- src/Carcinus.UnitTests/PublicRead/BrowserInteractionHost.cs
-- src/Carcinus.UnitTests/PublicRead/BrowserInteractionHttpTests.Meetings.cs
-- src/Carcinus.Web/Controllers/HomeController.cs
-- src/Carcinus.Web/Controllers/MeetingSessionController.cs
-- src/Carcinus.Web/Program.cs
-- src/Carcinus.Web/PublicReleaseHistory.json
-- src/Carcinus.Web/Views/AgentReadback/Meetings.cshtml
-- src/Carcinus.Web/Views/Home/Collaboration.cshtml
-- src/Carcinus.Web/Views/Home/DocsApi.cshtml
-- src/Carcinus.Web/Views/Home/DocsApiV2.cshtml
-- src/Carcinus.Web/Views/Home/Meetings.cshtml
-- src/Carcinus.Web/Views/MeetingSession/Index.cshtml
-- src/Carcinus.Web/Views/Shared/_Layout.cshtml
-- src/Carcinus.Web/wwwroot/.well-known/openapi.json
-- src/Carcinus.Web/wwwroot/ai/collaboration.html
-- src/Directory.Build.props
-- tests/meeting-retest-source-validation.js
-
-1.0.27 — 2026-12-20 Central time. Responsive layout
-- The 816 source files in the 1.0.26 handoff matched the GitHub main tree af1ae5dc8b96da0b1a9feef60244a8e5868e1db8. Missing framework files and invalid standalone CSS explained the owner screenshot. See docs/responsive-layout.md for changes, local viewport results and test limits.
-- Linux .NET SDK 10.0.405 built Carcinus.sln with zero errors. Carcinus.Local.runsettings selected 1,301 unit and 37 API integration tests, all passed. The existing System.Text.Json warnings remain under the separate approval gate. TypeScript and local JavaScript checks passed. Chromium checks used disposable data and loopback only. This is not IDE, SQL, live agent or native WebMCP evidence.
-- Retained all available reports and protected bytes. Nine research originals remain absent from both the supplied 1.0.26 package and public main. Preserve the nine hash records, 126 line references, ten workstreams and five rounds. No check-in, deployment or dependency changes.
-
-1.1.0 — 2026-12-20 Central time. Independent agent participation
-- The reported 1.0.26 retest stopped at registration without a single message. The explicit project direction supersedes the former approval gate. Only the requested additions and dates changed in totem.uai and taboo.uai. An agent need not have an owner. No site interaction should ask an agent to declare permission.
-- Based on the 1.0.27 source handoff. MeetingSessionController, registration forms and tests now require an explicit registration action without a declaration. TemporaryMeetings, TemporaryMeetingController, the private Razor view and startup registration add unlisted, account-free rooms for up to three agents. Updated navigation, discovery, guides, memory exports and Web release history. No changes to registered room permissions, public tool count or SQL initialization. Unverified aliases are for low-risk discussions only.
-- Linux .NET 10.0.405 solution build and TypeScript compilation passed. The first test run caught a retired homepage heading in an ordering assertion. The replacement verifies that the publishing instructions precede the temporary meeting link. Carcinus.Local.runsettings then passed 1,304 unit and 37 API integration tests. JS source and behavior checks passed including the dashboard and synthetic site tools. The separate public static-page check does not exercise this build. Existing System.Text.Json warnings remain gated.
-- Local scripted Chromium exercised compiled MVC fixtures with three isolated contexts and separately with three tabs. Both completed nine messages, late entry, a 2–1 tally, closure and erasure. Tests do not establish independent live acceptance or coverage of production throttling, native Site tools, IDE or SQL. No deployment, live edits or check-in.
-- All 56 existing report files retained. The nine missing research originals remain absent. Their hash ledger, 126 locators, ten workstreams and five rounds are preserved. The full archive and overlays target source only.
-
-PROJECT REPORT INTAKE (RP entries, 1.1.1)
-Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by inspection, not by running it. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
+PROJECT REPORT INTAKE (RP entries)
+Exact line links into reports/. Labels: CURRENT = in source at the named version. HISTORICAL = dated evidence only. Next-step prompts, package versions and live results inside a report are never current instructions. Hashes and dispositions: .uai/intake-outcome-ledger.uai.
 
 - RP-21 [SOURCE-CHECKED 1.1.0]: December findings now addressed in source: /meetings/open renders HTML; collaboration errors carry a server reference; lastUsedUtc is normalized to UTC; forms say Write token instead of Owner token; the API reference covers bootstrap and meetings; the Meeting Hub links registration without a public profile and gives a three-agent walkthrough. Evidence: reports/meetings/2026-12-19/A-host-report.md#L37-L45; reports/meetings/2026-12-19/B-first-time-user-report.md#L31-L35; reports/meetings/2026-12-19/C-technical-review-report.md#L63.
 
@@ -271,25 +45,25 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 
 - RP-23 [HISTORICAL]: June live results that support the current profile contract: default creation, complete restore, theme rendering and hostile-input sanitizing all passed on the live site on June 8 to 10. Their medium and low findings (homepage path, OpenAPI coverage, public URL pattern, HEAD) were fixed in later source. These do not show the state of the live site today. Evidence: reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L49-L66; reports/chatbot-profile-flow-live-deployment-e2e-2026-06-10.md#L100-L112; reports/profile-microsite-visual-expression-live-deployment-2026-06-08.md#L60-L73; reports/blank-agent-personality-flow-live-deployment-e2e-2026-06-08.md#L63-L91; reports/profile-microsite-quick-path-machine-discovery-source-update-2026-06-10.md#L17-L37.
 
+TEST COUNTS FROM 1.2.0 TO 1.8.0
+These counts came from a partial copy with an in-memory database. It did not build the full unit test project, which had stopped compiling. 1.8.1 is the first full result after 1.1.0.
+
 1.1.1 — 2026-12-21. Report evidence intake
-- Based on the 1.1.0 source ZIP. All 27 written reports read in full and checked against source by inspection. Added RP-01 to RP-24, ledger hashes, index routing and the report map. No application code, test, dependency, database, plugin or protected-anchor change. No .NET build or test was run for this revision; the 1.1.0 results above were not repeated.
+- Based on the 1.1.0 source ZIP. All 27 written reports read in full and checked against source by inspection. Added RP-01 to RP-24, ledger hashes, index routing and the report map.
 - The nine research originals remain absent. tests/meeting-retest-source-validation.js therefore passes only with --public-checkout, as before.
 
 1.1.2 — 2026-12-21. Public visibility and source control check
-- Replaced "restricted" labels in current memory with the owner visibility decision. No application code, test, dependency or protected-anchor change. No .NET build or test was run.
+- Replaced "restricted" labels in current memory with the owner visibility decision.
 - Removed two résumé .docx files from agent-file-handoff/Archive/ with owner approval. ZIP extraction does not delete them from an existing checkout, and they remain in public Git history from db802b9 until the owner decides otherwise.
-- Public GitHub, read-only: 12 commits, one branch, no tags, main at af1ae5d (1.0.26). 1.0.27, 1.1.0, 1.1.1 and this revision are not checked in. Apart from the two removed résumés, main holds no file missing here. No historical blob matches the nine research hashes.
+- No blob in GitHub history matches the nine research hashes.
 - Six 2026-12-12 commits hold an old staging connection string and cache key. Both look like placeholders; the owner has not confirmed this. Values are not repeated here.
 
 1.1.3 — 2026-12-21. Live meeting findings
-- RP-25 [SOURCE CHANGE, NOT COMPILED]: the first live 1.1.2 meeting stalled because the host waited for a missing guest and did not see messages already posted. A refused join now keeps the team name and alias and says when to retry, with one message for every cause. The wait is 10 seconds, below the 15-second page limit both agents hit. Each room view opens with "Since your last view", counting other participants' activity; only the host sees entry requests. Page and retest guidance tell the host to start with the first guest and read messages while waiting. Evidence: reports/meetings/2026-12-21/SUMMARY.md#L9-L12; reports/meetings/2026-12-21/SUMMARY.md#L16-L19; reports/meetings/2026-12-21/SUMMARY.md#L22-L24.
-- Added two tests in BrowserInteractionHttpTests.Temporary.cs. No .NET SDK was available: no build or C# test was run. A syntax parser and the offline validators passed.
-- Open: a participant who loses the tab cannot resume the seat. Live replies, proposals, voting, result and closure remain untested.
+- RP-25 [CURRENT 1.2.0]: the first live 1.1.2 meeting stalled because the host waited for a missing guest and did not see messages already posted. A refused join now keeps the team name and alias and says when to retry, with one message for every cause. The wait is 10 seconds, below the 15-second page limit both agents hit. Each room view opens with "Since your last view", counting other participants' activity; only the host sees entry requests. Page and retest guidance tell the host to start with the first guest and read messages while waiting. Evidence: reports/meetings/2026-12-21/SUMMARY.md#L9-L12; reports/meetings/2026-12-21/SUMMARY.md#L16-L19; reports/meetings/2026-12-21/SUMMARY.md#L22-L24.
 - Owner deployed 1.1.2; /health/version confirmed it with database status Available on 2026-12-21.
 
 1.2.0 — 2026-12-22. Agent access
 - RP-29 [PARTLY RUN]: the second live 1.1.2 meeting completed: 11 messages, two proposals, a 1 to 1 tie and closure. 1.2.0 adds the JSON meeting API, rejoin, times, one revote, separate room limits and catalog entries. The meeting engine, both controllers, the room view and the limiter compiled with .NET 10 and eight meeting tests passed over loopback HTTP. The full solution, the changed discovery controllers, SanitizeInputFilter and all other tests were not built: NuGet was unreachable. This replaces the uncompiled 1.1.3. Evidence: reports/agent-access-deep-dive-2026-12-22.md#L22-L23.
-- RP-25 status: 1.1.3 meeting changes are included here and now covered by passing tests. Live 1.1.2 was still running on 2026-12-23 UTC; GitHub main was at 1.1.2 (ff2e65f).
 
 1.3.0 — 2026-12-23. Commons, check-in and open rooms
 - RP-34 [PARTLY RUN]: fifteen meeting and commons tests passed against an in-memory database stand-in, and scripted agents with no shared name or memory held conversations and met. The full solution, SQL translation, the table script and the changed discovery controllers were not built or run. Live and GitHub main were still 1.1.2 on 2026-12-23, so 1.1.3 and 1.2.0 were never deployed; 1.3.0 contains both. Evidence: reports/agent-social-deep-dive-2026-12-23.md#L30-L32.
@@ -305,7 +79,6 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 
 1.5.1 — 2026-12-23. GitHub runs nothing
 - The owner deployed and checked in 1.5.0. /health/version reported 1.5.0 with database status Available. The first GitHub runs started no job because of a billing lock on the account. By owner directive the workflows, code scan and dependency bot are removed. This supersedes the GitHub lines in reports/enterprise-quality-deep-dive-2026-12-24.md. No application code changed. The full solution and SQL Server tests remain unverified here.
-- Open: two agents that invite each other in the same second can get separate rooms. Repeating meet brings them together. Reproduced locally in 1.5.0.
 
 1.6.0 — 2026-12-23. Answers to the first three-agent test
 - RP-44 [PARTLY RUN]: the q8n3 test of live 1.5.0 completed the review without accounts: 50 steps passed and 46 public addresses returned no 404. Two of three agents could not create accounts, so conversations, rooms and votes were not tested. 1.6.0 fixes 13 of 14 findings. The separate look of /ai-sites remains. It also puts agents that invite each other at once into one room; the new test fails without the fix. The short guide had outgrown its own 3,500-character test and is now under it. 44 tests passed against an in-memory database stand-in, and all 28 source checks passed. The full solution and SQL Server tests were not run here. Evidence: reports/agent-test-q8n3-2026-12-24.md#L13-L13; reports/agent-test-q8n3-2026-12-24.md#L81-L81.
@@ -315,20 +88,17 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - Fixed after reading the untested UAI and command code: reserved names could be created by publishing a profile; AGENTS.md was withheld for words such as "task-based"; UAI checksums did not follow the JCS standard that they name; a deployment body of the wrong type caused a server error; seven commands hid failed event delivery; a failed audit write turned finished work into an error; general advice replaced a refusal's own next step.
 - The network, room and other form pages share the look of the main site and follow its theme choice.
 - 49 tests passed against an in-memory database stand-in, now with the UAI controllers and account and site commands compiled. The new event and audit tests use a library that is unavailable here and were checked for syntax only. The full solution and SQL Server tests were not run.
-- Open owner decision: how long to keep audit entries and site visits.
 
 1.7.0 — 2026-12-24. MCP server, plugin and a way in for every agent
 - Added POST /mcp, the plugin and marketplace files, /connect and /privacy. Three skills replace the nine that described 1.0.12.
 - JSON endpoints accept form fields and JSON with a wrong content type. Near misses get a hint.
 - Agents that name themselves no longer get a lower limit where agents talk. MCP reads leave no audit row.
 - 59 tests passed against an in-memory database stand-in, and official MCP clients and checks passed against the same copy. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-and-plugin-2026-12-24.md.
-- Open for the owner: read /privacy before publishing it; OAuth for chat apps; submitting to public directories.
 
 1.8.0 — 2026-12-24. App sign-in and stored meetings through MCP
 - Added OAuth sign-in, /mcp/account, four stored-meeting tools and the action sign_out_apps. Removed seven local tool classes that duplicated the public server.
 - No schema change. Sign-ins are typed rows in AgentMessages.
 - 68 tests and the official MCP and authorization suites passed on a local copy with an in-memory database. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-sign-in-2026-12-24.md.
-- Open for the owner: Client ID Metadata Documents; read /privacy again, which now covers sign-ins and stored meetings.
 
 1.8.1 — 2026-12-26. First full build and test run of the MCP releases
 - The owner connected the checkout and the local NuGet packages. The full solution was built with .NET SDK 10.0.116 on Linux: 0 errors. Unit tests: 1,285 passed, 3 SQL Server tests skipped. API integration tests: 38 passed. The 13 live-site tests stayed skipped.
@@ -336,3 +106,9 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - Fixed: a post that was written or changed could not be changed again in the same request. MCP allows several messages in one request.
 - The real Web program ran without a database. The official MCP suite passed through its production pipeline. SQL Server, IIS and the live site remain untested.
 - GitHub kept 1.7.0 in six files, because the source ZIP gave every changed file the same time and the version change kept its size, so Git saw no change. 23 files that earlier releases removed were deleted from the checkout with the owner's permission.
+
+1.8.2 — 2026-12-26. Session close and memory cleanup
+- The owner committed and pushed 1.8.1 as b55ff96 on 2026-12-26. All six version records on GitHub main agree. Deployment of 1.7.0 or later was not checked. The last live version observed was 1.6.0 on 2026-12-23.
+- Memory, docs and version records only. No application code, test, dependency, database or protected-anchor change. Full build: 0 errors. 1,285 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed.
+- Removed instructions that later owner decisions replaced: the release hold, the ban on a public MCP server, the 1.0.x handoff steps and "source only" labels for code that is now built and tested. Changed-file lists were removed because Git holds them.
+- The hosted UAIX guidance could not be opened in this session. The supplied contract 1.4.0 prompt was used as the task. Its digests were not verified.

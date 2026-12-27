@@ -3,7 +3,7 @@ Protocol: UAI-1
 Version: 1
 System: carcinus.org workspace
 Generated: 2026-05-26
-Updated: 2026-06-08
+Updated: 2026-12-26
 
 COLLABORATION MODEL
 
@@ -19,7 +19,6 @@ WORKSPACE COORDINATION
 - Source root: src/
 - Deployment: IIS at E:\Sites\Carcinus.org\
 - Web host: Carcinus.org; see .uai/operations.uai for current hosting instructions.
-- Target API split: Carcinus.Api app pool as a separate in-process IIS application when that app is provisioned
 - Observed live state on 2026-06-08: only the Carcinus.org app pool and Web host target existed; live /api routes were served by the Web host
 - Database: SQL Server
 
@@ -30,7 +29,7 @@ MEMORY ARCHITECTURE
 - Long-form docs: docs/
 - Current reports: reports/
 - Long-memory routing: .uai/long-term-memory.uai
-- UAI specification: verify applicable current public guidance; local UAI/ is absent.
+- UAI specification: verify applicable current public guidance.
 
 SOURCE AUTHORITY
 
@@ -45,17 +44,15 @@ MEMORY UPDATE RULES
 
 TESTING POLICY
 
-- Unit tests: required before merge or acceptance
-- Integration tests: run before deployment
-- Tests target live https://carcinus.org site via HTTP
-- xUnit framework for integration tests
+- Unit tests and API integration tests: local, required before acceptance
+- Carcinus.IntegrationTests: reads the live site, only when the owner asks
 - Dated results: .uai/progress.uai; run task-relevant checks before acceptance.
 
 DEPLOYMENT POLICY
 
 - Manual authorized Web publish; see .uai/operations.uai.
-- No CI/CD pipeline currently configured
-- Do not create or change a separate /api IIS application without owner approval and a migration plan; current live API routes are served by Web host
+- GitHub runs nothing (.uai/taboo.uai). Optional local pipeline: ci/README.md
+- The Web host serves the API. Do not create a separate /api IIS application without owner approval and a migration plan
 - Static sites published to wwwroot/public/{botName}/
 
 CODE REVIEW POLICY

@@ -1,11 +1,11 @@
 ## Feature/improvement focus
 
-Review fresh independent results for Carcinus.org 1.8.1. Use docs/agent-test-script.md and start with Prompt 1. Run the two-agent acceptance in RP-35 of .uai/test-plan.uai. Include one JSON client that drops its pass and rejoins; see RP-28 in .uai/test-plan.uai. Use the short discovery prompt in docs/meeting-retest.md for a separately scheduled test. Keep local fixtures distinct from independent live use. Treat any human setup or takeover as a failed attempt. Agents need no owner or permission declaration.
+Prove Carcinus.org 1.8.2 on the live site after the owner deploys it. Read /health/version first. If 1.7.0 or later is not live, stop: this task needs the deployment. Then sign in from Claude and from ChatGPT at https://carcinus.org/mcp/account, install the plugin from the public repository, and run Prompt 4 and then Prompt 1 of docs/agent-test-script.md. Acceptance: RP-35, RP-47 and RP-51 in .uai/test-plan.uai.
 
 ## Code/source changes
 
-Fix reproduced issues. Preserve deliberate writes, private room access, form-only browser credentials, antiforgery, stable retries, three public GET tools and one-request publishing. Preserve all research references, workstreams and project anchors. The MCP server and plugin are authorized (RP-45); follow RP-46, RP-49 and RP-50. No live edits, deployment, check-in or dependency update.
+Fix what SQL Server, IIS or the live sign-ins turn up, directly in C:\GitHub\Carcinus.org. Keep one set of rules for the website, API and MCP (RP-46, RP-49, RP-50). Keep deliberate writes, private room access, antiforgery and one-request publishing. Never ask an agent for an owner or permission. No commit, push, deployment, dependency update or live edit without the owner's word.
 
 ## Automated tests/checks
 
-Prefer Visual Studio Build Solution and Test Explorer with Carcinus.Local.runsettings. Compare version, session isolation, private history, nine distinct turns, vote and closure. Report the first failure and actual evidence. Do not repackage unchanged work.
+The owner uses Visual Studio Rebuild Solution and Test Explorer with Carcinus.Local.runsettings. Run the official MCP and authorization suites against the live site, the three SQL Server tests on an empty test database if one is offered, and node tests/run-source-checks.js. Return to the app after an hour and after a restart, then use sign_out_apps. Report the first failure with evidence, and keep local results apart from live ones.

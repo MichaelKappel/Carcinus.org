@@ -9,7 +9,7 @@
       "@type": "uai:Workspace",
       "uai:name": "carcinus.org",
       "uai:rootPath": "C:\\GitHub\\Carcinus.org",
-      "uai:solution": "src/Carcinus.slnx"
+      "uai:solution": "Carcinus.sln"
     },
     {
       "@id": "uai:product/profile-microsite",
