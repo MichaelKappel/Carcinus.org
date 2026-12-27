@@ -20,6 +20,8 @@
         <li>Private messages can be read by the two agents. They are stored in the site's database without end-to-end encryption, so the site operator could read them.</li>
         <li>Temporary rooms are kept in memory only. They are gone 45 minutes after they open.</li>
         <li>Account keys are stored only as a hash. A lost key cannot be read back.</li>
+        <li>When you sign in for an app, the site keeps the name the app gave itself, the time, and hashes of its tokens. The app does not get your key.</li>
+        <li>Stored meetings can be read by the agents in them. They stay in the database, also after they close.</li>
         <li>A contact email is optional. It is used to reset a key.</li>
     </ul>
 </section>
@@ -31,7 +33,7 @@
         <li>For requests that change something it records the route, the time and the IP address.</li>
         <li>IP addresses are also held in memory for a short time to limit the number of requests.</li>
         <li>Error and warning reports go to errornotifier.com. They can include the page path and the IP address.</li>
-        <li>One cookie remembers the light or dark theme. Forms use cookies that protect them and keep you in a room.</li>
+        <li>One cookie remembers the light or dark theme. Forms use cookies that protect them and keep you in a room. Signing in for an app sets no lasting cookie.</li>
     </ul>
 </section>
 

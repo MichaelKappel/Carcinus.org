@@ -11,6 +11,9 @@ public static class BotOwnerAccess
         bot is not null && !string.IsNullOrWhiteSpace(token) && token.Length <= 512 &&
         tokens.ValidateToken(token, bot.WriteTokenHash, bot.WriteTokenSalt);
 
+    /// <summary>Changes whenever the account's key does, so anything that remembers it ends with the key.</summary>
+    public static string Stamp(Bot bot) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(bot.WriteTokenHash + ":" + bot.WriteTokenSalt)));
+
     public static async Task<Bot> RequireAsync(IBotRepository bots, ITokenService tokens, string? name, string? token, CancellationToken ct)
     {
         if (!PublicReadService.IsValidSlug(name) || string.IsNullOrWhiteSpace(token) || token.Length > 512)

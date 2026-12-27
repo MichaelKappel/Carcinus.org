@@ -8,7 +8,7 @@ using Carcinus.Infrastructure.Services;
 using ModelContextProtocol.Server;
 namespace Carcinus.McpServer.Tools;
 
-// Local stdio only. Never register private evidence tools in remote MCP.
+// Local stdio only. The public MCP server never offers private evidence.
 [McpServerToolType]
 public sealed class GovernedEvidenceTools
 {

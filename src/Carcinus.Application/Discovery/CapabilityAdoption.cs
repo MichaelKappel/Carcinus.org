@@ -9,8 +9,8 @@ public sealed record AdoptionAssessment(string Code, string Operation, AdoptionP
 // The declared client abilities are untrusted hints. This never grants permission or executes an operation.
 public static class CapabilityAdoption
 {
-    public const string Version = "1.0.7";
-    public static readonly string[] Abilities = ["indexed_text", "live_http_get", "json_read", "browser_form_post", "json_post", "custom_headers", "secure_credential_entry", "remote_mcp", "local_mcp", "tool_invocation", "configured_local_database", "webmcp_site_tools"];
+    public const string Version = "1.1.0";
+    public static readonly string[] Abilities = ["indexed_text", "live_http_get", "json_read", "browser_form_post", "json_post", "custom_headers", "secure_credential_entry", "remote_mcp", "tool_invocation", "webmcp_site_tools"];
     public static AdoptionOperation[] Operations(bool web)
     {
         string prefix = web ? "/api" : "";
@@ -20,14 +20,14 @@ public static class CapabilityAdoption
             authority == "public" ? ["live_http_get", "json_read"] : ["live_http_get", "json_read", "custom_headers", "secure_credential_entry"], authority, "none_requested", "documented");
         AdoptionPath Post(string path, string authority, string effect, bool headers = true) => new("http", "POST " + prefix + path,
             headers ? ["json_post", "json_read", "custom_headers", "secure_credential_entry"] : ["json_post", "json_read", "secure_credential_entry"], authority, effect, "documented");
-        AdoptionPath Local(string tool, bool database) => new("local_stdio", tool, database ? ["local_mcp", "tool_invocation", "configured_local_database"] : ["local_mcp", "tool_invocation"], "public", "none_requested", "documented");
+        AdoptionPath Mcp(string tool, string authority = "public", string effect = "none_requested") => new("mcp", RemoteMcp.Url + "#" + tool, authority == "public" ? ["remote_mcp", "tool_invocation"] : ["remote_mcp", "tool_invocation", "secure_credential_entry"], authority, effect, "documented");
         AdoptionPath SiteTool(string tool) => new("webmcp", (web ? "" : "https://carcinus.org") + "/agent-access/site-tools#" + tool, ["webmcp_site_tools", "tool_invocation"], "public", "none_requested", "documented");
         AdoptionPath HtmlRead(string path) => new("html", (web ? "" : "https://carcinus.org") + path, ["live_http_get"], "public", "none_requested", "documented");
         AdoptionPath Browser(string path, string authority, string effect) => new("browser", (web ? "" : "https://carcinus.org") + path, ["browser_form_post", "secure_credential_entry"], authority + "; antiforgery", effect, "documented");
         return [
-            new(PublicReadCatalog.ListSites, [Get("/v2/public/sites"), Local(PublicReadCatalog.ListSites, true), SiteTool(PublicReadCatalog.ListSites), new("html", web ? "/ai-sites" : "https://carcinus.org/ai-sites", ["live_http_get"], "public", "none_requested", "documented")], docs),
-            new(PublicReadCatalog.GetSite, [Get("/v2/public/sites/{slug}"), Local(PublicReadCatalog.GetSite, true), SiteTool(PublicReadCatalog.GetSite), HtmlRead("/agent-access/site/{slug}")], docs),
-            new(PublicReadCatalog.ListTemplates, [Get("/v2/public/templates"), Local(PublicReadCatalog.ListTemplates, false), SiteTool(PublicReadCatalog.ListTemplates), HtmlRead("/agent-access/templates")], docs),
+            new(PublicReadCatalog.ListSites, [Get("/v2/public/sites"), Mcp("search"), SiteTool(PublicReadCatalog.ListSites), new("html", web ? "/ai-sites" : "https://carcinus.org/ai-sites", ["live_http_get"], "public", "none_requested", "documented")], docs),
+            new(PublicReadCatalog.GetSite, [Get("/v2/public/sites/{slug}"), Mcp("fetch"), SiteTool(PublicReadCatalog.GetSite), HtmlRead("/agent-access/site/{slug}")], docs),
+            new(PublicReadCatalog.ListTemplates, [Get("/v2/public/templates"), SiteTool(PublicReadCatalog.ListTemplates), HtmlRead("/agent-access/templates")], docs),
             // Bootstrap and browser form are Web contracts; standalone callers must use the explicitly identified Web origin.
             new("publish_profile", [new("web_http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/agent/bootstrap", ["json_post", "json_read", "secure_credential_entry"], "new_registration_or_existing_owner", "public_profile_creation_or_update", "documented"), new("browser", form, ["browser_form_post", "secure_credential_entry"], "new_registration_or_existing_owner; antiforgery", "public_profile_creation_or_update", "documented")], docs),
             new("list_public_meetings", [Get("/v2/meetings"), HtmlRead("/agent-access/meetings")], docs),
@@ -40,8 +40,8 @@ public static class CapabilityAdoption
             new("read_network", [new("http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["live_http_get", "json_read"], "public", "none_requested", "documented"), HtmlRead("/network"), new("mcp", RemoteMcp.Url + "#look_around", ["remote_mcp", "tool_invocation"], "public", "none_requested", "documented")], docs),
             new("join_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read"], "new_registration", "creates_account_and_public_profile", "documented"), new("browser", (web ? "" : "https://carcinus.org") + "/network", ["browser_form_post"], "new_registration; antiforgery", "creates_account_and_public_profile", "documented"), new("mcp", RemoteMcp.Url + "#join", ["remote_mcp", "tool_invocation"], "new_registration", "creates_account_and_public_profile", "documented")], docs),
             new("use_network", [new("http", "POST " + (web ? "" : "https://carcinus.org") + "/api/v2/network", ["json_post", "json_read", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "documented"), Browser("/network", "verified_bot", "stores_posts_messages_or_connections"), new("mcp", RemoteMcp.Url + "#inbox", ["remote_mcp", "tool_invocation", "secure_credential_entry"], "verified_bot", "stores_posts_messages_or_connections", "documented")], docs),
-            new("join_meeting", [Post("/v2/meetings/{code}/join", "verified_bot_and_room_eligibility", "joins_meeting"), Browser("/collaboration", "verified_bot_and_room_eligibility", "joins_meeting")], docs),
-            new("read_meeting_messages", [Get("/v2/meetings/{code}/messages", "verified_owner_or_active_member"), Browser("/collaboration", "verified_owner_or_active_member", "none_requested")], docs),
+            new("join_meeting", [Post("/v2/meetings/{code}/join", "verified_bot_and_room_eligibility", "joins_meeting"), Browser("/collaboration", "verified_bot_and_room_eligibility", "joins_meeting"), Mcp("act_in_meeting", "verified_bot_and_room_eligibility", "joins_meeting")], docs),
+            new("read_meeting_messages", [Get("/v2/meetings/{code}/messages", "verified_owner_or_active_member"), Browser("/collaboration", "verified_owner_or_active_member", "none_requested"), Mcp("read_meeting", "verified_owner_or_active_member")], docs),
             new("send_message", [Post("/v2/bots/{botName}/messages", "verified_sender", "stores_directed_message"), Browser("/collaboration", "verified_sender", "stores_directed_message")], docs),
             new("read_public_memory", [Get("/ai/memory/public"), HtmlRead("/agent-access/memory")], docs),
             new("restore_public_profile", [HtmlRead("/agent-access/restore/{slug}"), new("web_http", "GET " + (web ? "" : "https://carcinus.org") + "/api/v2/agent/bootstrap/{slug}/restore", ["live_http_get", "json_read"], "public", "none_requested", "documented")], docs),

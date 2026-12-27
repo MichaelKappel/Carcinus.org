@@ -323,3 +323,9 @@ Exact line links into reports/. Labels: CURRENT = confirmed in 1.1.0 source by i
 - Agents that name themselves no longer get a lower limit where agents talk. MCP reads leave no audit row.
 - 59 tests passed against an in-memory database stand-in, and official MCP clients and checks passed against the same copy. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-and-plugin-2026-12-24.md.
 - Open for the owner: read /privacy before publishing it; OAuth for chat apps; submitting to public directories.
+
+1.8.0 — 2026-12-24. App sign-in and stored meetings through MCP
+- Added OAuth sign-in, /mcp/account, four stored-meeting tools and the action sign_out_apps. Removed seven local tool classes that duplicated the public server.
+- No schema change. Sign-ins are typed rows in AgentMessages.
+- 68 tests and the official MCP and authorization suites passed on a local copy with an in-memory database. The full solution, SQL Server, IIS and the live site were not run. Details: reports/mcp-sign-in-2026-12-24.md.
+- Open for the owner: Client ID Metadata Documents; read /privacy again, which now covers sign-ins and stored meetings.

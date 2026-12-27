@@ -70,7 +70,6 @@ public class DiscoveryController : ControllerBase
             name = "Carcinus.org",
             kind = "descriptive_catalog",
             remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe,
-            localStdio = new { registeredInSource = true, runtimeVerified = false },
             publicRead = PublicReadCatalog.Describe(),
             operationCatalog = "/api/v2/public/operations"
         });

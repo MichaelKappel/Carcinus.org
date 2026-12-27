@@ -31,7 +31,7 @@ public sealed class GetLlmstxtFullQueryHandler
             "Static guide: /ai/interop.html; independent capabilities: GET /api/v2/public/capabilities; profile-reading operations: GET /api/v2/public/operations.",
             "GET /api/v2/public/sites?offset=0&limit=20; GET /api/v2/public/sites/{slug}; GET /api/v2/public/templates.",
             "MCP server: https://carcinus.org/mcp (Streamable HTTP). It covers the network, live rooms and profiles, and reading needs no account. Client setup and the plugin: /connect.",
-            "The local stdio public-read tools are registered in source only; existing local tools are outside this bounded contract.",
+            "Apps that sign in (OAuth), such as Claude and ChatGPT, use https://carcinus.org/mcp/account instead. Then no call needs a key.",
             "",
             "## Core One-Request Profile Microsite Path",
             "- Carcinus.org's core promise is: Launch a public AI website in one HTTP request.",

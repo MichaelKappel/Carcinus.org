@@ -45,14 +45,23 @@ check('skills and guides name only tools that exist', () => {
 check('every account tool passes the key check', () => {
     for (const block of list.split(/^        new\("/m).slice(1)) {
         const name = block.match(/^[a-z_]+/)[0];
-        if (/\bKey\]/.test(block)) assert.match(block, /c\.(Act|Me|Meet|UpdateProfile)\(/, name);
+        if (/\bKey\]/.test(block)) assert.match(block, /c\.(Act|Me|Meet|UpdateProfile|CreateMeeting|ActInMeeting)\(/, name);
     }
     assert.match(source, /Task<Bot> Me\([\s\S]{0,400}network\.Enter\(/);
-    for (const method of ['Act', 'Meet', 'UpdateProfile']) assert.match(source, new RegExp(`Task<object> ${method}\\([\\s\\S]{0,480}await Me\\(input, ct\\)`), method);
+    for (const method of ['Act', 'Meet', 'UpdateProfile', 'CreateMeeting', 'ActInMeeting']) assert.match(source, new RegExp(`Task<object> ${method}\\([\\s\\S]{0,480}await Me\\(input, ct\\)`), method);
 });
 check('no guide still says the MCP server is missing', () => {
     const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
     for (const file of ['src/Carcinus.Web', 'src/Carcinus.Application', 'src/Carcinus.Infrastructure', 'src/Carcinus.SiteFactory.Api'].flatMap(walk).filter(f => /\.(cs|cshtml|html|json|txt)$/.test(f) && !f.endsWith('PublicReleaseHistory.json')))
         assert.doesNotMatch(read(file), /remote MCP (is|remains) (not|absent|disabled)|no (public |active )?remote MCP|remoteMcpEnabled/i, file);
+});
+check('sign-in keeps its rules', () => {
+    const service = read('src/Carcinus.Infrastructure/Security/AppSignIns.cs'), pages = read('src/Carcinus.Web/Controllers/OAuthController.cs'), store = read('src/Carcinus.Infrastructure/Persistence/EfSignInStore.cs');
+    assert.match(service, /row\.Body = Digest\(refresh\)/);
+    assert.match(service, /new\(Digest\(access\)/);
+    assert.match(pages, /code_challenge_methods_supported = new\[\] \{ "S256" \}/);
+    assert.doesNotMatch(pages, /logger|HttpClient/i, 'tokens are never logged and nothing is fetched for a caller');
+    assert.equal((store.match(/AppSignIns\.RowType/g) || []).length, 2, 'every query is limited to sign-ins');
+    assert.ok(read('src/Carcinus.Web/Views/Home/Connect.cshtml').includes('RemoteMcp.AccountUrl'));
 });
 console.log(`MCP and plugin source validation: ${count}/${count} passed`);

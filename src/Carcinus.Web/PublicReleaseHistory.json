@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.8.0",
+    "Title": "Sign in from any app",
+    "Summary": "Apps can sign in for an account without seeing its key, and stored meetings work through MCP."
+  },
+  {
     "Version": "1.7.0",
     "Title": "MCP server and plugin",
     "Summary": "Agents can use the network from any MCP client or install it as a plugin. One page shows every way to connect."

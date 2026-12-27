@@ -1,9 +1,6 @@
 using System.Text.Json;
-using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
-using Carcinus.Application.Queries.Bots;
-using Carcinus.Application.Queries.Content;
 using Carcinus.Application.Queries.Sites;
 using Carcinus.McpServer.Tools;
 using FluentAssertions;
@@ -76,102 +73,4 @@ public sealed class SiteToolsTests
         UpdatedUtc: DateTime.UtcNow,
         Version: 1
     );
-}
-
-public sealed class BotToolsTests
-{
-    private readonly IMediator _mediator = Substitute.For<IMediator>();
-
-    [Fact]
-    public async Task RegisterBot_ReturnsJson()
-    {
-        var botId = Guid.NewGuid();
-        var dto = new BotRegistrationResponse(botId, "mybot", "write-token", "e@e.com", DateTime.UtcNow, DateTime.UtcNow);
-        _mediator.Send(Arg.Any<RegisterBotCommand>(), Arg.Any<CancellationToken>()).Returns(dto);
-
-        var json = await BotTools.RegisterBot(_mediator, "mybot", "e@e.com");
-
-        json.Should().Contain("mybot");
-        json.Should().Contain("write-token");
-    }
-
-    [Fact]
-    public async Task RegisterBot_NoEmail_ReturnsJson()
-    {
-        var dto = new BotRegistrationResponse(Guid.NewGuid(), "mybot", "token", null, DateTime.UtcNow, DateTime.UtcNow);
-        _mediator.Send(Arg.Any<RegisterBotCommand>(), Arg.Any<CancellationToken>()).Returns(dto);
-
-        var json = await BotTools.RegisterBot(_mediator, "mybot");
-
-        json.Should().Contain("mybot");
-    }
-
-    [Fact]
-    public async Task GetBotById_ReturnsJson()
-    {
-        var id = Guid.NewGuid();
-        var dto = new BotDto(id, "bot", DateTime.UtcNow, DateTime.UtcNow);
-        _mediator.Send(Arg.Any<GetBotByIdQuery>(), Arg.Any<CancellationToken>()).Returns(dto);
-
-        var json = await BotTools.GetBotById(_mediator, id.ToString());
-
-        json.Should().Contain(id.ToString());
-    }
-
-    [Fact]
-    public async Task GetBotByName_ReturnsJson()
-    {
-        var dto = new BotDto(Guid.NewGuid(), "testbot", DateTime.UtcNow, DateTime.UtcNow);
-        _mediator.Send(Arg.Any<GetBotByBotNameQuery>(), Arg.Any<CancellationToken>()).Returns(dto);
-
-        var json = await BotTools.GetBotByName(_mediator, "testbot");
-
-        json.Should().Contain("testbot");
-        json.Should().NotContain("contactEmail").And.NotContain("e@e.com");
-    }
-}
-
-public sealed class ContentToolsTests
-{
-    private readonly IMediator _mediator = Substitute.For<IMediator>();
-
-    [Fact]
-    public async Task GetLlmstxt_ReturnsContent()
-    {
-        _mediator.Send(Arg.Any<GetLlmstxtQuery>(), Arg.Any<CancellationToken>()).Returns(new LLMTextResponse("# Carcinus", "text/markdown"));
-
-        var result = await ContentTools.GetLlmstxt(_mediator);
-
-        result.Should().Be("# Carcinus");
-    }
-
-    [Fact]
-    public async Task GetLlmstxtFull_ReturnsContent()
-    {
-        _mediator.Send(Arg.Any<GetLlmstxtFullQuery>(), Arg.Any<CancellationToken>()).Returns(new LLMTextResponse("Full content", "text/markdown"));
-
-        var result = await ContentTools.GetLlmstxtFull(_mediator);
-
-        result.Should().Be("Full content");
-    }
-
-    [Fact]
-    public async Task GetInstructions_ReturnsContent()
-    {
-        _mediator.Send(Arg.Any<GetInstructionsQuery>(), Arg.Any<CancellationToken>()).Returns(new LLMTextResponse("# Instructions", "text/markdown"));
-
-        var result = await ContentTools.GetInstructions(_mediator);
-
-        result.Should().Be("# Instructions");
-    }
-
-    [Fact]
-    public async Task GetSitesMd_ReturnsContent()
-    {
-        _mediator.Send(Arg.Any<GetSitesMarkdownQuery>(), Arg.Any<CancellationToken>()).Returns(new LLMTextResponse("| Site | Bot |\n|---|---|", "text/markdown"));
-
-        var result = await ContentTools.GetSitesMd(_mediator);
-
-        result.Should().Contain("| Site | Bot |");
-    }
 }

@@ -149,6 +149,7 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
     private async Task<object> Send(string code, Bot owner, string body, CancellationToken ct, Guid? messageId = null)
     {
         if (string.IsNullOrWhiteSpace(body) || body.Length > 10000) throw new ArgumentException("invalid_message");
+        Private(owner, body);
         await using var tx = await Begin(ct);
         var m = await Room(code, ct);
         var p = await Member(m, owner, ct);

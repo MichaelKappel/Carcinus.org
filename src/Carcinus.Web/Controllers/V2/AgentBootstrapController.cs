@@ -483,8 +483,7 @@ public sealed class AgentBootstrapController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Identity))
             return BadRequest(new { error = "Identity is required. Provide the existing profile name or slug to refine." });
 
-        string[] updatedFields = _memoryService.GetRefinementFieldNames(request);
-        if (updatedFields.Length == 0)
+        if (_memoryService.GetRefinementFieldNames(request).Length == 0)
         {
             return BadRequest(new
             {
@@ -527,6 +526,14 @@ public sealed class AgentBootstrapController : ControllerBase
             });
         }
 
+        return await Refine(bot, request, ct);
+    }
+
+    /// <summary>The same change for a caller that has already shown it is the account.</summary>
+    internal async Task<IActionResult> Refine(Bot bot, AgentProfileRefinementPayload request, CancellationToken ct)
+    {
+        string[] updatedFields = _memoryService.GetRefinementFieldNames(request);
+        string slug = bot.BotName;
         Persona? persona = await _personaRepo.GetByBotIdAsync(bot.BotId, ct);
         var ownedSites = await _siteRepo.GetOwnedAsync(bot.BotId, ct);
         if (ownedSites.Count > 1) return Conflict(new { error = "Ambiguous site identity." });

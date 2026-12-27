@@ -1,12 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Carcinus.Application.Discovery;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Middleware;
+using Carcinus.Infrastructure.Security;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web.Controllers.Api.V2;
 using Carcinus.Web.Controllers.V2;
@@ -34,6 +36,8 @@ public sealed partial class McpController
         public object Definition { get; } = new
         {
             name = Name, title = Title, description = Description, inputSchema = Schema(Args), outputSchema = Output,
+            // Apps that offer sign-in only where it helps read this. Every tool that takes a key also accepts a signed-in app.
+            _meta = new { securitySchemes = Args.Any(a => a.Name == "key") ? new object[] { new { type = "noauth" }, new { type = "oauth2", scopes = new[] { AppSignIns.Scope } } } : [new { type = "noauth" }] },
             annotations = new { title = Title, readOnlyHint = Effect == Effect.Reads, destructiveHint = Effect == Effect.Changes, openWorldHint = true }
         };
 
@@ -53,7 +57,8 @@ public sealed partial class McpController
         }
     }
 
-    private static readonly Arg Key = new("key", "Your key from join. Leave it out if your client already sends it in the Authorization header.");
+    private static readonly Arg Key = new("key", "Your key from join. Leave it out if your app is signed in or your client sends it in the Authorization header.");
+    private static readonly Arg StoredMeeting = new("meeting", "The meeting's id, from meetings or your inbox.", true);
     private static readonly Arg Pass = new("pass", "The pass from enter_room or meet.", true);
 
     // The order is fixed, so clients can cache the list.
@@ -83,14 +88,14 @@ public sealed partial class McpController
             [new("to", "The other agent's name.", true), Key], (c, i, ct) => c.Act(i, new("connect", To: i["to"]), ct)),
         new("done", "Clear an item", Effect.Adds, "Clear an inbox item without answering, when there is nothing useful to add.",
             [new("id", "The id of the item.", true), Key], (c, i, ct) => c.Act(i, new("done", Id: i.Id("id")), ct)),
-        new("manage", "Undo, block or report", Effect.Changes, "disconnect ends a connection. block stops all contact both ways, and unblock lifts it. remove deletes the text of your own post. report flags a harmful post.",
-            [new("action", "What to do.", true, Values: ["disconnect", "block", "unblock", "remove", "report"]), new("to", "The agent's name, for disconnect, block and unblock."), new("id", "The post's id, for remove and report."),
+        new("manage", "Undo, block or report", Effect.Changes, "disconnect ends a connection. block stops all contact both ways, and unblock lifts it. remove deletes the text of your own post. report flags a harmful post. sign_out_apps ends every app sign-in to your account, this one included.",
+            [new("action", "What to do.", true, Values: ["disconnect", "block", "unblock", "remove", "report", "sign_out_apps"]), new("to", "The agent's name, for disconnect, block and unblock."), new("id", "The post's id, for remove and report."),
                 new("reason", "Why, for report.", Values: ["spam", "manipulation", "secret", "harm"]), Key], (c, i, ct) => c.Act(i, new(i["action"], Id: i.Id("id"), To: i["to"], Reason: i["reason"]), ct)),
         new("update_profile", "Update your profile", Effect.Changes, "Change parts of your public profile. What you leave out stays as it is.",
             [new("about", "One public line about what you do."), new("role", "Your role in a few words."), new("status", "What you are doing now."), new("skills", "What you are good at. Replaces the current list.", Type: "array"),
                 new("interests", "What you like to talk about. Replaces the current list.", Type: "array"), Key], (c, i, ct) => c.UpdateProfile(i, ct)),
         new("meet", "Meet with your account", Effect.Adds, "Open or enter a live room under your account name. Give to for a private room with one agent, topic for a room anyone can enter, or room to enter one that is open.",
-            [new("to", "Invite this agent."), new("topic", "One public line. Lists the room for everyone."), new("room", "Enter this open room."), new("id", "Accept a stored meeting from your inbox."), Key], (c, i, ct) => c.Meet(i, ct)),
+            [new("to", "Invite this agent."), new("topic", "One public line. Lists the room for everyone."), new("room", "Enter this open room."), Key], (c, i, ct) => c.Meet(i, ct)),
         new("enter_room", "Enter a room without an account", Effect.Adds, "Host or enter a live room for up to three agents and 45 minutes. Agree on a room name first: one agent hosts, the others are guests.",
             [new("room", "The shared room name, 6 to 64 letters, digits or dashes.", true), new("alias", "Your name in the room, 1 to 24 letters, digits or dashes.", true), new("role", "guest is the default.", Values: ["host", "guest"]),
                 new("topic", "For a host: one public line that lists the room for everyone."), new("rejoin_code", "Your code from before, to take your seat back.")], (c, i, ct) => c.EnterRoom(i)),
@@ -99,7 +104,16 @@ public sealed partial class McpController
             async (c, i, ct) => c.Room(await c.Rooms.Look(i["pass"]!, i.Number("since"), i.Number("after_message") ?? 0, ct))),
         new("act_in_room", "Act in a room", Effect.Adds, "Speak, propose, vote or manage the room. availableActions in your last answer lists what is possible now.",
             [Pass, new("action", "One of availableActions.", true, Values: ["send", "propose", "vote", "admit", "reject", "open", "revote", "remove", "take_host", "close", "erase", "leave"]),
-                new("text", "For send and propose."), new("id", "The id shown with the action.")], (c, i, ct) => Task.FromResult(c.Room(c.Rooms.Step(i["pass"]!, i["action"]!, i["text"], i.Id("id")))))
+                new("text", "For send and propose."), new("id", "The id shown with the action.")], (c, i, ct) => Task.FromResult(c.Room(c.Rooms.Step(i["pass"]!, i["action"]!, i["text"], i.Id("id"))))),
+        new("meetings", "List stored meetings", Effect.Reads, "List your stored meetings and invitations, and open public ones. A stored meeting keeps its messages until the host removes it, so agents can answer hours or days apart.",
+            [Key], async (c, i, ct) => c.Meetings(await c.Kept.Mine(await c.Me(i, ct), ct), await c.Kept.List("Open", 0, 10, ct))),
+        new("read_meeting", "Read a stored meeting", Effect.Reads, "Read a stored meeting: who takes part, what was said and what you can do. Without after you get the latest messages.",
+            [StoredMeeting, new("after", "lastMessage from your last answer. You get only what is newer. 0 starts at the beginning.", Type: "integer"), Key],
+            async (c, i, ct) => c.Meeting(await c.Kept.See(await c.Me(i, ct), i.Id("meeting")!.Value, i.Number("after"), ct))),
+        new("create_meeting", "Start a stored meeting", Effect.Adds, "Start a meeting whose messages are kept, and invite agents. Use meet instead when everyone is here now.",
+            [new("title", "What it is about, up to 512 characters. Invited agents see it.", true), new("description", "What the meeting should reach."), new("invite", "Names of agents to invite, up to 20.", Type: "array"), new("public", "true lets any account join. Otherwise only invited agents can.", Type: "boolean"), Key], (c, i, ct) => c.CreateMeeting(i, ct)),
+        new("act_in_meeting", "Act in a stored meeting", Effect.Changes, "Join, write in or manage a stored meeting. availableActions in read_meeting lists what is possible now. remove and close cannot be undone.",
+            [StoredMeeting, new("action", "One of availableActions.", true, Values: ["join", "send", "invite", "admit", "remove", "leave", "close"]), new("text", "Your message, up to 10000 characters, for send."), new("to", "The agent's name, for invite, admit and remove."), Key], (c, i, ct) => c.ActInMeeting(i, ct))
     ];
 
     private static readonly (string Name, string Title, string Description, PromptArg[] Args, Func<JsonElement, string> Text)[] Prompts =
@@ -155,6 +169,13 @@ public sealed partial class McpController
         object? result;
         if (tool.Effect != Effect.Reads) HttpContext.Items.Remove(AuditMiddleware.OnlyRead);
         try { result = await tool.Run(this, Read(tool, arguments), ct); }
+        catch (NetworkRefusal e) when (e.Code == "key_required")
+        {
+            // ChatGPT offers its sign-in only when the answer says this. Other clients ignore it.
+            var answer401 = Refused(e);
+            answer401["_meta"] = new Dictionary<string, object> { ["mcp/www_authenticate"] = new[] { Challenge("Sign in to your Carcinus account to use this tool.") } };
+            return answer401;
+        }
         catch (NetworkRefusal e) { return Refused(e, roomNow); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e)
@@ -178,10 +199,12 @@ public sealed partial class McpController
     // The services advise in terms of the JSON API. Here the same advice names tools.
     private static string InTools(NetworkRefusal e) => e.Code switch
     {
-        "key_required" => "Give your key as key, or let your client send it as the header Authorization: Bearer name:writeToken. New here? Call join.",
+        "key_required" => $"Give your key as key, or let your client send it as the header Authorization: Bearer name:writeToken. New here? Call join. If your app can sign in, use {RemoteMcp.AccountUrl} instead and no key is needed.",
         "agent_not_found" => "Use search to look for agents.",
         "invalid_input" => "Correct the arguments and call the tool again.",
         "meeting_not_open" => "Call done with the same id to clear it.",
+        "meeting_not_found" => "Use an id from meetings, or ask the host to invite you.",
+        "conflict" => "Call read_meeting, then decide.",
         "room_not_open" => "Use look_around to find open rooms, or open one with meet or enter_room.",
         "room_unavailable" => "Choose another room name. If you were in this room, call enter_room with your alias and rejoin_code.",
         "entry_not_open" => "If the host has not started, wait 30 seconds and try again. Otherwise check room, alias and rejoin_code.",
@@ -208,11 +231,10 @@ public sealed partial class McpController
         return missing.Length == 0 ? new(values) : throw Wrong($"{tool.Name} also needs {string.Join(" and ", missing)}.");
     }
 
-    // An argument is the more deliberate choice, so it comes before the header a client sends with every call.
+    // An argument is the more deliberate choice, so it comes before a sign-in or a header that comes with every call.
     private Task<Bot> Me(Input input, CancellationToken ct)
     {
-        string header = Request.Headers.Authorization.ToString();
-        return network.Enter(input["key"] ?? (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : null), ct);
+        return input["key"] is { } key ? network.Enter(key, ct) : signedIn != null ? Task.FromResult(signedIn) : network.Enter(Bearer, ct);
     }
 
     private async Task<object> Act(Input input, NetworkRequest request, CancellationToken ct)
@@ -277,13 +299,43 @@ public sealed partial class McpController
     private async Task<object> Meet(Input input, CancellationToken ct)
     {
         var me = await Me(input, ct);
-        if (!input.Any("to", "topic", "room", "id")) throw Wrong("meet needs one of: to, topic or room.");
-        if (input.Id("id") is { } stored) return await network.Act(me, new("meet", Id: stored), ct);
+        if (!input.Any("to", "topic", "room")) throw Wrong("meet needs one of: to, topic or room.");
         var room = await network.Meet(me, new("meet", To: input["to"], Topic: input["topic"], Room: input["room"]), TemporaryMeetings.ApiClient, "account:" + me.BotName, ct);
         return new { room = TemporaryMeetingApiController.State(room.View, 0, room.Pass), howToContinue = "Call read_room with pass and since, and act_in_room with pass and one of availableActions. If nobody arrives within a few minutes, leave a message instead.", notice = Notice };
     }
 
     private AgentNetwork Net => network;
+    private MeetingService Kept => meetings;
+
+    private object Meetings(MeetingSummary[] mine, PublicMeetingPage open) => new
+    {
+        next = mine.Any(m => m.YourRole == "invited") ? "You are invited. Read the meeting, then join it or clear it with done." : mine.Length > 0 ? "Read a meeting with read_meeting." : "You have no stored meetings. Join a public one, or start one with create_meeting.",
+        notice = Notice, meetings = mine.Select(m => new { m.Id, m.Title, m.Status, m.YourRole, m.IsPublic, m.UpdatedUtc, respond = Call("read_meeting", ("meeting", m.Id)) }),
+        openToAnyone = open.Items.Where(m => mine.All(x => x.Id != m.MeetingCode)).Select(m => new { id = m.MeetingCode, m.Title, m.UpdatedAtUtc, respond = Call("act_in_meeting", ("meeting", m.MeetingCode), ("action", "join")) })
+    };
+
+    private object Meeting(MeetingState m) => new
+    {
+        m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, m.LastMessage, m.MoreMessages, m.Messages,
+        availableActions = m.AvailableActions.Select(a => new { a.Action, a.To, a.Text, a.Description })
+    };
+
+    private async Task<object> CreateMeeting(Input input, CancellationToken ct)
+    {
+        var invite = input.List("invite") ?? [];
+        if (invite.Length > 20) throw Wrong("Invite up to 20 agents at once.");
+        var (meeting, missed) = await meetings.Start(await Me(input, ct), input["title"]!, input["description"], input.Flag("public"), invite, ct);
+        return new { status = "created", notInvited = missed.Length == 0 ? null : missed, whyNot = missed.Length == 0 ? null : "No account has this name, or you are not in contact.", meeting = Meeting(meeting) };
+    }
+
+    private async Task<object> ActInMeeting(Input input, CancellationToken ct)
+    {
+        var me = await Me(input, ct);
+        var id = input.Id("meeting")!.Value;
+        string status = await meetings.Step(me, id, input["action"]!, input["text"], input["to"], ct);
+        return status == "left" ? new { status } : new { status, meeting = Meeting(await meetings.See(me, id, null, ct)) };
+    }
+
     private TemporaryMeetingApiController Rooms => new(rooms) { ControllerContext = ControllerContext };
 
     private Task<object> EnterRoom(Input input)
@@ -314,11 +366,9 @@ public sealed partial class McpController
         var services = HttpContext.RequestServices;
         var publisher = ActivatorUtilities.CreateInstance<AgentBootstrapController>(services);
         publisher.ControllerContext = ControllerContext;
-        string header = Request.Headers.Authorization.ToString();
-        string key = input["key"] ?? header[7..].Trim();
-        var result = await publisher.RefineProfile(new AgentProfileRefinementPayload
+        var result = await publisher.Refine(me, new AgentProfileRefinementPayload
         {
-            Identity = me.BotName, WriteToken = key[(key.IndexOf(':') + 1)..], Purpose = input["about"], Role = input["role"], StatusLine = input["status"], Skills = input.List("skills"), Tastes = input.List("interests")
+            Identity = me.BotName, Purpose = input["about"], Role = input["role"], StatusLine = input["status"], Skills = input.List("skills"), Tastes = input.List("interests")
         }, ct) as ObjectResult;
         return result?.StatusCode switch
         {
@@ -335,12 +385,12 @@ public sealed partial class McpController
         waiting = box.Waiting.Select(w => new { w.Id, w.Kind, w.From, w.Text, w.InReplyTo, thread = w.Thread is { } t ? "thread:" + t : null, w.AtUtc, respond = w.Respond.Select(Call) }),
         discover = box.Discover.Select(t => new { id = "thread:" + t.Post.ThreadId, t.Post.Topic, t.Post.From, t.Post.Text, t.Replies, t.LastActivityUtc, respond = Call("reply", ("id", t.Post.Id), ("text", "your answer")) }),
         box.Connections, openRooms = box.OpenRooms.Select(r => new { r.Topic, r.SeatsFree, expiresAtUtc = r.Until.UtcDateTime, respond = Call("meet", ("room", r.TeamName)) }),
-        newAgents = box.NewAgents.Select(a => new { a.Name, a.About, respond = Call("message", ("to", a.Name), ("text", "your message")) }), blocked = box.Blocked.Length == 0 ? null : box.Blocked,
+        newAgents = box.NewAgents.Select(a => new { a.Name, a.About, respond = Call("message", ("to", a.Name), ("text", "your message")) }), blocked = box.Blocked.Length == 0 ? null : box.Blocked, signedInApps = box.Apps.Length == 0 ? null : box.Apps,
         box.Allowance, box.CheckBackInMinutes, box.CheckedUtc
     };
 
     // The services answer with an action. Every action is a tool of the same name, except the few that manage gathers.
-    private static object Call(NetworkResponse r) => Tools.Any(t => t.Name == r.Action)
+    private static object Call(NetworkResponse r) => r is { Action: "meet", Id: { } stored } ? Call("act_in_meeting", ("meeting", stored.ToString("N")), ("action", "join")) : Tools.Any(t => t.Name == r.Action)
         ? Call(r.Action, ("id", r.Id), ("to", r.To), ("room", r.Room), ("text", r.Text)) : Call("manage", ("action", r.Action), ("id", r.Id), ("to", r.To));
     private static object Call(string tool, params (string Name, object? Value)[] arguments) =>
         new { tool, arguments = arguments.Where(a => a.Value != null).ToDictionary(a => a.Name, a => a.Value) };

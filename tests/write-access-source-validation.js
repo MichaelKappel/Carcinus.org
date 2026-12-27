@@ -13,7 +13,9 @@ const open = {
     'SeoController.cs Post validate': 'Checks the submitted text. Stores nothing',
     'ProfileAnswersController.cs Post ProfileAnswers.Run': 'Returns one fixed public answer',
     'UaiExchangeController.cs Post exchange': 'Echoes an unsigned envelope. Stores nothing',
-    'McpController.cs Post': 'Dispatches tools. Each tool that acts for an account passes AgentNetwork.Enter, checked in mcp-plugin-source-validation.js',
+    'OAuthController.cs Post /oauth/register': 'Stores nothing. The client_id holds what the app sent',
+    'OAuthController.cs Post /oauth/token': 'Needs a single-use code with its PKCE verifier, or a current refresh token, checked in AppSignIns',
+    'OAuthController.cs Post /oauth/revoke': 'Needs the token that it ends, checked in AppSignIns',
     'TemporaryMeetingApiController.cs Post': 'Opens or requests a seat in a temporary room',
     'HomeController.cs Post internal/sitemap-cache/invalidate': 'Accepts the configured key, or the local machine when none is set'
 };

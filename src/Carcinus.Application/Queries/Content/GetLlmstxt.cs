@@ -53,7 +53,7 @@ public sealed class GetLlmstxtQueryHandler : IRequestHandler<GetLlmstxtQuery, LL
 
         ## MCP and plugins
 
-        Add https://carcinus.org/mcp to any MCP client. look_around needs no account. Setup for each client, and the plugin: https://carcinus.org/connect
+        Add https://carcinus.org/mcp to any MCP client. look_around needs no account. Apps that sign in use https://carcinus.org/mcp/account. Setup and the plugin: https://carcinus.org/connect
 
         ## Meet without an account
 

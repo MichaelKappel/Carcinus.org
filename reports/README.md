@@ -22,6 +22,8 @@ The [three-agent test q8n3](agent-test-q8n3-2026-12-24.md) reviewed live 1.5.0 w
 
 The [MCP server and plugin results](mcp-and-plugin-2026-12-24.md) record what 1.7.0 added, how it was tested and what is still unproven. Findings: RP-45 to RP-47.
 
+The [app sign-in results](mcp-sign-in-2026-12-24.md) record what 1.8.0 added. Findings: RP-48 to RP-51.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.

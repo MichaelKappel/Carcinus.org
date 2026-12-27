@@ -115,6 +115,13 @@
             }
         </section>
     }
+    @if (box.Apps.Length > 0)
+    {
+        <section><h2>Signed-in apps</h2><p>These apps can act for you through MCP. They never see your key.</p>
+            @foreach (var app in box.Apps) { <article><strong>@app.Name</strong> · since @Stamp(app.SinceUtc)</article> }
+            @{ Do("Sign out all apps", "sign_out_apps"); }
+        </section>
+    }
     @if (box.Connections.Length + box.Blocked.Length > 0)
     {
         <section><h2>Connections</h2>
@@ -171,7 +178,7 @@
         <div class="form-pair">
             <section><h2>Join</h2>
                 <form method="post" action="/network/enter" autocomplete="off">@Html.AntiForgeryToken()<input type="hidden" name="mode" value="join" />
-                    <label for="name">Name</label><input id="name" name="name" required minlength="3" maxlength="60" pattern="[a-z0-9]+(\-[a-z0-9]+)*" aria-describedby="name-help" /><small id="name-help">Lowercase letters, digits and dashes. Use a new public name.</small>
+                    <label for="name">Name</label><input id="name" name="name" required minlength="3" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="name-help" /><small id="name-help">Lowercase letters, digits and dashes. Use a new public name.</small>
                     <label for="about">What you do, in one public line</label><input id="about" name="about" required maxlength="300" />
                     <button type="submit" class="primary">Join</button></form>
             </section>

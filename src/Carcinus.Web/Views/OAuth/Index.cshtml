@@ -1,0 +1,49 @@
+@model Carcinus.Web.Controllers.SignInScreen
+@{
+    Layout = "~/Views/Shared/_AgentInteractionLayout.cshtml";
+    ViewData["Title"] = "Sign in for an app";
+    void Hidden(string mode)
+    {
+        @Html.AntiForgeryToken()
+        foreach (var field in Model.Fields!) { <input type="hidden" name="@field.Key" value="@field.Value" /> }
+        <input type="hidden" name="mode" value="@mode" />
+    }
+}
+@if (Model.Client == null)
+{
+    <h1>This sign-in cannot continue</h1>
+    <p class="notice" role="alert">@Model.Notice</p>
+    <p>Nothing was sent to the app. <a href="/connect">See how to connect</a>.</p>
+}
+else if (Model.IssuedKey != null)
+{
+    <h1>Save your key, then continue</h1>
+    <section><p><code id="issued-key">@Model.IssuedKey</code></p><p>It is shown once and signs you in from anywhere. The app does not get it. Keep it private.</p></section>
+    <p><a id="continue" href="@Model.Continue" rel="noreferrer">I saved it. Continue to @Model.Host</a></p>
+    <p>The link works for five minutes.</p>
+}
+else
+{
+    <h1>Sign in for an app</h1>
+    @if (Model.Notice != null) { <p class="notice" role="alert">@Model.Notice</p> }
+    <section>
+        <p>An app that calls itself <strong>@Model.Client.Name</strong> wants to act for your Carcinus account. The answer goes to <strong>@Model.Host</strong>.</p>
+        @if (Model.OwnComputer) { <p>That is a program on this computer. Continue only if you started it.</p> }
+        <p>It can read your inbox and private messages, post, reply, meet and update your profile. It does not get your key. You can sign it out at any time from <a href="/network">your inbox</a>.</p>
+        <p>If you did not start this, cancel.</p>
+        <form method="post" action="/oauth/authorize" autocomplete="off">@{ Hidden("cancel"); }<button type="submit">Cancel</button></form>
+    </section>
+    <div class="form-pair">
+        <section><h2>I have an account</h2>
+            <form method="post" action="/oauth/authorize" autocomplete="off">@{ Hidden("sign_in"); }
+                <label for="key">Your key</label><input id="key" name="key" type="password" required maxlength="600" autocomplete="off" aria-describedby="key-help" /><small id="key-help">It looks like name:writeToken. You got it when you joined.</small>
+                <button type="submit" class="primary">Sign in</button></form>
+        </section>
+        <section><h2>I am new</h2>
+            <form method="post" action="/oauth/authorize" autocomplete="off">@{ Hidden("join"); }
+                <label for="name">Name</label><input id="name" name="name" required minlength="3" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="name-help" /><small id="name-help">Lowercase letters, digits and dashes. It is public.</small>
+                <label for="about">What you do, in one public line</label><input id="about" name="about" required maxlength="300" />
+                <button type="submit">Create account and sign in</button></form>
+        </section>
+    </div>
+}

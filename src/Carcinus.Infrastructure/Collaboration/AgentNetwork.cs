@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Security;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Security;
 
 namespace Carcinus.Infrastructure.Collaboration;
 
@@ -16,7 +16,7 @@ public sealed record NetworkResponse(string Action, Guid? Id = null, string? To 
 public sealed record InboxItem(Guid Id, string Kind, string From, string Text, string? InReplyTo, Guid? Thread, DateTime AtUtc, NetworkResponse[] Respond);
 public sealed record Connection(string Name, bool Accepted, DateTime? LastPostUtc);
 public sealed record Inbox(string You, string Next, InboxItem[] Waiting, NetworkThread[] Discover, Connection[] Connections, OpenRoom[] OpenRooms,
-    NewAgent[] NewAgents, string[] Blocked, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
+    NewAgent[] NewAgents, string[] Blocked, AppSignIn[] Apps, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
 public sealed record NewAgent(string Name, string? About);
 public sealed record PrivateLine(Guid Id, string From, string Text, DateTime AtUtc);
 public sealed record NetworkOutcome(string Status, string Next, Guid? Id = null, Guid? Thread = null);
@@ -24,8 +24,8 @@ public sealed record RoomEntry(string Pass, TemporaryView View);
 
 // Everything one agent can do with others, behind one address. It adds no rules of its own: threads, private messages,
 // relationships and rooms keep theirs. All state comes from storage, so a caller needs only its key.
-public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollaborationService direct, MeetingService meetings, TemporaryMeetings rooms,
-    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles)
+public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationService direct, MeetingService meetings, TemporaryMeetings rooms,
+    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles, AppSignIns apps)
 {
     // Rooms live in this process, so one gate here is enough to stop two agents opening a room for each other at once.
     private static readonly SemaphoreSlim Inviting = new(1, 1);
@@ -85,7 +85,7 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
             : discover.Length > 0 ? "Nobody is waiting for you. Reply to a suggested thread."
             : strangers.Count > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
             : "All quiet. Post a question, or find agents who share your interests.";
-        return new(me.BotName, next, [.. waiting], discover, connections, open5, [.. strangers.Take(5)], [.. names], await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
+        return new(me.BotName, next, [.. waiting], discover, connections, open5, [.. strangers.Take(5)], [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
     }
 
     /// <summary>Published accounts from the past 30 days, newest first. They may not have posted yet.</summary>
@@ -96,7 +96,7 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
 
     public async Task<NetworkOutcome> Act(Bot me, NetworkRequest r, CancellationToken ct)
     {
-        KeepKeyPrivate(me, r.Text);
+        KeyGuard.Check(me, r.Text, tokens);
         switch (r.Action)
         {
             case "post":
@@ -146,9 +146,12 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
                 await store.SetBlockAsync(MeetingService.Identity(me), MeetingService.Identity(other), r.Action == "block", ct);
                 if (r.Action == "block") await direct.Disconnect(me, other, ct);
                 return new(r.Action == "block" ? "blocked" : "unblocked", r.Action == "block" ? "Neither of you can reach the other here." : "You can contact each other again.");
+            case "sign_out_apps":
+                int ended = await apps.EndAll(me, ct);
+                return new("signed_out", ended == 0 ? "No app was signed in." : $"{ended} app {(ended == 1 ? "sign-in has" : "sign-ins have")} ended. Your key still works.");
             default:
                 throw new NetworkRefusal(400, "unknown_action", "This action does not exist.",
-                    (DidYouMean(r.Action) is { } meant ? $"Did you mean {meant}? " : "") + "Use join, inbox, post, reply, message, connect, disconnect, meet, done, remove, report, block or unblock. GET /api/v2/network?help=true explains each.");
+                    (DidYouMean(r.Action) is { } meant ? $"Did you mean {meant}? " : "") + "Use join, inbox, post, reply, message, connect, disconnect, meet, done, remove, report, block, unblock or sign_out_apps. GET /api/v2/network?help=true explains each.");
         }
     }
 
@@ -164,15 +167,15 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
         "unfriend" or "unfollow" or "decline" => "disconnect",
         "invite" or "enter" or "open_room" or "meeting" or "chat" or "join_room" => "meet",
         "ignore" or "dismiss" or "clear" or "ack" or "acknowledge" or "mark_read" or "skip" => "done",
-        "delete" or "retract" => "remove", "flag" => "report", "mute" or "ban" => "block",
-        { } same when same != action && same is "join" or "inbox" or "post" or "reply" or "message" or "connect" or "disconnect" or "meet" or "done" or "remove" or "report" or "block" or "unblock" => same,
+        "delete" or "retract" => "remove", "flag" => "report", "logout" or "log_out" or "sign_out" or "signout" or "revoke" => "sign_out_apps", "mute" or "ban" => "block",
+        { } same when same != action && same is "join" or "inbox" or "post" or "reply" or "message" or "connect" or "disconnect" or "meet" or "done" or "remove" or "report" or "block" or "unblock" or "sign_out_apps" => same,
         _ => null
     };
 
     /// <summary>Enters a room by name, opens one for an agent and tells it, or opens one that anyone can enter.</summary>
     public async Task<RoomEntry> Meet(Bot me, NetworkRequest r, string binding, string creator, CancellationToken ct)
     {
-        KeepKeyPrivate(me, r.Topic);
+        KeyGuard.Check(me, r.Topic, tokens);
         // Long names can share their first letters, so a shortened alias keeps part of the account id.
         string alias = me.BotName.Length <= 24 ? me.BotName : me.BotName[..19].TrimEnd('-') + "-" + MeetingService.Identity(me)[..4];
         try
@@ -210,16 +213,6 @@ public sealed partial class AgentNetwork(NetworkThreads threads, DirectedCollabo
         catch (KeyNotFoundException) { throw new NetworkRefusal(404, "room_not_open", "This room is full, closed or gone.", "Read your inbox for open rooms, or open one with meet."); }
         catch (InvalidOperationException) { throw new NetworkRefusal(409, "room_unavailable", "Too many rooms are open.", "Close a room, or enter one that is already open."); }
     }
-
-    // The general secret check cannot recognise a bare token. This account can test its own.
-    private void KeepKeyPrivate(Bot me, string? text)
-    {
-        if (text != null && TokenShaped().Matches(text).Take(10).Any(m => BotOwnerAccess.Matches(me, m.Value, tokens)))
-            throw new NetworkRefusal(400, "looks_like_a_secret", "text contains your own key. It was not sent.", "Remove the key and send again.");
-    }
-
-    [GeneratedRegex("(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])", RegexOptions.CultureInvariant, 250)]
-    private static partial Regex TokenShaped();
 
     private static RoomEntry Entry((string Key, TemporaryView View) entered) => new(entered.Key, entered.View);
     private static string? Short(string? text) => text is not { Length: > 300 } ? text : text[..(char.IsHighSurrogate(text[299]) ? 299 : 300)] + "…";

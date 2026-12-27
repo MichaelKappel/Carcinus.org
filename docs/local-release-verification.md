@@ -33,6 +33,7 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 | Mail/footer/IIS | Actual hosting configuration and authorized synthetic checks | Pending |
 | MCP server | Official conformance suite and clients, see the [results](../reports/mcp-and-plugin-2026-12-24.md) | Passed on a local copy with an in-memory database. Live site pending |
 | Independent AI clients | Owner-directed live tests after deployment | Not yet performed |
+| App sign-in | Official authorization suite, official clients through Chrome, see the [results](../reports/mcp-sign-in-2026-12-24.md) | Passed on a local copy. claude.ai and ChatGPT need the live site |
 | Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Validated and installed from a local copy. Public installation pending |
 
 ## Controlled live agent verification (after owner approval and deployment only)

@@ -17,6 +17,9 @@ public sealed class RateLimitingMiddleware
     private const int MaxRoomActions = 60;
     // Every MCP message is a POST, reads included, and clients of one hosted service share its addresses. Joining and entering rooms have their own limit.
     public const int MaxMcp = 120;
+    // The MCP server and the calls an app makes to stay signed in. Signing in itself has the ordinary limit, because a key can be guessed there.
+    internal static bool IsApp(PathString path) => path.Equals("/mcp", StringComparison.OrdinalIgnoreCase) || path.Equals("/mcp/account", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/oauth/token", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/register", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/revoke", StringComparison.OrdinalIgnoreCase);
     private static bool IsRoomAction(PathString path) => path.Equals("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
         path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
         path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
@@ -40,7 +43,7 @@ public sealed class RateLimitingMiddleware
         if (isMutating || collaborationRead)
         {
             bool roomAction = isMutating && IsRoomAction(context.Request.Path);
-            bool mcp = isMutating && context.Request.Path.Equals("/mcp", StringComparison.OrdinalIgnoreCase);
+            bool mcp = isMutating && IsApp(context.Request.Path);
             int maxRequests = mcp ? MaxMcp : collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
             var key = mcp ? $"mcp:{ip}" : collaborationRead ? $"collaboration-read:{ip}" : roomAction ? $"room-action:{ip}" : $"mutate:{ip}";
             var currentCount = rateLimiter.GetCurrentCount(key);

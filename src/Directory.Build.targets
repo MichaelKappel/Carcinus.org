@@ -62,6 +62,13 @@
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-setup/SKILL.md" />
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/skills/carcinus-sites/SKILL.md" />
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)../plugins/carcinus/docs/activation-and-tests.md" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/AgentSessionTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/AgentTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/BotTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/ContentTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/DirectedCollaborationTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/MeetingTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/PublicReadTools.cs" />
     </ItemGroup>
     <Warning Code="CARC002" Condition="Exists('%(CarcinusLeftover.FullPath)')" Text="Delete %(CarcinusLeftover.FullPath). A release removed this file. Leftover .github files start runs on GitHub that fail, and leftover plugin skills give agents outdated advice." />
   </Target>

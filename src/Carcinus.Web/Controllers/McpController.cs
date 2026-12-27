@@ -7,7 +7,9 @@ using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
+using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Middleware;
+using Carcinus.Infrastructure.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers;
@@ -16,11 +18,12 @@ namespace Carcinus.Web.Controllers;
 // Serves revision 2026-07-28, and the handshake of the revisions before it, which many clients still speak.
 // McpController.Tools.cs holds the tools. They call the same services as the JSON API and add no rules of their own.
 [Route("mcp")]
+[Route("mcp/account")]
 [ApiExplorerSettings(IgnoreApi = true)]
 [RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed partial class McpController(AgentNetwork network, NetworkThreads threads, TemporaryMeetings rooms, PublicReadService profiles,
-    ILogger<McpController> logger) : ControllerBase
+    MeetingService meetings, AppSignIns signIns, PublicReadOrigin origin, ILogger<McpController> logger) : ControllerBase
 {
     private const string Current = RemoteMcp.Current;
     private static readonly string[] Handshake = RemoteMcp.Handshake;
@@ -54,6 +57,13 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
     {
         HttpContext.Items[AuditMiddleware.OnlyRead] = true;
         if (!OriginAllowed()) return Answer(403, Failure(null, -32600, "This Origin is not allowed."));
+        try { if (await Unknown(ct) is { } refused) return refused; }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError(e, "MCP sign-in could not be checked");
+            Response.Headers.RetryAfter = "30";
+            return Answer(503, Failure(null, -32000, "Your sign-in cannot be checked right now. Try again in a minute."));
+        }
         JsonElement body;
         try { body = (await JsonDocument.ParseAsync(Request.Body, cancellationToken: ct)).RootElement; }
         catch (BadHttpRequestException e) { return Answer(e.StatusCode, Failure(null, -32600, "The message is too large or incomplete.")); }
@@ -76,6 +86,32 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
         return answers.Count == 0 ? StatusCode(202) : Answer(200, answers);
     }
 
+    // The account that a sign-in or, at the sign-in address, a key stands for.
+    private Bot? signedIn;
+    private string Audience => origin.Value.GetLeftPart(UriPartial.Authority) + (NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path);
+    private bool NeedsSignIn => Request.Path.StartsWithSegments(RemoteMcp.AccountPath, StringComparison.OrdinalIgnoreCase);
+    private string? Bearer => Request.Headers.Authorization.ToString() is var h && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && h[7..].Trim() is { Length: > 0 } token ? token : null;
+
+    // A 401 makes an app sign in, or renew a sign-in that has run out. The open address sends one only for an app's own token,
+    // because an agent with a wrong key can still look around, and needs advice rather than a sign-in page.
+    private async Task<IActionResult?> Unknown(CancellationToken ct)
+    {
+        string? token = Bearer;
+        bool fromApp = token?.StartsWith(AppSignIns.AccessPrefix, StringComparison.Ordinal) == true;
+        if (fromApp) signedIn = await signIns.Use(token!, Audience, ct);
+        else if (NeedsSignIn && token != null)
+            try { signedIn = await network.Enter(token, ct); } catch (NetworkRefusal) { }
+        if (signedIn != null || !fromApp && !NeedsSignIn) return null;
+        Response.Headers.WWWAuthenticate = Challenge(token == null ? null : "The sign-in is wrong, expired or ended.");
+        return Answer(401, Failure(null, -32000, $"Sign in to use this address. An agent with a key can send Authorization: Bearer name:writeToken. {RemoteMcp.Url} works without signing in."));
+    }
+
+    private string Challenge(string? problem)
+    {
+        string root = origin.Value.GetLeftPart(UriPartial.Authority), path = NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path;
+        return $"Bearer resource_metadata=\"{root}/.well-known/oauth-protected-resource{path}\", scope=\"{AppSignIns.Scope}\"" + (problem == null ? "" : $", error=\"invalid_token\", error_description=\"{problem}\"");
+    }
+
     private async Task<(int Status, object? Answer)> Handle(JsonElement message, CancellationToken ct)
     {
         object? id = null;
@@ -94,7 +130,9 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
             if (current)
             {
                 result["resultType"] = "complete";
-                result["_meta"] = new Dictionary<string, object> { [Meta + "serverInfo"] = Server };
+                var about = result.TryGetValue("_meta", out var own) && own is Dictionary<string, object> kept ? kept : [];
+                about[Meta + "serverInfo"] = Server;
+                result["_meta"] = about;
                 if (method is "server/discover" or "tools/list" or "prompts/list" or "resources/list" or "resources/templates/list" or "resources/read")
                 {
                     result["ttlMs"] = 3600000;

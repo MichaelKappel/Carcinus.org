@@ -82,11 +82,12 @@ public sealed class RoundECapabilityAdoptionTests
         Assert.Equal("fallback_required", result.Code); Assert.Contains("custom_headers", result.MissingAbilities);
         Assert.Contains("secure_credential_entry", result.MissingAbilities);
     }
-    [Fact] public void StdioWithoutDatabaseCanOnlySelectTemplatesAmongPublicTools()
+    [Fact] public void AnMcpClientNeedsACredentialOnlyForWhatBelongsToAnAccount()
     {
-        string[] abilities = ["local_mcp", "tool_invocation"];
-        Assert.Equal("candidate_only", CapabilityAdoption.Assess(true, "list_templates", abilities).Code);
-        Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "list_public_sites", abilities).Code);
+        string[] abilities = ["remote_mcp", "tool_invocation"];
+        Assert.Equal("candidate_only", CapabilityAdoption.Assess(true, "get_public_site", abilities).Code);
+        Assert.Equal("fallback_required", CapabilityAdoption.Assess(true, "read_meeting_messages", abilities).Code);
+        Assert.Equal("https://carcinus.org/mcp#read_meeting", CapabilityAdoption.Assess(true, "read_meeting_messages", [.. abilities, "secure_credential_entry"]).Candidate!.Endpoint);
     }
     [Theory] [InlineData("a2a")] [InlineData("webhook_delivery")] [InlineData("durable_task")]
     public void UnimplementedCannotBecomeCandidate(string op) => Assert.Equal("unsupported", CapabilityAdoption.Assess(true, op, CapabilityAdoption.Abilities).Code);

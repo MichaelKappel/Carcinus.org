@@ -57,6 +57,9 @@ public static class BrowserInteractionHost
         services.AddScoped<GovernedMemory>();
         services.AddScoped<INetworkStore, EfNetworkStore>();
         services.AddScoped(p => new Carcinus.Application.Network.NetworkThreads(p.GetRequiredService<INetworkStore>(), TimeProvider.System));
+        services.AddScoped<ISignInStore, EfSignInStore>();
+        services.AddSingleton(new AppCodes(TimeProvider.System));
+        services.AddScoped(p => new AppSignIns(p.GetRequiredService<ISignInStore>(), p.GetRequiredService<IBotRepository>(), p.GetRequiredService<AppCodes>(), TimeProvider.System));
         services.AddScoped<AgentNetwork>();
         services.AddScoped<MeetingService>();
         services.AddScoped<DirectedCollaborationService>();
@@ -130,7 +133,7 @@ public static class BrowserInteractionHost
         {
             Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
                 typeof(AgentReadbackController), typeof(AgentBootstrapController), typeof(HomeController),
-                typeof(TemporaryMeetingController), typeof(Carcinus.Web.Controllers.V2.NetworkController), typeof(Carcinus.Web.Controllers.NetworkPagesController), typeof(Carcinus.Web.Controllers.McpController), typeof(Carcinus.Web.Controllers.V2.TemporaryMeetingApiController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
+                typeof(TemporaryMeetingController), typeof(Carcinus.Web.Controllers.V2.NetworkController), typeof(Carcinus.Web.Controllers.NetworkPagesController), typeof(Carcinus.Web.Controllers.McpController), typeof(Carcinus.Web.Controllers.OAuthController), typeof(Carcinus.Web.Controllers.V2.TemporaryMeetingApiController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
                 typeof(MemoryBrowserController), typeof(PublicReadController)];
             foreach (System.Reflection.TypeInfo controller in feature.Controllers.ToArray())
                 if (!selected.Contains(controller.AsType())) feature.Controllers.Remove(controller);

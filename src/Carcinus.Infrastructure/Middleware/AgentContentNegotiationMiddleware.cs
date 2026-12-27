@@ -42,7 +42,7 @@ public sealed partial class AgentContentNegotiationMiddleware
         var userAgent = context.Request.Headers.UserAgent.ToString();
 
         // Places where agents talk have their own limits. An honest user agent must not leave less there than a browser gets.
-        bool limitedElsewhere = context.Request.Path.Equals("/mcp", StringComparison.OrdinalIgnoreCase) || StructuredErrorResponseMiddleware.IsCollaborationPath(context.Request.Path);
+        bool limitedElsewhere = RateLimitingMiddleware.IsApp(context.Request.Path) || context.Request.Path.StartsWithSegments("/.well-known") || StructuredErrorResponseMiddleware.IsCollaborationPath(context.Request.Path);
         if (!limitedElsewhere && !string.IsNullOrEmpty(userAgent) && IsAgentRequest(userAgent))
         {
             var agentKey = $"agent:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";

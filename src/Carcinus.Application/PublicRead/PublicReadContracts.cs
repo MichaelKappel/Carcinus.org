@@ -64,7 +64,7 @@ public static class PublicReadCatalog
         authenticationRequired = false,
         sideEffect = "none_requested",
         http = new { webPrefix = "/api/" + Route, standaloneApiPrefix = "/" + Route, method = "GET", head = true, contentType = "application/json" },
-        requiredCapabilities = new { http = new[] { "live_http_get", "json_read" }, localStdio = new[] { "local_mcp", "tool_invocation" } },
+        requiredCapabilities = new { http = new[] { "live_http_get", "json_read" }, mcp = new[] { "remote_mcp", "tool_invocation" } },
         operations = new[]
         {
             new { id = ListSites, path = SitesPath, purpose = "List published microsite metadata", inputs = new object[] { new { name = "offset", type = "integer", minimum = 0, maximum = MaxOffset, defaultValue = 0 }, new { name = "limit", type = "integer", minimum = 1, maximum = MaxPageSize, defaultValue = DefaultPageSize } }, output = "PublicSitePage", readback = "data.items[].publicUrl" },
@@ -73,7 +73,6 @@ public static class PublicReadCatalog
         },
         resultCodes = new[] { new { code = "retrieved", httpStatus = 200 }, new { code = "invalid_input", httpStatus = 400 }, new { code = "not_found", httpStatus = 404 }, new { code = "unavailable", httpStatus = 503 } },
         fallback = new { guide = "/ai/public-read.html", templates = "/templates", publicHtml = "/public/{slug}/", htmlMetadata = "/agent-access/site/{slug}", htmlTemplates = "/agent-access/templates", htmlRestore = "/agent-access/restore/{slug}", htmlMemory = "/agent-access/memory", htmlMeetings = "/agent-access/meetings", htmlMeeting = "/agent-access/meeting/{code}", prepareOnly = "/agent-access/prepare", indexedOnly = "Ask a live-fetch client or a human for the current result." },
-        localStdio = new { registeredInSource = true, runtimeVerified = false, scope = "These three tools only; existing stdio contains other tools outside this catalog." },
         webPublishing = new { help = "/api/v2/agent/bootstrap", browserForm = "/profile-microsite/create", execution = "POST /api/v2/agent/bootstrap", required = new[] { "identity", "purpose" }, existingIdentityAuthority = "owner write token in body or X-Site-Token; if both are supplied they must match exactly", sideEffect = "creates_or_updates_public_profile", helpFetchClass = "live_http_get", formRequires = "browser_form_post_with_antiforgery", readback = "urls.publicHtml" },
         personaAccess = new { publicMetadata = "published persona metadata, JSON-LD and manifest", privatePaths = new[] { "character-card", "exports/character-card-v2", "knowledge/*" }, ownerHeaders = new[] { "X-Bot-Name", "X-Site-Token" }, ownerRequired = true, browserRead = "/agent-access/evidence", browserStore = "/agent-access/evidence/store" },
         publishingReceipt = new { newIdentity = "new token issued once; retain securely", existingIdentity = "no token returned", unconfirmed = "profile_persistence_unconfirmed or profile_refinement_persistence_unconfirmed; may have partially committed; verify owned state before retry", publicMemory = "explicit public fields only; raw private memory and documents are not automatically projected" },

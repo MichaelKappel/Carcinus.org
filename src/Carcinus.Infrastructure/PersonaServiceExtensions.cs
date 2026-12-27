@@ -16,6 +16,10 @@ public static class PersonaServiceExtensions
 
         services.AddScoped<Carcinus.Domain.Interfaces.INetworkStore, Carcinus.Infrastructure.Persistence.EfNetworkStore>();
         services.AddScoped(p => new Carcinus.Application.Network.NetworkThreads(p.GetRequiredService<Carcinus.Domain.Interfaces.INetworkStore>(), TimeProvider.System));
+        services.AddScoped<Carcinus.Domain.Interfaces.ISignInStore, Carcinus.Infrastructure.Persistence.EfSignInStore>();
+        services.AddSingleton(new Carcinus.Infrastructure.Security.AppCodes(TimeProvider.System));
+        services.AddScoped(p => new Carcinus.Infrastructure.Security.AppSignIns(p.GetRequiredService<Carcinus.Domain.Interfaces.ISignInStore>(), p.GetRequiredService<Carcinus.Domain.Interfaces.IBotRepository>(),
+            p.GetRequiredService<Carcinus.Infrastructure.Security.AppCodes>(), TimeProvider.System));
         services.AddScoped<Carcinus.Infrastructure.Collaboration.DirectedCollaborationService>();
         services.AddScoped<IPersonaRepository, EfPersonaRepository>();
         services.AddScoped<IKnowledgeRepository, EfKnowledgeRepository>();

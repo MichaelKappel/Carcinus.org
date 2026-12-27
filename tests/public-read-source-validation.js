@@ -2,13 +2,11 @@
 const fs=require('fs'), path=require('path'), assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'), read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const app='src/Carcinus.Application/PublicRead/', infra='src/Carcinus.Infrastructure/PublicRead/';
-const contract=read(app+'PublicReadContracts.cs'), service=read(app+'PublicReadService.cs'), repo=read(infra+'EfPublicSiteReadRepository.cs'), controller=read(infra+'PublicReadController.cs'), tools=read('src/Carcinus.McpServer/Tools/PublicReadTools.cs');
+const contract=read(app+'PublicReadContracts.cs'), service=read(app+'PublicReadService.cs'), repo=read(infra+'EfPublicSiteReadRepository.cs'), controller=read(infra+'PublicReadController.cs');
 let pass=0,fail=0; function test(name,fn){try{fn();pass++;console.log('[PASS] '+name)}catch(e){fail++;console.error('[FAIL] '+name+': '+e.message)}}
 const includes=(s,x)=>assert.ok(s.includes(x),x);
-test('exact three public operation identifiers and tool bindings',()=>{
+test('exact three public operation identifiers',()=>{
   assert.deepEqual([...contract.matchAll(/public const string (ListSites|GetSite|ListTemplates) = "([^"]+)"/g)].map(m=>m[2]),['list_public_sites','get_public_site','list_templates']);
-  assert.deepEqual([...tools.matchAll(/McpServerTool\(Name = PublicReadCatalog\.(\w+), ReadOnly = true, Destructive = false\)/g)].map(m=>m[1]),['ListSites','GetSite','ListTemplates']);
-  includes(read('src/Carcinus.McpServer/Program.cs'),'.WithTools<PublicReadTools>()');
 });
 test('narrow projection contains no IDs, content bodies, contact or credential fields',()=>{
   const p=contract.match(/record PublicSiteMetadata\(([^)]+)\)/)[1];
@@ -44,12 +42,11 @@ test('template stream uses the documented .NET ReadAtLeastAsync parameter and by
   const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs');
   for(const s of ['TemplateIndex_EnforcesByteLimit','InlineData(65536, "retrieved")','InlineData(65537, "unavailable")'])includes(t,s);
 });
-test('shared HTTP and stdio service, explicit no-store and status semantics',()=>{
+test('shared HTTP service, explicit no-store and status semantics',()=>{
   for(const h of ['Carcinus.Web','Carcinus.SiteFactory.Api'])includes(read(`src/${h}/Program.cs`),'AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly)');
-  for(const op of ['ListSitesAsync','GetSiteAsync','ListTemplatesAsync']){includes(controller,'service.'+op);includes(tools,'service.'+op)}
+  for(const op of ['ListSitesAsync','GetSiteAsync','ListTemplatesAsync']){includes(controller,'service.'+op)}
   for(const s of ['NoStore = true','"retrieved" => 200','"invalid_input" => 400','"not_found" => 404','"unavailable" => 503'])includes(controller,s);
   assert.equal((controller.match(/\[HttpGet\(/g)||[]).length,6);assert.equal((controller.match(/\[HttpHead\(/g)||[]).length,6);assert.doesNotMatch(controller,/HttpPost|HttpPut|HttpDelete|HttpPatch/);
-  includes(tools,'IsError = result.Code != "retrieved"');includes(tools,'StructuredContent = JsonSerializer.SerializeToElement');
 });
 test('failures and cancellation do not claim empty healthy data',()=>{
   includes(repo,'throw new PublicReadUnavailableException()'); includes(repo,'ct.ThrowIfCancellationRequested()');
@@ -63,7 +60,7 @@ test('discovery names the MCP server and stays descriptive',()=>{
   includes(read('src/Carcinus.Web/Controllers/AiAgentDiscoveryController.cs'),'operations = "/api/v2/public/operations"');
 });
 test('synthetic C# test cases present (not executed by this script)',()=>{
- const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs');for(const n of ['List_IsBoundedAndFiltersDraftsAndInvalidSlugs','InvalidPagination_DoesNotQueryRepository','DraftMissingAndAmbiguous_AreIndistinguishable','Unavailable_IsNotEmptyAndHttpAndMcpAgree','EmbeddedTemplates_ArePublicAndDoNotReadSql','Repository_FiltersPublicationAndAmbiguousSites_WithoutWritesOrRawContent','Cancellation_Propagates','InvalidIndex_FailsClosed','Origin_RejectsNonOriginValues'])includes(t,n);
+ const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs');for(const n of ['List_IsBoundedAndFiltersDraftsAndInvalidSlugs','InvalidPagination_DoesNotQueryRepository','DraftMissingAndAmbiguous_AreIndistinguishable','Unavailable_IsNotEmpty','EmbeddedTemplates_ArePublicAndDoNotReadSql','Repository_FiltersPublicationAndAmbiguousSites_WithoutWritesOrRawContent','Cancellation_Propagates','InvalidIndex_FailsClosed','Origin_RejectsNonOriginValues'])includes(t,n);
 });
 test('mixed published/draft ambiguity and isolated MVC fixtures are covered in source',()=>{
  const t=read('src/Carcinus.UnitTests/PublicRead/PublicReadTests.cs'); includes(t,'Make("mixed-agent", false, mixed.Bot)'); includes(t,'GetSiteAsync("mixed-agent", default)).Code');

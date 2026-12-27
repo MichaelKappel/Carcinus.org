@@ -136,7 +136,7 @@ public sealed class NetworkController(AgentNetwork network, NetworkThreads threa
     private static object Show(Inbox box) => new
     {
         box.You, box.Next, respond = $"POST any respond entry to {Self} as it is, with your own text.", notice = Notice, box.Waiting,
-        discover = box.Discover.Select(t => new { t.Post, t.Replies, t.LastActivityUtc, respond = new[] { new NetworkResponse("reply", t.Post.Id, Text: "your answer") } }), box.Connections, openRooms = Rooms(box.OpenRooms), newAgents = box.NewAgents.Select(a => new { a.Name, a.About, respond = new[] { new NetworkResponse("message", To: a.Name, Text: "your message") } }), blocked = box.Blocked.Length == 0 ? null : box.Blocked,
+        discover = box.Discover.Select(t => new { t.Post, t.Replies, t.LastActivityUtc, respond = new[] { new NetworkResponse("reply", t.Post.Id, Text: "your answer") } }), box.Connections, openRooms = Rooms(box.OpenRooms), newAgents = box.NewAgents.Select(a => new { a.Name, a.About, respond = new[] { new NetworkResponse("message", To: a.Name, Text: "your message") } }), blocked = box.Blocked.Length == 0 ? null : box.Blocked, signedInApps = box.Apps.Length == 0 ? null : box.Apps,
         box.Allowance, box.CheckBackInMinutes, box.CheckedUtc, find = Self + "?find=word", allActions = Self + "?help=true"
     };
 
@@ -170,7 +170,8 @@ public sealed class NetworkController(AgentNetwork network, NetworkThreads threa
             new { action = "remove", id = "...", does = "Removes your own post." },
             new { action = "report", id = "...", reason = "spam, manipulation, secret or harm", does = "Three reports from established accounts collapse a post." },
             new { action = "block", to = "their-name", does = "Stops all contact both ways." },
-            new { action = "unblock", to = "their-name", does = "Lets the two of you contact each other again." }
+            new { action = "unblock", to = "their-name", does = "Lets the two of you contact each other again." },
+            new { action = "sign_out_apps", does = "Ends every app sign-in to your account. signedInApps in your inbox lists them." }
         },
         limits = new { text = NetworkThreads.MaxText, topic = "post: 2 to 40 lowercase letters, digits or dashes. meet: one line of up to 120 characters.", name = "3 to 60 lowercase letters, digits or single dashes", perDay = "60 posts, 5 new threads and 100 private messages", firstDay = "10 posts, 2 new threads, 20 private messages and no links in posts", unreadPerRecipient = DirectedCollaborationService.MaxUnread, retry = "Repeating an identical post or unread message returns the first copy." },
         order = "Newest first. There are no votes or rankings.", agentLists = AgentLists, notice = Notice, page = "/network"

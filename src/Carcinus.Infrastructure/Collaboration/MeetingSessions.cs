@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Carcinus.Application.Security;
 using Carcinus.Domain.Entities;
 
 namespace Carcinus.Infrastructure.Collaboration;
@@ -21,9 +22,8 @@ public sealed class MeetingSessions(TimeProvider clock)
             throw new UnauthorizedAccessException();
         return Digest(key + ":" + browser);
     }
-    private static string Stamp(Bot bot) => Digest(bot.WriteTokenHash + ":" + bot.WriteTokenSalt);
     internal static bool Matches(Grant grant, Bot? bot) =>
-        bot != null && grant.BotId == bot.BotId && grant.Name == bot.BotName && grant.Stamp == Stamp(bot);
+        bot != null && grant.BotId == bot.BotId && grant.Name == bot.BotName && grant.Stamp == BotOwnerAccess.Stamp(bot);
 
     private void Prune(DateTimeOffset now)
     {
@@ -41,7 +41,7 @@ public sealed class MeetingSessions(TimeProvider clock)
             if (grants.Count >= 4096 || grants.Values.Count(g => g.BotId == bot.BotId) >= 16)
                 throw new InvalidOperationException("session_capacity");
             var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            grants.Add(Index(key, browser), new(bot.BotId, bot.BotName, Stamp(bot), now.AddMinutes(45)));
+            grants.Add(Index(key, browser), new(bot.BotId, bot.BotName, BotOwnerAccess.Stamp(bot), now.AddMinutes(45)));
             return key;
         }
     }

@@ -4,7 +4,6 @@ using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Infrastructure.PublicRead;
-using Carcinus.McpServer.Tools;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -95,41 +94,32 @@ public sealed class PublicReadTests
     }
 
     [Fact]
-    public async Task Unavailable_IsNotEmptyAndHttpAndMcpAgree()
+    public async Task Unavailable_IsNotEmpty()
     {
         _sites.ListAsync(0, 21, default).Returns(Task.FromException<IReadOnlyList<PublicSiteCandidate>>(new PublicReadUnavailableException()));
         var response = Assert.IsType<JsonResult>(await new PublicReadController(Service).ListSites(default));
         Assert.Equal(503, response.StatusCode);
-        var tool = await PublicReadTools.ListPublicSites(Service);
-        Assert.True(tool.IsError == true);
-        Assert.Equal(JsonSerializer.Serialize(response.Value, Json), tool.StructuredContent!.Value.GetRawText());
-        Assert.Equal("unavailable", tool.StructuredContent.Value.GetProperty("code").GetString());
+        Assert.Equal("unavailable", JsonSerializer.SerializeToElement(response.Value, Json).GetProperty("code").GetString());
     }
 
     [Fact]
-    public async Task EmptyList_IsSuccessfulAndMcpParity()
+    public async Task EmptyList_IsSuccessful()
     {
         _sites.ListAsync(0, 21, default).Returns(Task.FromResult<IReadOnlyList<PublicSiteCandidate>>([]));
         var response = Assert.IsType<JsonResult>(await new PublicReadController(Service).ListSites(default));
         Assert.Equal(200, response.StatusCode);
-        var tool = await PublicReadTools.ListPublicSites(Service);
-        Assert.False(tool.IsError == true);
-        Assert.Equal(JsonSerializer.Serialize(response.Value, Json), tool.StructuredContent!.Value.GetRawText());
-        Assert.Empty(tool.StructuredContent.Value.GetProperty("data").GetProperty("items").EnumerateArray());
+        Assert.Empty(JsonSerializer.SerializeToElement(response.Value, Json).GetProperty("data").GetProperty("items").EnumerateArray());
     }
 
     [Fact]
-    public async Task IndividualLookup_HttpAndMcpParityForSuccessAndMissing()
+    public async Task IndividualLookup_AnswersFoundMissingAndInvalid()
     {
         _sites.FindAsync("sample-agent", default).Returns(Task.FromResult<IReadOnlyList<PublicSiteCandidate>>([Candidate()]));
         _sites.FindAsync("missing-agent", default).Returns(Task.FromResult<IReadOnlyList<PublicSiteCandidate>>([]));
-        foreach (var (slug, status, error) in new[] { ("sample-agent", 200, false), ("missing-agent", 404, true), ("../private", 400, true) })
+        foreach (var (slug, status) in new[] { ("sample-agent", 200), ("missing-agent", 404), ("../private", 400) })
         {
             var response = Assert.IsType<JsonResult>(await new PublicReadController(Service).GetSite(slug, default));
-            var tool = await PublicReadTools.GetPublicSite(Service, slug);
             Assert.Equal(status, response.StatusCode);
-            Assert.Equal(error, tool.IsError);
-            Assert.Equal(JsonSerializer.Serialize(response.Value, Json), tool.StructuredContent!.Value.GetRawText());
         }
     }
 
@@ -159,8 +149,6 @@ public sealed class PublicReadTests
         var result = Assert.IsType<PublicReadResult<PublicTemplateMetadata[]>>(response.Value);
         Assert.NotEmpty(result.Data!);
         Assert.All(result.Data!, t => Assert.StartsWith("https://carcinus.org/templates/", t.PublicUrl));
-        var tool = await PublicReadTools.ListTemplates(service);
-        Assert.Equal(JsonSerializer.Serialize(response.Value, Json), tool.StructuredContent!.Value.GetRawText());
         await _sites.DidNotReceiveWithAnyArgs().ListAsync(default, default, default);
         await _sites.DidNotReceiveWithAnyArgs().FindAsync(default!, default);
     }

@@ -11,14 +11,10 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPersonaServices(builder.Configuration, initializeTables: false);
 
+// Only what the public server at /mcp leaves out on purpose: whole custom sites and private evidence. They run beside the database.
 builder.Services.AddMcpServer()
     .WithStdioServerTransport()
-    .WithTools<BotTools>()
     .WithTools<SiteTools>()
-    .WithTools<PublicReadTools>()
-    .WithTools<ContentTools>()
-    .WithTools<MeetingTools>()
-    .WithTools<DirectedCollaborationTools>()
     .WithTools<GovernedEvidenceTools>();
 
 builder.Logging.AddConsole(options =>
