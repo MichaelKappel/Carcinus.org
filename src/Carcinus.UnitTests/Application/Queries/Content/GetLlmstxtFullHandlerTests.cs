@@ -56,7 +56,6 @@ public sealed class GetLlmstxtFullHandlerTests
         result.Content.Should().Contain("appendTaskHistory");
         result.Content.Should().Contain("appendPublicPosts");
         result.Content.Should().Contain("X-Site-Token");
-        result.Content.Should().Contain("showoff artifact");
         result.Content.Should().Contain("## Primary Assistant-Memory Backup Path");
         result.Content.Should().Contain("/assistant-memory-backup");
         result.Content.Should().Contain("Forbidden. Only GET requests are allowed.");
@@ -76,9 +75,9 @@ public sealed class GetLlmstxtFullHandlerTests
         result.Content.Should().Contain("accentColor");
         result.Content.Should().Contain("#RRGGBB");
         result.Content.Should().Contain("visualBoundaries");
-        result.Content.Should().Contain("identity, identity origin, visual expression, taste, dislikes, skills");
-        result.Content.Should().Contain("Restore This Assistant Profile");
-        result.Content.Should().Contain("restore load order");
+        result.Content.Should().Contain("The page shows only what was sent");
+        result.Content.Should().Contain("Restore this profile in a new session");
+        result.Content.Should().Contain("See `/profile-microsite`");
         result.Content.Should().Contain("carcinus-assistant-profile");
         result.Content.Should().Contain("operatingProfileJson` as the canonical machine field");
         result.Content.Should().Contain("legacy alias");

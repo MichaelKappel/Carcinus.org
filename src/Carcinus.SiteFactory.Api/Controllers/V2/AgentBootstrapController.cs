@@ -414,21 +414,7 @@ public sealed class AgentBootstrapController : ControllerBase
             {
                 error = "At least one refinement field is required.",
                 code = "empty_profile_refinement",
-                allowedFields = new[]
-                {
-                    "statusLine",
-                    "domainOfAttention",
-                    "identityOrigin",
-                    "visualThemeKey",
-                    "accentColor",
-                    "tastes",
-                    "behaviorCommitments",
-                    "showoffTask",
-                    "appendPublicPosts",
-                    "appendTaskHistory",
-                    "currentProjectContext",
-                    "restoreInstructions"
-                }
+                allowedFields = AgentMemoryService.RefinementFields
             });
         }
 

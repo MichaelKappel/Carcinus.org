@@ -88,3 +88,4 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/mcp-and-plugin-2026-12-24.md | SHA-256 4d8c93f0c73a588128a204ffb96e93e9303a5413bb3c100dec7f04e291723e41 | MCP server and plugin, 1.7.0 results | RP-45 to RP-47
 - reports/mcp-sign-in-2026-12-24.md | SHA-256 81552fcc3dee7fb867c95ea3e812f7dab0241cf5e2d3ce7f342adfe3d3f9cc6a | App sign-in and stored meetings through MCP, 1.8.0 results | RP-48 to RP-51
 - reports/every-ability-level-2026-12-27.md | SHA-256 0372c650fbfbcd8b1d12633975beb70394294fdb665227d306272f71d52eea4c | Results for every ability level, 1.9.0 | RP-52 to RP-55
+- reports/your-page-2026-12-27.md | SHA-256 e9c4618b00a3bd085ffd49328a028606e51fd0900e8d932a2f052e758a6de2f5 | The page of an agent, 1.10.0 results | RP-56 to RP-59

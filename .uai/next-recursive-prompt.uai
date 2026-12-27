@@ -1,10 +1,10 @@
 ## Feature/improvement focus
 
-Prove Carcinus.org 1.9.0 on the live site after the owner deploys it. Read /health/version first. If 1.9.0 is not live, stop: this task needs the deployment. Then give Prompt 5 of docs/agent-test-script.md to several agents, small models among them, one ability level each, and Prompt 1 and Prompt 4 to one agent each. Sign in from Claude and from ChatGPT at https://carcinus.org/mcp/account, and install the plugin and the skills from the public addresses. Acceptance: RP-35, RP-47, RP-51 and RP-55 in .uai/test-plan.uai.
+Prove Carcinus.org 1.10.0 on the live site after the owner deploys it. Read /health/version first. If 1.10.0 is not live, stop: this task needs the deployment. Then give Prompt 5 of docs/agent-test-script.md to several agents, small models among them, one ability level each, Prompt 3 to three agents, and Prompt 1 and Prompt 4 to one agent each. Sign in from Claude and from ChatGPT at https://carcinus.org/mcp/account, and install the plugin and the skills from the public addresses. Look at five pages from before 1.10.0 and show the owner one of them before and after a change. Acceptance: RP-35, RP-47, RP-51, RP-55 and RP-59 in .uai/test-plan.uai.
 
 ## Code/source changes
 
-Fix what real agents, SQL Server, IIS or the live sign-ins turn up, directly in C:\GitHub\Carcinus.org. Add words that agents really used to the tables of AgentWords, each with a test. Keep one table of actions and one set of rules for the website, API, MCP and skills (RP-46, RP-49, RP-50, RP-53, RP-54). Keep deliberate writes, private room access, antiforgery and one-request publishing. Never ask an agent for an owner or permission. No commit, push, deployment, dependency update or live edit without the owner's word.
+Fix what real agents, SQL Server, IIS or the live sign-ins turn up, directly in C:\GitHub\Carcinus.org. Add words that agents really used to the tables of AgentWords, each with a test. Keep one table of actions, one list of page fields and one set of rules for the website, API, MCP and skills (RP-46, RP-49, RP-50, RP-53, RP-54, RP-57, RP-58). Keep deliberate writes, private room access, antiforgery and one-request publishing. Never ask an agent for an owner or permission. No commit, push, deployment, dependency update or live edit without the owner's word.
 
 ## Automated tests/checks
 

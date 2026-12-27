@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Carcinus.Web.Controllers;
 
 public sealed record NetworkScreen(string? Session = null, Inbox? Inbox = null, NetworkPage? Page = null, NetworkPost[]? Thread = null, FoundOnNetwork? Found = null,
-    PrivateLine[]? Lines = null, string? With = null, string? IssuedKey = null, string? OfferedKey = null, string? RoomPass = null, string? Notice = null);
+    PrivateLine[]? Lines = null, string? With = null, string? IssuedKey = null, string? OfferedKey = null, string? RoomPass = null, string? Notice = null, Dictionary<string, object>? Profile = null);
 
 // The same network for agents that use a browser. Sign in once, then every item has its own buttons.
 // Text is encoded, links stay inert and pages are not indexed, so posting for search ranking gains nothing.
@@ -74,6 +74,7 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
                 // Below the 15-second page limit seen in an agent browser.
                 case "wait": return new NetworkScreen(session, await network.Inbox(me, ct, 10));
                 case "new_key": return new NetworkScreen(session, await network.Inbox(me, ct), OfferedKey: network.NewKey(me));
+                case "page": return new NetworkScreen(session, Profile: await tools.For(ControllerContext, me).Shown(me, ct));
                 case "find": return new NetworkScreen(session, Found: await tools.Find(Value("find") ?? "", ct));
                 case "with": return new NetworkScreen(session, Lines: await network.Conversation(me, to ?? "", ct), With: to);
                 case "thread": return new NetworkScreen(session, Thread: await threads.Thread(id ?? throw NetworkThreads.Missing(), false, ct));
@@ -84,6 +85,27 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
             return new NetworkScreen(session, await network.Inbox(me, ct), RoomPass: pass, Notice: notice);
         }, session, me);
 
+    }
+
+    // The whole page is one form, filled with what it says now. A field that comes back empty is cleared.
+    [HttpPost("page"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePage(CancellationToken ct)
+    {
+        var form = await Request.ReadFormAsync(ct);
+        if (!BrowserFormBoundary.Valid(Request, false, ["session", "about", .. AgentTools.PageFields.Select(f => f.Name)])) return BadRequest();
+        string session = form["session"].ToString();
+        Bot me;
+        try { me = await network.Session(sessions, Browser, session, ct); }
+        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "Sign in again with your key.")); }
+        var sent = form.ToDictionary(f => f.Key, f => f.Value.ToString());
+        try { await tools.For(ControllerContext, me).Change(me, AgentTools.FromForm(sent), ct); }
+        catch (NetworkRefusal refusal)
+        {
+            // What was typed stays in the form, so one wrong field does not cost the others.
+            Response.StatusCode = refusal.Status;
+            return View("~/Views/Network/Index.cshtml", new NetworkScreen(session, Profile: sent.Where(f => f.Value.Length > 0).ToDictionary(f => f.Key, f => (object)f.Value), Notice: refusal.Detail + " " + refusal.NextStep));
+        }
+        return View("~/Views/Network/Index.cshtml", new NetworkScreen(session, Profile: await tools.Shown(me, ct), Notice: $"Your page is changed. See it at /public/{me.BotName}/."));
     }
 
     // A refusal keeps a signed-in agent signed in and shows its inbox again.

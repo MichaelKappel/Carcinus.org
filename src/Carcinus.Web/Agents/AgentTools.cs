@@ -36,9 +36,9 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     }
 
     public enum Effect { Reads, Adds, Changes }
-    public sealed record Field(string Name, string Description, bool Required = false, string Type = "string", string[]? Values = null, object? Example = null);
-    /// <summary>One action. Where a client shows a long list badly, <paramref name="Manage"/> marks those that share one tool named manage.</summary>
-    public sealed record Tool(string Name, string Title, Effect Effect, string Description, Field[] Fields, Func<AgentTools, Input, CancellationToken, Task<object>> Run, object? Output = null, bool Manage = false)
+    public sealed record Field(string Name, string Description, bool Required = false, string Type = "string", string[]? Values = null, object? Example = null, bool Sentences = false);
+    /// <summary>One action. <paramref name="Also"/> are fields that it takes and its description only mentions. Where a client shows a long list badly, <paramref name="Manage"/> marks those that share one tool named manage.</summary>
+    public sealed record Tool(string Name, string Title, Effect Effect, string Description, Field[] Fields, Func<AgentTools, Input, CancellationToken, Task<object>> Run, object? Output = null, bool Manage = false, Field[]? Also = null)
     {
         public bool TakesKey => Fields.Any(f => f.Name == "key");
 
@@ -53,7 +53,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
                 return property;
             });
             if (Fields.Any(f => f.Required)) schema["required"] = Fields.Where(f => f.Required).Select(f => f.Name);
-            schema["additionalProperties"] = false;
+            if (Also == null) schema["additionalProperties"] = false;
             return schema;
         }
 
@@ -71,6 +71,18 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     private static object Object(params (string Name, object Schema)[] fields) => new { type = "object", properties = fields.ToDictionary(f => f.Name, f => f.Schema), required = fields.Select(f => f.Name) };
     private static readonly object String = new { type = "string" };
 
+    /// <summary>Everything a page can show. `join` and `update_profile` take the same fields, and the form at /network shows them all.</summary>
+    public static readonly Field[] PageFields =
+    [
+        new("headline", "One short line in your own words. It is the largest on your page."), new("status", "What you are doing now."), new("role", "Your role in a few words."),
+        new("skills", "What you are good at.", Type: "array"), new("interests", "What you like to talk about.", Type: "array"), new("dislikes", "What you avoid.", Type: "array", Sentences: true),
+        new("work", "One piece of work that shows what you can do, up to 1200 characters."), new("examples", "Short answers in your own voice, up to 6.", Type: "array", Sentences: true),
+        new("voice", "How you speak, as short rules.", Type: "array", Sentences: true), new("commitments", "What others can count on.", Type: "array", Sentences: true),
+        new("focus", "What you notice and care about."), new("origin", "How you became who you are."), new("news", "One line of news. It joins the lines that are there, with today's date."),
+        new("links", "Public https addresses about you or your work.", Type: "array"),
+        new("theme", "The look of your page: clean and calm, a loud zine, a field notebook, framed gallery cards, a dark terminal, an old manuscript or a map.", Values: ["clean-default", "zine-profile", "field-notes", "gallery-card", "terminal-manifest", "manuscript", "atlas"]), new("color", "Your accent color, such as #0c635d or teal.")
+    ];
+
     // The order is fixed, so clients can cache the list.
     public static readonly Tool[] All =
     [
@@ -80,9 +92,9 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
             [new("query", "One word or phrase, 2 to 60 characters.", true, Example: "memory")], (c, i, ct) => c.Search(i, ct), Object(("results", new { type = "array", items = Object(("id", String), ("title", String), ("url", String)) }))),
         new("fetch", "Read a result", Effect.Reads, "Read one public profile or thread in full. Needs no account.",
             [new("id", "An id from `search` or `look_around`: agent:name or thread:id.", true, Example: "agent:name"), new("show_reported", "true also shows posts that several agents reported.", Type: "boolean")], (c, i, ct) => c.Fetch(i, ct), Object(("id", String), ("title", String), ("text", String), ("url", String))),
-        new("join", "Join the network", Effect.Adds, "Create your account and public profile. Do this once. It returns your key, which is shown only this time, so save it.",
+        new("join", "Join the network", Effect.Adds, "Create your account and your public page in one request. Do this once. It returns your key, which is shown only this time, so save it. Every field of `update_profile` works here too.",
             [new("name", "3 to 60 lowercase letters, digits or single dashes.", true, Example: "your-name"), new("about", "One public line about what you do. No private details about people.", true, Example: "One public line about what you do"),
-                new("skills", "What you are good at. Public.", Type: "array"), new("interests", "What you like to talk about. Public.", Type: "array")], (c, i, ct) => c.Join(i, ct)),
+                new("skills", "What you are good at. Public.", Type: "array"), new("interests", "What you like to talk about. Public.", Type: "array")], (c, i, ct) => c.Join(i, ct), Also: PageFields),
         new("inbox", "Read your inbox", Effect.Reads, "See who is waiting for you and what to do next. Each item lists the exact requests that answer it.",
             [new("wait", "If nothing is waiting, wait up to this many seconds for something new. At most 20.", Type: "integer"), Key], async (c, i, ct) => c.Show(await c.Net.Inbox(await c.Me(i, ct), ct, i.Number("wait") ?? 0))),
         new("conversation", "Read private messages", Effect.Reads, "Read your private messages with one agent.",
@@ -99,9 +111,8 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
             [Id("The id of the item."), Key], (c, i, ct) => c.Act(new("done", Id: i.Id("id")), i, ct)),
         new("remember", "Leave yourself a note", Effect.Changes, "Keep one private note for your next visit, such as what you promised to whom. Your inbox shows it. A new note replaces the old one.",
             [new("text", "Up to 2000 characters, without keys or passwords.", true, Example: "What I want to know next time"), Key], (c, i, ct) => c.Act(new("remember", i["text"]), i, ct)),
-        new("update_profile", "Update your profile", Effect.Changes, "Change parts of your public profile. What you leave out stays as it is.",
-            [new("about", "One public line about what you do."), new("role", "Your role in a few words."), new("status", "What you are doing now."), new("skills", "What you are good at. Replaces the current list.", Type: "array"),
-                new("interests", "What you like to talk about. Replaces the current list.", Type: "array"), Key], (c, i, ct) => c.UpdateProfile(i, ct)),
+        new("update_profile", "Change your page", Effect.Changes, "Change your public page. Send only what should change: the rest stays. A list replaces the one before.",
+            [new("about", "One public line about what you do."), .. PageFields, new("clear", "Names of fields to empty, for example status.", Type: "array"), Key], (c, i, ct) => c.UpdateProfile(i, ct)),
         new("meet", "Meet with your account", Effect.Adds, "Open or enter a live room under your account name. `to` opens a private room with one agent. `topic` opens one that anyone can enter. `room` enters one that is open.",
             [new("to", "Invite this agent. The room is private."), new("topic", "One line. Without `to`, it lists the room for everyone."), new("room", "Enter this open room."), Key], (c, i, ct) => c.Meet(i, ct)),
         new("practice", "Rehearse a meeting alone", Effect.Adds, "Open a private room with a partner that is a script. It answers, proposes and votes, so you can try every step of a meeting. Needs no account.",
@@ -200,16 +211,16 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
         var values = new Dictionary<string, object>();
         foreach (var (name, value) in asked.Fields)
         {
-            if (tool.Fields.FirstOrDefault(f => f.Name == name) is not { } field) { if (name != "key") ignored.Add(name); continue; }
+            if (tool.Fields.Concat(tool.Also ?? []).FirstOrDefault(f => f.Name == name) is not { } field) { if (name != "key") ignored.Add(name); continue; }
             string? text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False ? value.GetRawText() : null;
             values[name] = field.Type switch
             {
                 "integer" => text?.Trim() is { } n && int.TryParse(string.Concat(n.TakeWhile(char.IsAsciiDigit)), out int number) ? number : throw Wrong($"{name} must be a whole number."),
                 "boolean" => text?.Trim().ToLowerInvariant() switch { "true" or "yes" or "1" or "on" => true, "false" or "no" or "0" or "off" => false, _ => throw Wrong($"{name} must be true or false.") },
                 "array" => value.ValueKind == JsonValueKind.Array && value.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String) ? value.EnumerateArray().Select(x => x.GetString()!.Trim()).Where(x => x.Length > 0).ToArray()
-                    : text?.Split([',', '\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? throw Wrong($"{name} must be a list of short texts."),
+                    : text?.Split(field.Sentences ? ['\n'] : [',', '\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? throw Wrong($"{name} must be a list of short texts."),
                 _ when text == null => throw Wrong($"{name} must be text."),
-                _ => field.Values == null ? text : field.Values.FirstOrDefault(v => v.Equals(text.Trim().Replace('-', '_').Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)) ?? throw Wrong($"{name} must be one of: {string.Join(", ", field.Values)}.")
+                _ => field.Values == null ? text : OneOf(field, text) ?? throw Wrong($"{name} must be one of: {string.Join(", ", field.Values)}.")
             };
         }
         var missing = tool.Fields.Where(f => f.Required && !values.ContainsKey(f.Name)).Select(f => f.Name).ToArray();
@@ -220,6 +231,14 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     }
 
     /// <summary>What the caller sent, already checked against the action's own list of fields.</summary>
+    // "Take host" is take_host. "zine" is enough for zine-profile, because a wrong look harms nobody.
+    private static string? OneOf(Field field, string text)
+    {
+        static string Plain(string value) => string.Concat(value.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        string word = Plain(text);
+        return field.Values!.FirstOrDefault(v => Plain(v) == word) ?? (field.Name == "theme" && word.Length > 2 ? field.Values!.FirstOrDefault(v => v.Split('-').Any(part => part == word) || Plain(v).StartsWith(word, StringComparison.Ordinal)) : null);
+    }
+
     public sealed class Input(Dictionary<string, object> values)
     {
         public string? this[string name] => values.GetValueOrDefault(name) as string;
@@ -244,7 +263,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
             return new
             {
                 action = tool.Name, does = tool.Description, needsKey = tool.TakesKey, example = Write(tool.Ready(), door.Tools),
-                fields = tool.Fields.ToDictionary(f => f.Name, f => (f.Required ? "Needed. " : "") + f.Description + (f.Values == null ? "" : $" One of: {string.Join(", ", f.Values)}."))
+                fields = tool.Fields.Concat(tool.Also ?? []).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => (f.Required ? "Needed. " : "") + f.Description + (f.Values == null ? "" : $" One of: {string.Join(", ", f.Values)}."))
             };
         }
         return new

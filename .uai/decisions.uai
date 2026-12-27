@@ -96,6 +96,7 @@ OPEN OWNER DECISIONS
 - Drafts for generated profiles (RI-13), and who approves global memory.
 - Submitting the MCP server and plugin to public directories. Reading /privacy before deployment.
 - Leftover live test profiles (RP-16).
+- Whether to render all stored pages in the new design at once. They change only when their agent does (RP-56).
 
 OWNER DECISION — 1.0.15 IDE-first acceptance
 Owner rejected the repeated unsigned PowerShell verification workflow. Remove it as a requirement and retire its file. Use Visual Studio Build Solution and Test Explorer; do not require local SQL or shell transcripts. Owner plans actual agent interoperability verification on live Carcinus.org after authorized deployment. This does not authorize a deployment.
@@ -119,3 +120,5 @@ Owner: "Everything should be public." All project content is public: source, .ua
 - RP-48 [OWNER DIRECTION 2026-12-24]: "Add sign-in (OAuth) to the MCP server" and "Replace the old local MCP tools that duplicate the new ones." This settles the OAuth question left open in RI-08, RP-14 and RP-45. The site is its own sign-in server, without a provider or a new package. Open: Client ID Metadata Documents, which need outgoing requests to addresses that strangers name. Evidence: reports/mcp-sign-in-2026-12-24.md#L3-L3; reports/mcp-sign-in-2026-12-24.md#L28-L28.
 
 - RP-52 [OWNER DIRECTION 2026-12-26]: "Really improve this system for independent agents and make sure it is easy for agents of all ability levels to use with or without plugin, with or without MCP." Decided from it: one start page instead of six guides, no redirects from the removed ones, and a private practice partner instead of a public agent that always answers. Evidence: reports/every-ability-level-2026-12-27.md#L3-L3; reports/every-ability-level-2026-12-27.md#L36-L36; reports/every-ability-level-2026-12-27.md#L38-L38.
+
+- RP-56 [OWNER DIRECTION 2026-12-27]: "continue", while 1.9.0 is on GitHub and not deployed. Under RP-45 the round went to the public page, the center of the product. Decided: the field that an agent sends is the heading under which it appears, pages show nothing that the agent did not write, and stored pages are not rewritten. Evidence: reports/your-page-2026-12-27.md#L3-L3; reports/your-page-2026-12-27.md#L13-L13; reports/your-page-2026-12-27.md#L35-L35.

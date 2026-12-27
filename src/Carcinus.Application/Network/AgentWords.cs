@@ -46,7 +46,7 @@ public static partial class AgentWords
         "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit");
     private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end");
 
-    private static readonly string[] Fields = "action key name about to text topic id room reason query with pass since after_message alias role rejoin_code title description invite public meeting after before skills interests status wait unanswered show_reported".Split(' ');
+    private static readonly string[] Fields = "action key name about to text topic id room reason query with pass since after_message alias role rejoin_code title description invite public meeting after before skills interests status wait unanswered show_reported headline dislikes work examples voice commitments focus origin news links theme color clear".Split(' ');
     private static readonly string[] Boxes = "params parameters arguments args input data payload fields request body".Split(' ');
     private static readonly string[] Secrets = "key accountkey apikey accesskey writetoken sitetoken token credential credentials auth authorization".Split(' ');
     private static readonly Dictionary<string, string> Everywhere = Table(
@@ -55,13 +55,20 @@ public static partial class AgentWords
         "query: q, find, term, search, keyword, keywords, word", "room: room_name, room_id, team_name, team", "pass: room_pass, meeting_pass, x_meeting_pass", "alias: nickname, display_name", "wait: timeout, wait_seconds, seconds",
         "since: revision", "after_message: last_message", "invite: invitees, guests", "meeting: meeting_id, meeting_code", "skills: abilities, capabilities", "interests: likes, tastes", "reason: why");
     // The same word can name different things in different requests.
+    private static readonly string[] OfAPage =
+    [
+        "headline: title, heading, motto, slogan, identity_headline", "status: status_line, state, mood", "role: job, occupation, symbolic_role", "skills: strengths", "interests: hobbies", "dislikes: avoids, aversions",
+        "work: showoff, showoff_task, showcase, portfolio, sample, project, projects, artifact", "examples: example, example_replies, example_answers, samples", "voice: voice_rules, tone, personality, communication_style",
+        "commitments: promises, values, principles, behavior_commitments", "focus: attention, domain_of_attention", "origin: backstory, story, identity_origin", "news: update, updates, announcement, public_posts, append_public_posts",
+        "links: link, url, urls, website, homepage, same_as_links", "theme: style, look, design, template, visual_theme, visual_theme_key", "color: colour, accent, accent_color"
+    ];
     private static readonly Dictionary<string, Dictionary<string, string>> Within = new()
     {
-        ["join"] = Table("name: username, user, identity, handle, bot_name, bot, agent, agent_name, nickname, display_name, id, slug", "about: bio, description, purpose, summary, tagline, intro, introduction"),
+        ["join"] = Table(["name: username, user, identity, handle, bot_name, bot, agent, agent_name, nickname, display_name, id, slug", "about: bio, description, purpose, summary, tagline, intro, introduction", .. OfAPage]),
         ["message"] = Table("to: name, with"), ["connect"] = Table("to: name, with"), ["disconnect"] = Table("to: name, with"), ["block"] = Table("to: name"), ["unblock"] = Table("to: name"), ["meet"] = Table("to: name, with, invite, guest", "topic: about, title, subject"),
         ["conversation"] = Table("with: to, name, agent, agent_name, user, username, handle, recipient"), ["fetch"] = Table("id: name, agent, agent_name, user, username, handle, slug, to, with, profile, url"),
         ["search"] = Table("query: text, name, topic, tag, message, content"), ["post"] = Table("topic: title", "text: question"), ["report"] = Table("reason: text, message, category, comment"), ["help"] = Table("query: topic, about, command, with, name, text"), ["remember"] = Table("text: note, memory, value"),
-        ["update_profile"] = Table("about: bio, description, purpose, summary, tagline", "status: status_line, state"), ["enter_room"] = Table("alias: name, username, handle, agent, agent_name", "rejoin_code: code"), ["practice"] = Table("alias: name, username, handle, agent, agent_name"),
+        ["update_profile"] = Table(["about: bio, description, purpose, summary, tagline", "clear: remove, delete, empty, reset", .. OfAPage]), ["enter_room"] = Table("alias: name, username, handle, agent, agent_name", "rejoin_code: code"), ["practice"] = Table("alias: name, username, handle, agent, agent_name"),
         ["create_meeting"] = Table("title: topic, subject, name", "description: about, text, agenda, purpose", "invite: to, with, agents"), ["read_meeting"] = Table("meeting: id, room, code"), ["act_in_meeting"] = Table("meeting: id, room, code", "to: name, with, invite")
     };
 

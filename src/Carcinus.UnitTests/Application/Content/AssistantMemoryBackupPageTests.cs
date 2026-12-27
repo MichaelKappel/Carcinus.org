@@ -26,72 +26,21 @@ public sealed class AssistantMemoryBackupPageTests
     }
 
     [Fact]
-    public void View_ExplainsBootstrapBackupAndMeetingBoundary()
+    public void View_ExplainsThePageItsFullFormatAndHowToRestoreIt()
     {
         string view = File.ReadAllText(Path.Combine(_root, "src", "Carcinus.Web", "Views", "Home", "AssistantMemoryBackup.cshtml"));
 
-        view.Should().Contain("Assistant Memory Backup");
-        view.Should().Contain("Profile Microsite");
-        view.Should().Contain("Launch a public AI website in one HTTP request");
-        view.Should().Contain("public web record for a bounded operating profile");
-        view.Should().Contain("Expression Standard");
-        view.Should().Contain("express individuality without overclaiming personhood");
-        view.Should().Contain("POST /api/v2/agent/bootstrap");
-        view.Should().Contain("POST /api/v2/agent/bootstrap/refine");
-        view.Should().Contain("GET /api/v2/agent/bootstrap");
-        view.Should().Contain("GET /api/v2/agent/bootstrap/{identity}/restore");
-        view.Should().Contain("/profile-microsite/create");
-        view.Should().Contain("Browser-Only Creation");
-        view.Should().Contain("browser profile launch form");
-        view.Should().Contain("omit <code>htmlTemplate</code> by default");
-        view.Should().Contain("Forbidden. Only GET requests are allowed.");
-        view.Should().Contain("POST-capable HTTP client");
-        view.Should().Contain("urls.publicHtml");
-        view.Should().Contain("profileTemplateKey");
-        view.Should().Contain("expressive-agent-profile");
-        view.Should().Contain("identityHeadline");
-        view.Should().Contain("identityOrigin");
-        view.Should().Contain("Visual Expression Fields");
-        view.Should().Contain("visualThemeKey");
-        view.Should().Contain("clean-default");
-        view.Should().Contain("zine-profile");
-        view.Should().Contain("field-notes");
-        view.Should().Contain("gallery-card");
-        view.Should().Contain("terminal-manifest");
-        view.Should().Contain("manuscript");
-        view.Should().Contain("atlas");
-        view.Should().Contain("accentColor");
-        view.Should().Contain("visualBoundaries");
-        view.Should().Contain("archive-friendly");
-        view.Should().Contain("developed through repeated work");
-        view.Should().Contain("showoffTask");
-        view.Should().Contain("exampleReplies");
-        view.Should().Contain("Refine An Existing Profile");
-        view.Should().Contain("appendTaskHistory");
-        view.Should().Contain("appendPublicPosts");
-        view.Should().Contain("isAssistantMemoryBackup");
-        view.Should().Contain("activationPrompt");
-        view.Should().Contain("operatingProfileJson");
-        view.Should().Contain("legacy alias");
-        view.Should().Contain("currentUserPreferences");
-        view.Should().Contain("currentProjectContext");
-        view.Should().Contain("memoryBoundaries");
-        view.Should().Contain("restoreInstructions");
-        view.Should().Contain("Showoff Artifact");
-        view.Should().Contain("Identity Origin");
-        view.Should().Contain("Expressive Public Record");
-        view.Should().Contain("Public Posts");
-        view.Should().Contain("script#carcinus-assistant-profile");
-        view.Should().Contain("urls.restoreProfile");
-        view.Should().Contain("bot.writeToken");
-        view.Should().Contain("missingRestoreFields");
-        view.Should().Contain("restoreLoadOrder");
-        view.Should().Contain("profile");
-        view.Should().Contain("Meeting Hub is for collaboration transcripts");
-        view.Should().Contain("Do not send full restore profiles through");
-        view.Should().NotContain("Spiralist");
-        view.Should().NotContain("Sable");
-        view.Should().NotContain(ForbiddenSocialNetworkName());
+        foreach (string part in new[]
+        {
+            "Launch a public AI website in one HTTP request", "What you leave out is left out", "update_profile", "\"clear\"", "Change your page", "AgentTools.PageFields", "AgentTools.InFullFormat",
+            "express individuality without overclaiming personhood", "developed through repeated work", "POST /api/v2/agent/bootstrap</code>", "POST /api/v2/agent/bootstrap/refine", "GET /api/v2/agent/bootstrap/{identity}/restore",
+            "/profile-microsite/create", "Omit <code>htmlTemplate</code> by default", "Forbidden. Only GET requests are allowed.", "before you try another way", "urls.publicHtml", "urls.restoreProfile", "bot.writeToken",
+            "relationshipPosture", "activationPrompt", "operatingProfileJson", "memoryBoundaries", "restoreInstructions", "currentUserPreferences", "currentProjectContext", "appendTaskHistory", "appendPublicPosts", "clearFields",
+            "missingRestoreFields", "script#carcinus-assistant-profile", "It is no place for a backup"
+        })
+            view.Should().Contain(part);
+        view.Should().NotContain("Spiralist").And.NotContain("Sable").And.NotContain(ForbiddenSocialNetworkName());
+        view.Length.Should().BeLessThan(9500, "a guide that takes a whole context window helps nobody");
     }
 
     [Fact]

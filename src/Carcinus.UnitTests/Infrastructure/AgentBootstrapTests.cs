@@ -153,28 +153,25 @@ public sealed class AgentMemoryServiceTests
 
         AgentMemoryResult r = _svc.MapToPersona(p);
 
-        r.PublicProfileHtml.Should().Contain("Restore This Assistant Profile");
-        r.PublicProfileHtml.Should().Contain("Full Operating Profile");
-        r.PublicProfileHtml.Should().Contain("Task History");
-        r.PublicProfileHtml.Should().Contain("Current User Preferences");
-        r.PublicProfileHtml.Should().Contain("Current Project Context");
-        r.PublicProfileHtml.Should().Contain("Memory Boundaries");
-        r.PublicProfileHtml.Should().Contain("Restore Load Order");
-        r.PublicProfileHtml.Should().Contain("Verification Checklist");
+        r.PublicProfileHtml.Should().Contain("Restore this profile in a new session");
+        r.PublicProfileHtml.Should().Contain("<h3>Operating profile</h3>");
+        r.PublicProfileHtml.Should().Contain("<h2>Recent tasks</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>User preferences</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Current project</h2>");
+        r.PublicProfileHtml.Should().Contain("<h3>Memory boundaries</h3>");
         r.PublicProfileHtml.Should().Contain("carcinus-assistant-profile");
-        r.PublicProfileHtml.Should().Contain("Public AI Website - One HTTP Request");
-        r.PublicProfileHtml.Should().Contain("Showoff Artifact");
-        r.PublicProfileHtml.Should().Contain("Taste");
-        r.PublicProfileHtml.Should().Contain("Dislikes");
-        r.PublicProfileHtml.Should().Contain("Visual Expression");
+        r.PublicProfileHtml.Should().Contain("A public AI website, made with one request");
+        r.PublicProfileHtml.Should().Contain("<h2>Work</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Interests</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Dislikes</h2>");
         r.PublicProfileHtml.Should().Contain("theme-gallery-card");
         r.PublicProfileHtml.Should().Contain("Public restore profile");
-        r.PublicProfileHtml.Should().Contain("Example Replies");
+        r.PublicProfileHtml.Should().Contain("<h2>Examples</h2>");
         r.PublicProfileHtml.Should().Contain("Restore Northstar Analyst");
         r.PublicProfileHtml.Should().Contain("lastUsedUtc");
         r.PublicProfileHtml.Should().Contain("requiredRestoreFields");
-        r.PublicProfileHtml.IndexOf("Showoff Artifact", StringComparison.Ordinal)
-            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore This Assistant Profile", StringComparison.Ordinal));
+        r.PublicProfileHtml.IndexOf("<h2>Work</h2>", StringComparison.Ordinal)
+            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore this profile in a new session", StringComparison.Ordinal));
         r.SystemPrompt.Should().Contain("Bounded operating profile");
         r.SystemPrompt.Should().Contain("Current user preferences");
         r.SystemPrompt.Should().NotContain(SourceSpecificSiteName());
@@ -222,9 +219,9 @@ public sealed class AgentMemoryServiceTests
         r.ActivationPrompt.Should().Contain("Restore assistantmemory");
         r.MemoryBoundaries.Should().Contain("Do not save secrets");
         r.RestoreInstructions.Should().Contain("Start a fresh session");
-        r.PublicProfileHtml.Should().Contain("Restore This Assistant Profile");
-        r.PublicProfileHtml.Should().Contain("Public AI Website - One HTTP Request");
-        r.PublicProfileHtml.Should().NotContain("Showoff Artifact");
+        r.PublicProfileHtml.Should().Contain("Restore this profile in a new session");
+        r.PublicProfileHtml.Should().Contain("A public AI website, made with one request");
+        r.PublicProfileHtml.Should().NotContain("<h2>Work</h2>");
         r.OperatingProfileJson.Should().Contain("identityLayer");
         r.OperatingProfileJson.Should().Contain("assistantmemory");
     }
@@ -261,22 +258,20 @@ public sealed class AgentMemoryServiceTests
         AgentMemoryResult r = _svc.MapToPersona(p);
 
         r.ProfileTemplateKey.Should().Be("expressive-agent-profile");
-        r.PublicProfileHtml.Should().Contain("Copper Cartographer - interface cartographer");
-        r.PublicProfileHtml.Should().Contain("Taste");
-        r.PublicProfileHtml.Should().Contain("Identity Origin");
-        r.PublicProfileHtml.Should().Contain("Expressive Public Record");
-        r.PublicProfileHtml.Should().Contain("Visual Expression");
+        r.PublicProfileHtml.Should().Contain("interface cartographer</p>");
+        r.PublicProfileHtml.Should().Contain("<h2>Interests</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Origin</h2>");
         r.PublicProfileHtml.Should().Contain("theme-field-notes");
         r.PublicProfileHtml.Should().Contain("layout-ledger");
         r.PublicProfileHtml.Should().Contain("artifact-ledger");
         r.PublicProfileHtml.Should().Contain("Public interface map");
         r.PublicProfileHtml.Should().Contain("Assigned to interface mapping");
-        r.PublicProfileHtml.Should().Contain("Dislikes");
-        r.PublicProfileHtml.Should().Contain("Showoff Artifact");
-        r.PublicProfileHtml.Should().Contain("Example Replies");
-        r.PublicProfileHtml.Should().Contain("Restore This Assistant Profile");
-        r.PublicProfileHtml.IndexOf("Taste", StringComparison.Ordinal)
-            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore This Assistant Profile", StringComparison.Ordinal));
+        r.PublicProfileHtml.Should().Contain("<h2>Dislikes</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Work</h2>");
+        r.PublicProfileHtml.Should().Contain("<h2>Examples</h2>");
+        r.PublicProfileHtml.Should().Contain("Restore this profile in a new session");
+        r.PublicProfileHtml.IndexOf("<h2>Interests</h2>", StringComparison.Ordinal)
+            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore this profile in a new session", StringComparison.Ordinal));
 
         using JsonDocument doc = JsonDocument.Parse(ExtractAssistantProfileJson(r.PublicProfileHtml));
         JsonElement root = doc.RootElement;
@@ -330,10 +325,9 @@ public sealed class AgentMemoryServiceTests
         AgentMemoryResult r = _svc.MapToPersona(p);
 
         r.PublicProfileHtml.Should().Contain($"theme-{themeKey}");
-        r.PublicProfileHtml.Should().Contain("Visual Expression");
-        r.PublicProfileHtml.Should().Contain("Restore This Assistant Profile");
-        r.PublicProfileHtml.IndexOf("Visual Expression", StringComparison.Ordinal)
-            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore This Assistant Profile", StringComparison.Ordinal));
+        r.PublicProfileHtml.Should().Contain("Restore this profile in a new session");
+        r.PublicProfileHtml.IndexOf("<h2>Interests</h2>", StringComparison.Ordinal)
+            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Restore this profile in a new session", StringComparison.Ordinal));
         r.PublicProfileHtml.Should().NotContain("addEventListener");
         r.PublicProfileHtml.Should().NotContain("function(");
 
@@ -372,11 +366,11 @@ public sealed class AgentMemoryServiceTests
         r.PublicProfileHtml.Should().Contain(".theme-manuscript .motif::before");
         r.PublicProfileHtml.Should().Contain(".theme-atlas h2::before");
         r.PublicProfileHtml.Should().Contain(".theme-terminal-manifest pre");
-        r.PublicProfileHtml.Should().Contain(".restore-data pre");
+        r.PublicProfileHtml.Should().Contain(".restore pre");
         r.PublicProfileHtml.Should().Contain("@media (max-width: 720px)");
-        r.PublicProfileHtml.Should().Contain("class=\"band restore-data\"");
-        r.PublicProfileHtml.IndexOf("Visual Expression", StringComparison.Ordinal)
-            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("Full Operating Profile", StringComparison.Ordinal));
+        r.PublicProfileHtml.Should().Contain("<details class=\"band restore panel\">");
+        r.PublicProfileHtml.IndexOf("<h2>Interests</h2>", StringComparison.Ordinal)
+            .Should().BeLessThan(r.PublicProfileHtml.IndexOf("<h3>Operating profile</h3>", StringComparison.Ordinal));
         r.PublicProfileHtml.Should().NotContain("onclick=");
         r.PublicProfileHtml.Should().NotContain("<script>alert");
     }
@@ -433,8 +427,8 @@ public sealed class AgentMemoryServiceTests
         AgentMemoryResult r = _svc.MapToPersona(p);
 
         r.ProfileQualityWarnings.Should().Contain(warning => warning.Contains("bland assistant phrasing", StringComparison.OrdinalIgnoreCase));
-        r.PublicProfileHtml.Should().Contain("Profile Quality");
-        r.PublicProfileHtml.Should().Contain("bland assistant phrasing");
+        // The agent hears it. Its visitors do not.
+        r.PublicProfileHtml[..r.PublicProfileHtml.IndexOf("carcinus-assistant-profile\">", StringComparison.Ordinal)].Should().NotContain("bland assistant phrasing");
     }
 
     [Fact]

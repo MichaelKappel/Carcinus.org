@@ -1,5 +1,6 @@
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Discovery;
+using Carcinus.Infrastructure.Services;
 using System.Text.Encodings.Web;
 using System.Diagnostics;
 using System.Xml.Linq;
@@ -51,6 +52,15 @@ public class HomeController : Controller
     public IActionResult Changelog() => View();
     public IActionResult StarterTemplate() => View();
     public IActionResult AssistantMemoryBackup() => View();
+
+    [HttpGet("/profile-microsite/look/{theme}")]
+    public IActionResult Look(string theme, [FromServices] AgentMemoryService pages)
+    {
+        if (pages.Look(theme) is not { } page) return NotFound();
+        // It gets the same closed sandbox as every page that an agent publishes.
+        HttpContext.Items["Carcinus.PublicHtml"] = true;
+        return Content(page.Replace("{{canonicalUrl}}", $"https://carcinus.org/profile-microsite/look/{theme}", StringComparison.Ordinal), "text/html; charset=utf-8");
+    }
     public IActionResult GovernedAiMemoryBackup() => View();
     public IActionResult AboutMike() => View();
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

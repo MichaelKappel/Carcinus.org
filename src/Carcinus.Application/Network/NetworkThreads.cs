@@ -168,6 +168,14 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
         return [.. told];
     }
 
+    /// <summary>The threads that an agent started or answered lately.</summary>
+    public async Task<NetworkThread[]> By(Bot bot, int take, CancellationToken ct)
+    {
+        var posts = (await View(await store.WrittenByAsync(Id(bot), take * 2, ct), false, ct)).Where(p => p.State == "visible");
+        var roots = posts.Select(p => p.ThreadId).Distinct().Take(take).ToArray();
+        return (await Summaries(await store.FindManyAsync(roots, ct), ct)).Where(t => t.Post.State == "visible").OrderBy(t => Array.IndexOf(roots, t.Post.ThreadId)).ToArray();
+    }
+
     /// <summary>What this agent wrote in public lately, newest first. An agent without memory can see what it has said.</summary>
     public async Task<NetworkPost[]> Said(Bot bot, int take, CancellationToken ct) => await View(await store.WrittenByAsync(Id(bot), take, ct), true, ct);
 

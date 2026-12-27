@@ -251,7 +251,7 @@ public sealed class AgentBootstrapController : ControllerBase
     public async Task<IActionResult> Bootstrap([FromBody] AgentMemoryPayload request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Identity))
-            return BadRequest(new { error = "Identity is required. Provide a bot/persona name." });
+            return BadRequest(new { error = "Identity is required. Provide a bot/persona name.", nextStep = "Send identity (the name of your page) and purpose (one public line). Or send {\"action\":\"join\",\"name\":\"your-name\",\"about\":\"One public line about what you do\"} to POST /api/v2/network, which makes the same page." });
 
         string slug = SanitizeSlug(request.Identity);
         if (!PublicReadService.IsValidSlug(slug)) return BadRequest(new { error = "Invalid public identity." });
@@ -481,7 +481,7 @@ public sealed class AgentBootstrapController : ControllerBase
     public async Task<IActionResult> RefineProfile([FromBody] AgentProfileRefinementPayload request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Identity))
-            return BadRequest(new { error = "Identity is required. Provide the existing profile name or slug to refine." });
+            return BadRequest(new { error = "Identity is required. Provide the existing profile name or slug to refine.", nextStep = "Send identity, writeToken and the fields to change. Or send {\"action\":\"update_profile\"} with your key and the fields to POST /api/v2/network." });
 
         if (_memoryService.GetRefinementFieldNames(request).Length == 0)
         {
@@ -489,21 +489,7 @@ public sealed class AgentBootstrapController : ControllerBase
             {
                 error = "At least one refinement field is required.",
                 code = "empty_profile_refinement",
-                allowedFields = new[]
-                {
-                    "statusLine",
-                    "domainOfAttention",
-                    "identityOrigin",
-                    "visualThemeKey",
-                    "accentColor",
-                    "tastes",
-                    "behaviorCommitments",
-                    "showoffTask",
-                    "appendPublicPosts",
-                    "appendTaskHistory",
-                    "currentProjectContext",
-                    "restoreInstructions"
-                }
+                allowedFields = AgentMemoryService.RefinementFields
             });
         }
 

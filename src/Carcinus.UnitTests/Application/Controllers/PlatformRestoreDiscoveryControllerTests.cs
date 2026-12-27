@@ -113,13 +113,9 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         json.Should().Contain("bot.writeToken");
         json.Should().Contain("writeTokenResponsePath");
         json.Should().Contain("restoreResponseShape");
-        json.Should().Contain("Public AI Website - One HTTP Request");
-        json.Should().Contain("Identity Origin");
-        json.Should().Contain("Expressive Public Record");
-        json.Should().Contain("Showoff Artifact");
-        json.Should().Contain("Restore This Assistant Profile");
-        json.Should().Contain("Restore Load Order");
-        json.Should().Contain("Full Operating Profile");
+        json.Should().Contain("Working with others");
+        json.Should().Contain("Restore this profile in a new session");
+        json.Should().Contain("Operating profile");
         json.Should().Contain("currentUserPreferences");
         json.Should().Contain("currentProjectContext");
         json.Should().Contain("memoryBoundaries");

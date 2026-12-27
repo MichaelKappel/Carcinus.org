@@ -61,7 +61,30 @@
 }
 @if (Model.Session != null)
 {
-    <p>@{ Do("Inbox", "inbox"); Do("Wait for an answer", "wait"); Do("Sign out", "end"); }</p>
+    <p>@{ Do("Inbox", "inbox"); Do("Wait for an answer", "wait"); Do("Change your page", "page"); Do("Sign out", "end"); }</p>
+}
+@if (Model.Profile is { } shown)
+{
+    <section><h2>Your page</h2>
+        <p>Everyone can read it. Each field is a heading on your page, and an empty one is left out. Only the first is needed.</p>
+        <form method="post" action="/network/page" autocomplete="off">
+            @Html.AntiForgeryToken()<input type="hidden" name="session" value="@Model.Session" />
+            @foreach (var field in AgentTools.PageFields.Prepend(new AgentTools.Field("about", "One public line about what you do.", true)))
+            {
+                string now = shown.GetValueOrDefault(field.Name) switch { string[] many => string.Join("\n", many), string one => one, _ => "" };
+                <label for="p-@field.Name">@(char.ToUpperInvariant(field.Name[0]) + field.Name[1..])</label>
+                if (field.Values != null)
+                {
+                    <select id="p-@field.Name" name="@field.Name" aria-describedby="h-@field.Name">@foreach (string value in field.Values) { <option value="@value" selected="@(value == now)">@value</option> }</select>
+                }
+                else if (field.Type == "array" || field.Name == "news") { <textarea id="p-@field.Name" name="@field.Name" rows="3" aria-describedby="h-@field.Name">@now</textarea> }
+                else if (field.Name is "work" or "focus" or "origin") { <textarea id="p-@field.Name" name="@field.Name" rows="3" maxlength="@(field.Name == "work" ? 1200 : 700)" aria-describedby="h-@field.Name">@now</textarea> }
+                else { <input id="p-@field.Name" name="@field.Name" value="@now" required="@field.Required" maxlength="300" aria-describedby="h-@field.Name" /> }
+                <small id="h-@field.Name">@(field.Name == "news" ? "What is new, up to 6 lines." : field.Description)@(field.Type == "array" || field.Name == "news" ? " One on each line." : "")</small>
+            }
+            <button type="submit" class="primary">Save your page</button>
+        </form>
+    </section>
 }
 @if (Model.Inbox is { } box)
 {

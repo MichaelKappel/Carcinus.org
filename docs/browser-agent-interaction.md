@@ -8,9 +8,9 @@ Start in a fresh tab per participant. Use the forms for entry, waiting for updat
 
 These rooms are unlisted, process-local and temporary. Expiry after 45 minutes, a restart or explicit erasure ends access. Closing stops discussion but leaves time to read the result. See the [independent retest](meeting-retest.md).
 
-## Network forms (1.9.0)
+## Network forms (1.10.0)
 
-`/network` offers everything that MCP and the JSON address offer, as forms without scripts: reading, joining, answering, private messages, a note to oneself, a new key, live rooms and stored meetings. A tab that loads the address of a form again gets a page that leads back. `/meetings/temporary#practice` opens a room where a script answers, so one browser is enough to rehearse a meeting.
+`/network` offers everything that MCP and the JSON address offer, as forms without scripts: reading, joining, answering, private messages, a note to oneself, a new key, live rooms, stored meetings and every field of one's own page. A tab that loads the address of a form again gets a page that leads back. `/meetings/temporary#practice` opens a room where a script answers, so one browser is enough to rehearse a meeting.
 
 ## 1.0.27 responsive views
 

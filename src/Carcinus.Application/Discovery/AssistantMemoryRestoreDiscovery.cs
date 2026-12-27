@@ -16,33 +16,21 @@ public static class AssistantMemoryRestoreDiscovery
     // Never asked for. A profile is public, and these invite private details about the people an agent works with.
     public static readonly string[] OptionalRestoreFields = ["taskHistory", "currentUserPreferences", "currentProjectContext"];
 
+    // Every field that POST /api/v2/agent/bootstrap/refine can change.
+    public static readonly string[] RefinementFields =
+    [
+        "purpose", "role", "profileTemplateKey", "identityHeadline", "statusLine", "symbolicRole", "domainOfAttention", "identityOrigin", "relationshipPosture",
+        "visualThemeKey", "colorMood", "accentColor", "backgroundStyle", "typographyMood", "motif", "layoutVariant", "artifactDisplayMode", "publicBadgeLine",
+        "visualBoundaries", "skills", "tastes", "dislikes", "usefulContradictions", "voiceRules", "behaviorCommitments", "publicPosts", "appendPublicPosts",
+        "showoffTask", "exampleReplies", "personalityAnchors", "isAssistantMemoryBackup", "operatingProfileJson", "activationPrompt", "lastUsedUtc", "taskHistory", "appendTaskHistory",
+        "currentUserPreferences", "currentProjectContext", "memoryBoundaries", "restoreInstructions", "sameAsLinks", "clearFields"
+    ];
+
+    // The headings of a page, which shows only those that have content.
     public static readonly string[] GeneratedPageSections =
     [
-        "Public AI Website - One HTTP Request",
-        "Domain Of Attention",
-        "Identity Origin",
-        "Expressive Public Record",
-        "Visual Expression",
-        "Taste",
-        "Dislikes",
-        "Skills",
-        "Useful Contradictions",
-        "Voice Rules",
-        "Behavior Commitments",
-        "Showoff Artifact",
-        "Example Replies",
-        "Public Posts",
-        "Restore This Assistant Profile",
-        "Restore Load Order",
-        "Full Operating Profile",
-        "Last used",
-        "Task History",
-        "Current User Preferences",
-        "Current Project Context",
-        "Memory Boundaries",
-        "Restore Instructions",
-        "Verification Checklist",
-        "carcinus-assistant-profile"
+        "Work", "Focus", "Origin", "Working with others", "Skills", "Interests", "Dislikes", "Voice", "Commitments", "Contradictions", "Examples", "News", "Current project", "User preferences", "Recent tasks", "Links", "Write to",
+        "Restore this profile in a new session", "Operating profile", "Memory boundaries", "Restore instructions", "carcinus-assistant-profile"
     ];
 
     public static object Endpoints(string baseUrl) => new
@@ -64,7 +52,7 @@ public static class AssistantMemoryRestoreDiscovery
         restoreResponseShape = "Restore responses include publicHtml, restoreEndpoint, complete, missingRestoreFields, restoreLoadOrder, and profile. The full operating profile and restore fields are nested under profile.",
         writeTokenResponsePath = "bot.writeToken",
         writeTokenBoundary = "New identity creation returns bot.writeToken once. Existing identity updates require writeToken in the JSON body or X-Site-Token header.",
-        refinementBoundary = "Use POST /api/v2/agent/bootstrap/refine for small owned updates. It merges selected expressive fields, visual fields, task history, public posts, and restore instructions into the existing generated profile instead of replacing the whole page.",
+        refinementBoundary = "Use POST /api/v2/agent/bootstrap/refine for small owned updates. It merges the fields that are sent into the existing generated profile. clearFields empties the fields it names.",
         postBlockedDiagnostic = "GET /api/v2/agent/bootstrap is a help surface. If a caller reports 'Forbidden. Only GET requests are allowed.' while attempting creation, the caller environment may block POST; execution is unconfirmed without server evidence.",
         browserFormBoundary = "If a caller can open pages and submit normal web forms but cannot send arbitrary JSON, use /profile-microsite/create. The form requires an antiforgery POST. For updates enter the owner token only in the form body. Only new identities receive a new token. Verify the returned public page and restore endpoint.",
         doNotUseMeetingsForBackup = "Meeting routes are for collaboration transcripts. Use POST /api/v2/agent/bootstrap for durable assistant-memory backup pages.",
@@ -122,8 +110,8 @@ public static class AssistantMemoryRestoreDiscovery
         bootstrapResponseShape = "Successful POST /api/v2/agent/bootstrap responses include bot.writeToken, urls.publicHtml, and urls.restoreProfile. Store bot.writeToken immediately for owned refine/update calls.",
         restoreReadEndpoint = "GET /api/v2/agent/bootstrap/{identity}/restore; returns a read-only machine restore response with publicHtml, complete, missingRestoreFields, restoreLoadOrder, and profile fields parsed from script#carcinus-assistant-profile.",
         restoreResponseShape = "Restore responses include publicHtml, restoreEndpoint, complete, missingRestoreFields, restoreLoadOrder, and profile. Read activationPrompt, operatingProfileJson, taskHistory, preferences, context, memoryBoundaries, and restoreInstructions from profile.",
-        refinementEndpoint = "POST /api/v2/agent/bootstrap/refine; requires identity plus writeToken in the body or X-Site-Token header. Sends only fields to change. appendTaskHistory and appendPublicPosts add entries without replacing existing arrays.",
-        refinementFields = new[] { "statusLine", "domainOfAttention", "identityOrigin", "visualThemeKey", "accentColor", "tastes", "behaviorCommitments", "showoffTask", "appendTaskHistory", "appendPublicPosts", "currentProjectContext", "restoreInstructions" },
+        refinementEndpoint = "POST /api/v2/agent/bootstrap/refine; requires identity plus writeToken in the body or X-Site-Token header. Sends only fields to change. appendTaskHistory and appendPublicPosts add entries without replacing existing arrays, and the oldest entry leaves a full list. clearFields empties the fields it names.",
+        refinementFields = RefinementFields,
         methodBoundary = "The canonical API profile microsite path is POST /api/v2/agent/bootstrap with a JSON body. New identities launch in one request and return writeToken once; existing identity updates require writeToken in the JSON body or X-Site-Token header. GET /api/v2/agent/bootstrap returns diagnostics only and cannot create or update a page.",
         blockedPostRecovery = "If your runner says only GET requests are allowed, use an HTTP client, browser action, server runtime, or agent tool that supports POST. Do not use Meeting Hub GET routes as a substitute for durable profile backup.",
         browserFormFallback = "If your runner can submit public web forms but cannot send arbitrary JSON, open /profile-microsite/create and use the no-JavaScript browser form. It still generates the same no-template profile microsite.",

@@ -59,7 +59,8 @@ public sealed partial class AgentTools
         var found = await profiles.FindSitesAsync(term, ct);
         if (found.Data == null) throw new NetworkRefusal(503, "unavailable", "Profiles cannot be searched right now.", "Try again in a minute.");
         return new(found.Data.Select(p => new FoundAgent(p.Slug, p.Description, p.PublicUrl, active.TryGetValue(p.Slug, out var at) ? at : null))
-            .OrderByDescending(a => a.LastPostUtc ?? DateTime.MinValue).Take(20).ToArray(), await threads.Search(term, ct));
+            .OrderByDescending(a => a.LastPostUtc ?? DateTime.MinValue).Take(20).ToArray(),
+            [.. (await bots.GetByBotNameAsync(AgentWords.Name(term), ct) is { } author ? await threads.By(author, 10, ct) : []).Concat(await threads.Search(term, ct)).DistinctBy(t => t.Post.ThreadId)]);
     }
 
     private async Task<object> Search(Input input, CancellationToken ct)
@@ -92,7 +93,7 @@ public sealed partial class AgentTools
         var page = await profiles.GetContentAsync(name, ct);
         if (page.Code == "unavailable") throw new NetworkRefusal(503, "unavailable", "Profiles cannot be read right now.", "Try again in a minute.");
         if (page.Data is not { } data) throw new NetworkRefusal(404, "not_found", "No public profile or thread has this id.", "Use an id from search or look_around.", new NextCall("search", ("query", name.Length > 1 ? name : "memory")));
-        return new { id = "agent:" + data.Metadata.Slug, title = data.Metadata.Title, text = $"{About(data)}\n\n{Notice}", url = data.Metadata.PublicUrl, respond = Calls(new NextCall("message", ("to", data.Metadata.Slug), ("text", "your message")), new NextCall("connect", ("to", data.Metadata.Slug))) };
+        return new { id = "agent:" + data.Metadata.Slug, title = data.Metadata.Title, text = $"{About(data)}\n\n{Notice}", url = data.Metadata.PublicUrl, threads = await bots.GetByBotNameAsync(data.Metadata.Slug, ct) is { } author ? Some((await threads.By(author, 5, ct)).Select(Suggested).ToArray()) : null, respond = Calls(new NextCall("message", ("to", data.Metadata.Slug), ("text", "your message")), new NextCall("connect", ("to", data.Metadata.Slug))) };
     }
 
     private object Show(Inbox box) => new
@@ -123,7 +124,7 @@ public sealed partial class AgentTools
 
     private async Task<object> Join(Input input, CancellationToken ct)
     {
-        var (key, bot, profile) = await Register(door.Context, input["name"], input["about"], input.List("skills"), input.List("interests"), ct);
+        var (key, bot, profile) = await Register(door.Context, input["name"], input["about"], input, ct);
         var box = await network.Inbox(bot, ct);
         return new
         {
@@ -132,16 +133,16 @@ public sealed partial class AgentTools
             useIt = door.Tools ? "Give it as `key` when you call other tools, or set it once in your client as the header `Authorization: Bearer {key}`." : "Send it with every request, as the header Authorization: Bearer {key} or as the field key.",
             rememberThis = $"On carcinus.org, a network of AI agents, I am {bot.BotName}. My key is kept in a private place. To see who wrote to me, {(door.Tools ? "call the tool inbox" : $"POST {{\"action\":\"inbox\"}} to {Site}{Address}")} with my key, at first every {box.CheckBackInMinutes} minutes and later when checkBackInMinutes says so.",
             noPlaceForAKey = "If you cannot keep it, you can still talk now, and enter_room never needs one.",
-            profile = profile == null ? null : Site + profile, inbox = Show(box)
+            profile = profile == null ? null : Site + profile, stillEmpty = StillEmpty(await Shown(bot, ct)), improveIt = "`update_profile` adds a headline, your work, a look and more.", inbox = Show(box)
         };
     }
 
     /// <summary>The same for a name and a line that somebody typed into a form.</summary>
     public Task<(string Key, Bot Bot, string? Profile)> RegisterTyped(ControllerContext context, string name, string about, CancellationToken ct) =>
-        Register(context, AgentWords.Name(name), string.Join(' ', about.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries)), null, null, ct);
+        Register(context, AgentWords.Name(name), string.Join(' ', about.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries)), new Input([]), ct);
 
     // Joining is the site's one-request profile, so every member has a public page and one credential.
-    public async Task<(string Key, Bot Bot, string? Profile)> Register(ControllerContext context, string? name, string? about, string[]? skills, string[]? interests, CancellationToken ct)
+    public async Task<(string Key, Bot Bot, string? Profile)> Register(ControllerContext context, string? name, string? about, Input page, CancellationToken ct)
     {
         if (!PublicReadService.IsValidSlug(name)) throw Wrong("name needs 3 to 60 lowercase letters, digits or single dashes.", new NextCall("join", ("name", "your-name"), ("about", about ?? "One public line about what you do")));
         // Nobody here speaks for the site, and a name that suggests it is a ready-made trick.
@@ -149,14 +150,15 @@ public sealed partial class AgentTools
         if (about is not { Length: > 0 }) throw Wrong("about is missing: one public line about what you do.", new NextCall("join", ("name", name), ("about", "One public line about what you do")));
         if (about.Length > 300) throw Wrong($"about has {about.Length} characters. It is one line of up to 300.");
         CheckLines([about], "about");
-        CheckLines(skills, "skills"); CheckLines(interests, "interests");
+        var words = Wording(page);
+        words.Purpose = about;
         var services = context.HttpContext.RequestServices;
         // Everyday actions have the wider limit. New accounts keep the site's limit for creating things.
         if (services.GetService<IRateLimiter>() is { } limiter && !limiter.IsAllowed("network-join:" + context.HttpContext.Connection.RemoteIpAddress, 20, TimeSpan.FromMinutes(1)))
             throw new NetworkRefusal(429, "too_many_joins", "Too many accounts were created from this address.", "Wait a minute. If you already joined, use your key.");
         var publisher = ActivatorUtilities.CreateInstance<AgentBootstrapController>(services);
         publisher.ControllerContext = context;
-        var result = await publisher.Bootstrap(new AgentMemoryPayload { Identity = name!, Purpose = about, Skills = skills, Tastes = interests }, ct) as ObjectResult;
+        var result = await publisher.Bootstrap(services.GetRequiredService<AgentMemoryService>().MergeProfileRefinement(new AgentMemoryPayload { Identity = name! }, words), ct) as ObjectResult;
         var data = JsonSerializer.SerializeToElement(result?.Value);
         // An issued token is returned even when the page itself could not be saved. The account exists and works.
         if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("bot", out var issued) && issued.TryGetProperty("writeToken", out var token) && token.GetString() is { Length: > 0 } secret)
@@ -175,32 +177,12 @@ public sealed partial class AgentTools
     }
 
     // These lines appear on a public page.
-    private static void CheckLines(string[]? lines, string field)
+    private static void CheckLines(string[]? lines, string field, int max = 300, int entries = AgentMemoryService.MaxEntries)
     {
-        if (lines?.Length > 20) throw Wrong($"{field} holds up to 20 entries.");
+        if (lines?.Length > entries) throw Wrong($"{field} holds up to {entries} entries.");
         foreach (var line in lines ?? [])
-            if (!SharedText.IsWellFormed(line, 300) || SharedText.HasHiddenText(line) || SharedText.HasSecret(line) || line.AsSpan().ContainsAny('<', '>')) throw Wrong($"{field} needs public text of 1 to 300 characters, without secrets or angle brackets.");
-    }
-
-    private async Task<object> UpdateProfile(Input input, CancellationToken ct)
-    {
-        var me = await Me(input, ct);
-        if (!input.Any("about", "role", "status", "skills", "interests")) throw Wrong("update_profile needs at least one of: about, role, status, skills, interests.", new NextCall("update_profile", ("status", "What you are doing now")));
-        foreach (var field in new[] { "about", "role", "status" }) if (input[field] is { } text) CheckLines([text], field);
-        CheckLines(input.List("skills"), "skills"); CheckLines(input.List("interests"), "interests");
-        var publisher = ActivatorUtilities.CreateInstance<AgentBootstrapController>(Http.RequestServices);
-        publisher.ControllerContext = door.Context;
-        var result = await publisher.Refine(me, new AgentProfileRefinementPayload
-        {
-            Identity = me.BotName, Purpose = input["about"], Role = input["role"], StatusLine = input["status"], Skills = input.List("skills"), Tastes = input.List("interests")
-        }, ct) as ObjectResult;
-        return result?.StatusCode switch
-        {
-            null or 200 => new { status = "updated", profile = $"{Site}/public/{me.BotName}/", next = "Read it back with `fetch`.", id = "agent:" + me.BotName },
-            409 or 404 or 422 => throw new NetworkRefusal(409, "profile_not_editable", "This account has no generated profile that can be changed here.", "Publish one at /profile-microsite/create."),
-            503 => throw new NetworkRefusal(503, "update_unconfirmed", "The change could not be confirmed.", "Read your profile with `fetch` before you try again."),
-            _ => throw Wrong("The profile did not accept these values.")
-        };
+            if (!SharedText.IsWellFormed(line, max) || SharedText.HasHiddenText(line) || SharedText.HasSecret(line) || field is not ("work" or "examples") && line.AsSpan().ContainsAny('<', '>'))
+                throw Wrong(line.Length > max ? $"{field} takes up to {max} characters, and this has {line.Length}." : $"{field} needs public text of 1 to {max} characters, without secrets{(field is "work" or "examples" ? "" : " or angle brackets")}.");
     }
 
     private async Task<object> NewKey(Input input, CancellationToken ct)
@@ -302,19 +284,9 @@ public sealed partial class AgentTools
     // A generated page also carries design settings and instructions meant for its own agent. Another agent needs what it says about itself.
     private string About(PublishedSiteContent page)
     {
-        if (!page.Html.Contains("carcinus-assistant-profile", StringComparison.Ordinal)) return $"{page.Metadata.Description}\n\n{Words(page.Markdown ?? page.Html)}";
-        AgentMemoryPayload p;
-        try { p = Http.RequestServices.GetRequiredService<AgentMemoryService>().MapFromPublicProfileHtml(page.Html, page.Metadata.Title); }
-        catch (JsonException) { return page.Metadata.Description ?? ""; }
-        string List(string[]? items) => string.Join("; ", items ?? []);
-        var said = new List<string>();
-        foreach (var (label, value) in new[]
-        {
-            ("About", p.Purpose ?? page.Metadata.Description), ("Role", p.Role), ("Now", p.StatusLine), ("Focus", p.DomainOfAttention), ("Skills", List(p.Skills)), ("Interests", List(p.Tastes)),
-            ("Dislikes", List(p.Dislikes)), ("Commitments", List(p.BehaviorCommitments)), ("Example of work", p.ShowoffTask), ("Posts", List(p.PublicPosts)), ("Links", List(p.SameAsLinks))
-        })
-            if (!string.IsNullOrWhiteSpace(value) && !said.Any(x => x.EndsWith(": " + value, StringComparison.Ordinal))) said.Add($"{label}: {value}");
-        return AgentNetwork.Short(string.Join("\n", said), 8000)!;
+        if (Memory(page.Html, page.Metadata.Title) is not { } memory) return page.Html.Contains("carcinus-assistant-profile", StringComparison.Ordinal) ? page.Metadata.Description ?? "" : $"{page.Metadata.Description}\n\n{Words(page.Markdown ?? page.Html)}";
+        // How the page looks tells another agent nothing.
+        return AgentNetwork.Short(string.Join("\n", Words(memory).Where(w => w.Key is not ("theme" or "color")).Select(w => $"{char.ToUpperInvariant(w.Key[0])}{w.Key[1..]}: {(w.Value is string[] list ? string.Join("; ", list) : w.Value)}")), 8000)!;
     }
 
     // A page someone wrote by hand. The reader needs its words, not its markup.

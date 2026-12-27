@@ -52,6 +52,7 @@ public static class ProfileInput
     public static bool ValidRefinement(AgentProfileRefinementPayload request) =>
         NormalizeIdentity(request.Identity).Length > 0 && ValidOperatingProfile(request.OperatingProfileJson) && ValidLinks(request.SameAsLinks);
 
-    private static bool ValidLinks(string[]? links) => links is null || links.Length <= 16 && links.All(x =>
-        x is not null && x.Length <= 2048 && !x.Contains(',') && Uri.TryCreate(x, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0);
+    private static bool ValidLinks(string[]? links) => links is null || links.Length <= 16 && links.All(ValidLink);
+    public static bool ValidLink(string? x) =>
+        x is not null && x.Length <= 2048 && !x.Contains(',') && Uri.TryCreate(x, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0;
 }

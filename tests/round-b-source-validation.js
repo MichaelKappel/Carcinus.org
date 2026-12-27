@@ -5,7 +5,7 @@ function check(name,f){f();count++;console.log('[PASS] '+name);}
 const hosts=['Carcinus.Web','Carcinus.SiteFactory.Api'];
 const ctrl=(h,n)=>read(`src/${h}/Controllers/V2/${n}Controller.cs`);
 const app=p=>read('src/Carcinus.Application/'+p);
-const memory=read('src/Carcinus.Infrastructure/Services/AgentMemoryService.cs');
+const memory=read('src/Carcinus.Infrastructure/Services/AgentMemoryService.Page.cs')+read('src/Carcinus.Infrastructure/Services/AgentMemoryService.cs');
 check('shared credential checks and target owner before persona mutation',()=>{
  const s=app('Commands/Personas/UpdatePersona.cs');assert(s.indexOf('BotOwnerAccess.RequireResource(persona.BotId')<s.indexOf('persona.DisplayName ='));assert(s.includes('BotOwnerAccess.Matches'));assert(app('Security/BotOwnerAccess.cs').includes('token.Length <= 512'));
 });

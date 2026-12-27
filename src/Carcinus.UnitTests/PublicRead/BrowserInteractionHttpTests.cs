@@ -185,7 +185,7 @@ public sealed partial class BrowserInteractionHttpTests : IAsyncLifetime
         Assert.StartsWith("sandbox;", Header(published, "Content-Security-Policy"));
         var publicHtml = await published.Content.ReadAsStringAsync();
         Assert.DoesNotContain(token, publicHtml);
-        foreach (string section in new[] { "Identity Origin", "Public Posts", "Example Replies", "Taste", "Voice Rules" })
+        foreach (string section in new[] { "Origin", "News", "Examples", "Interests", "Voice" })
             Assert.DoesNotContain($"<h2>{section}</h2>", publicHtml);
         var restored = await _client.GetFromJsonAsync<JsonElement>("/api/v2/agent/bootstrap/public-sky/restore");
         Assert.True(restored.GetProperty("complete").GetBoolean());

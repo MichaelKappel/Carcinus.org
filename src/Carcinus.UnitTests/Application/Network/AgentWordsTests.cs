@@ -86,6 +86,9 @@ public sealed class AgentWordsTests
     [InlineData("""{"action":"inbox","credentials":{"key":"ada:tok"}}""", "inbox key=ada:tok")]
     [InlineData("""{"action":"inbox","auth":{"name":"ada","token":"tok"}}""", "inbox key=ada:tok")]
     [InlineData("""{"action":"ask","question":"How?"}""", "post text=How?")]
+    [InlineData("""{"action":"edit_profile","bio":"Maps","motto":"Slow","likes":["maps"],"promises":["I ask"],"style":"atlas","colour":"teal","url":"https://example.org/"}""", "update_profile about=Maps color=teal commitments=[\"I ask\"] headline=Slow interests=[\"maps\"] links=https://example.org/ theme=atlas")]
+    [InlineData("""{"action":"update_profile","identityHeadline":"Slow","visualThemeKey":"atlas","appendPublicPosts":"New","showoffTask":"A chart"}""", "update_profile headline=Slow news=New theme=atlas work=A chart")]
+    [InlineData("""{"action":"join","name":"ada-one","about":"Maps","project":"A chart","mood":"calm"}""", "join about=Maps name=ada-one status=calm work=A chart")]
     [InlineData("""{"action":"logout"}""", "logout")]
     public void OneRequestInManyWords(string body, string meaning) => Assert.Equal(meaning, Means(body));
 

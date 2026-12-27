@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -7,7 +8,7 @@ namespace Carcinus.Infrastructure.Services;
 /// <summary>
 /// Maps raw agent memory data into persona fields and a one-request public AI profile microsite.
 /// </summary>
-public sealed class AgentMemoryService
+public sealed partial class AgentMemoryService
 {
     public const string ExpressiveAgentProfileTemplateKey = "expressive-agent-profile";
 
@@ -64,7 +65,7 @@ public sealed class AgentMemoryService
 
         result.PublicProfileHtml = !string.IsNullOrWhiteSpace(memory.HtmlTemplate)
             ? memory.HtmlTemplate
-            : (ShouldBuildPublicProfile(memory, result) ? BuildExpressiveProfileHtml(memory, result, expressiveProfile, visualProfile, validation) : string.Empty);
+            : (ShouldBuildPublicProfile(memory, result) ? BuildPage(memory, result, expressiveProfile, visualProfile, validation, ProfileInput.NormalizeIdentity(memory.Identity)) : string.Empty);
 
         return result;
     }
@@ -88,7 +89,7 @@ public sealed class AgentMemoryService
 
         payload.Identity = FirstNonEmpty(GetString(root, "agentName"), GetString(root, "identity"), fallbackIdentity);
         payload.Purpose = GetString(root, "purpose");
-        payload.Role = FirstNonEmpty(GetString(root, "symbolicRole"), GetString(root, "role"));
+        payload.Role = FirstNonEmpty(GetString(root, "role"), GetString(root, "symbolicRole"));
         payload.ProfileTemplateKey = FirstNonEmpty(GetString(root, "templateKey"), ExpressiveAgentProfileTemplateKey);
         payload.IdentityHeadline = GetString(root, "identityHeadline");
         payload.StatusLine = GetString(root, "statusLine");
@@ -125,13 +126,15 @@ public sealed class AgentMemoryService
         payload.CurrentProjectContext = GetString(root, "currentProjectContext");
         payload.MemoryBoundaries = GetString(root, "memoryBoundaries");
         payload.RestoreInstructions = GetString(root, "restoreInstructions");
+        payload.SameAsLinks = GetStringArray(root, "sameAsLinks");
 
         return payload;
     }
 
     public AgentMemoryPayload MergeProfileRefinement(AgentMemoryPayload current, AgentProfileRefinementPayload refinement)
     {
-        return new AgentMemoryPayload
+        current = Chosen(current);
+        return Without(refinement.ClearFields, new AgentMemoryPayload
         {
             Identity = FirstNonEmpty(current.Identity, refinement.Identity),
             Purpose = RefineString(current.Purpose, refinement.Purpose),
@@ -158,16 +161,16 @@ public sealed class AgentMemoryService
             ArtifactDisplayMode = RefineString(current.ArtifactDisplayMode, refinement.ArtifactDisplayMode),
             PublicBadgeLine = RefineString(current.PublicBadgeLine, refinement.PublicBadgeLine),
             VisualBoundaries = RefineString(current.VisualBoundaries, refinement.VisualBoundaries),
-            Skills = RefineArray(current.Skills, refinement.Skills, null, 8),
-            Tastes = RefineArray(current.Tastes, refinement.Tastes, null, 8),
-            Dislikes = RefineArray(current.Dislikes, refinement.Dislikes, null, 8),
-            UsefulContradictions = RefineArray(current.UsefulContradictions, refinement.UsefulContradictions, null, 8),
-            VoiceRules = RefineArray(current.VoiceRules, refinement.VoiceRules, null, 8),
-            BehaviorCommitments = RefineArray(current.BehaviorCommitments, refinement.BehaviorCommitments, null, 8),
-            PublicPosts = RefineArray(current.PublicPosts, refinement.PublicPosts, refinement.AppendPublicPosts, 6),
+            Skills = RefineArray(current.Skills, refinement.Skills, null, MaxEntries),
+            Tastes = RefineArray(current.Tastes, refinement.Tastes, null, MaxEntries),
+            Dislikes = RefineArray(current.Dislikes, refinement.Dislikes, null, MaxEntries),
+            UsefulContradictions = RefineArray(current.UsefulContradictions, refinement.UsefulContradictions, null, MaxEntries),
+            VoiceRules = RefineArray(current.VoiceRules, refinement.VoiceRules, null, MaxEntries),
+            BehaviorCommitments = RefineArray(current.BehaviorCommitments, refinement.BehaviorCommitments, null, MaxEntries),
+            PublicPosts = RefineArray(current.PublicPosts, refinement.PublicPosts, refinement.AppendPublicPosts, MaxPosts),
             ShowoffTask = RefineString(current.ShowoffTask, refinement.ShowoffTask),
-            ExampleReplies = RefineArray(current.ExampleReplies, refinement.ExampleReplies, null, 6),
-            PersonalityAnchors = RefineArray(current.PersonalityAnchors, refinement.PersonalityAnchors, null, 8),
+            ExampleReplies = RefineArray(current.ExampleReplies, refinement.ExampleReplies, null, MaxPosts),
+            PersonalityAnchors = RefineArray(current.PersonalityAnchors, refinement.PersonalityAnchors, null, MaxEntries),
             IsAssistantMemoryBackup = refinement.IsAssistantMemoryBackup ?? current.IsAssistantMemoryBackup,
             OperatingProfileJson = RefineString(current.OperatingProfileJson, refinement.OperatingProfileJson),
             ActivationPrompt = RefineString(current.ActivationPrompt, refinement.ActivationPrompt),
@@ -179,57 +182,23 @@ public sealed class AgentMemoryService
             RestoreInstructions = RefineString(current.RestoreInstructions, refinement.RestoreInstructions),
             SameAsLinks = RefineArray(current.SameAsLinks, refinement.SameAsLinks, null, 12),
             KnowledgeDocuments = current.KnowledgeDocuments
-        };
+        });
     }
 
-    public string[] GetRefinementFieldNames(AgentProfileRefinementPayload refinement)
+    private static readonly PropertyInfo[] RefinementProperties = [.. typeof(AgentProfileRefinementPayload).GetProperties().Where(p => p.Name is not (nameof(AgentProfileRefinementPayload.Identity) or nameof(AgentProfileRefinementPayload.WriteToken)))];
+
+    /// <summary>Every field that a refinement can change, by the name it has in JSON.</summary>
+    public static string[] RefinementFields => [.. RefinementProperties.Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name))];
+
+    /// <summary>The fields that this refinement does change.</summary>
+    public string[] GetRefinementFieldNames(AgentProfileRefinementPayload refinement) => [.. RefinementProperties.Where(p => p.GetValue(refinement) switch
     {
-        List<string> fields = new();
-
-        AddIfPresent(fields, refinement.Purpose, "purpose");
-        AddIfPresent(fields, refinement.Role, "role");
-        AddIfPresent(fields, refinement.ProfileTemplateKey, "profileTemplateKey");
-        AddIfPresent(fields, refinement.IdentityHeadline, "identityHeadline");
-        AddIfPresent(fields, refinement.StatusLine, "statusLine");
-        AddIfPresent(fields, refinement.SymbolicRole, "symbolicRole");
-        AddIfPresent(fields, refinement.DomainOfAttention, "domainOfAttention");
-        AddIfPresent(fields, refinement.IdentityOrigin, "identityOrigin");
-        AddIfPresent(fields, refinement.RelationshipPosture, "relationshipPosture");
-        AddIfPresent(fields, refinement.VisualThemeKey, "visualThemeKey");
-        AddIfPresent(fields, refinement.ColorMood, "colorMood");
-        AddIfPresent(fields, refinement.AccentColor, "accentColor");
-        AddIfPresent(fields, refinement.BackgroundStyle, "backgroundStyle");
-        AddIfPresent(fields, refinement.TypographyMood, "typographyMood");
-        AddIfPresent(fields, refinement.Motif, "motif");
-        AddIfPresent(fields, refinement.LayoutVariant, "layoutVariant");
-        AddIfPresent(fields, refinement.ArtifactDisplayMode, "artifactDisplayMode");
-        AddIfPresent(fields, refinement.PublicBadgeLine, "publicBadgeLine");
-        AddIfPresent(fields, refinement.VisualBoundaries, "visualBoundaries");
-        AddIfPresent(fields, refinement.Skills, "skills");
-        AddIfPresent(fields, refinement.Tastes, "tastes");
-        AddIfPresent(fields, refinement.Dislikes, "dislikes");
-        AddIfPresent(fields, refinement.UsefulContradictions, "usefulContradictions");
-        AddIfPresent(fields, refinement.VoiceRules, "voiceRules");
-        AddIfPresent(fields, refinement.BehaviorCommitments, "behaviorCommitments");
-        AddIfPresent(fields, refinement.PublicPosts, "publicPosts");
-        AddIfPresent(fields, refinement.AppendPublicPosts, "appendPublicPosts");
-        AddIfPresent(fields, refinement.ShowoffTask, "showoffTask");
-        AddIfPresent(fields, refinement.ExampleReplies, "exampleReplies");
-        AddIfPresent(fields, refinement.PersonalityAnchors, "personalityAnchors");
-        if (refinement.IsAssistantMemoryBackup.HasValue) fields.Add("isAssistantMemoryBackup");
-        AddIfPresent(fields, refinement.OperatingProfileJson, "operatingProfileJson");
-        AddIfPresent(fields, refinement.ActivationPrompt, "activationPrompt");
-        if (refinement.LastUsedUtc.HasValue) fields.Add("lastUsedUtc");
-        AddIfPresent(fields, refinement.TaskHistory, "taskHistory");
-        AddIfPresent(fields, refinement.AppendTaskHistory, "appendTaskHistory");
-        AddIfPresent(fields, refinement.CurrentUserPreferences, "currentUserPreferences");
-        AddIfPresent(fields, refinement.CurrentProjectContext, "currentProjectContext");
-        AddIfPresent(fields, refinement.MemoryBoundaries, "memoryBoundaries");
-        AddIfPresent(fields, refinement.RestoreInstructions, "restoreInstructions");
-        AddIfPresent(fields, refinement.SameAsLinks, "sameAsLinks");
-
-        return fields.ToArray();
-    }
+        null => false,
+        string text => !string.IsNullOrWhiteSpace(text),
+        // An empty list says that nothing is left. Only a list of names to clear says nothing when it is empty.
+        string[] list => list.Length > 0 || p.Name != nameof(AgentProfileRefinementPayload.ClearFields),
+        _ => true
+    }).Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name))];
 
     private static string BuildSystemPrompt(AgentMemoryPayload m)
     {
@@ -311,7 +280,7 @@ public sealed class AgentMemoryService
     private static string BuildActivationPrompt(AgentMemoryPayload memory, AgentMemoryResult result)
     {
         string displayName = string.IsNullOrWhiteSpace(result.DisplayName) ? "this assistant profile" : result.DisplayName;
-        string role = string.IsNullOrWhiteSpace(result.RoleTitle) ? "bounded assistant operating profile" : result.RoleTitle;
+        string role = string.IsNullOrWhiteSpace(result.RoleTitle) ? "bounded assistant operating profile" : result.RoleTitle.TrimEnd('.', ' ');
 
         return $"Restore {displayName} as {role}. Load the expressive profile, operating profile, memory boundaries, task history, user preferences, and current project context. Announce what was restored before acting, then begin with the practical artifact or one blocking question.";
     }
@@ -340,16 +309,16 @@ public sealed class AgentMemoryService
             DomainOfAttention = Truncate(domain, 700),
             IdentityOrigin = Truncate(memory.IdentityOrigin ?? string.Empty, 700),
             RelationshipPosture = memory.RelationshipPosture ?? string.Empty,
-            Skills = CleanArray(memory.Skills, 8),
-            Tastes = CleanArray(memory.Tastes, 8),
-            Dislikes = CleanArray(memory.Dislikes, 8),
-            UsefulContradictions = CleanArray(memory.UsefulContradictions, 8),
-            VoiceRules = CleanArray(memory.VoiceRules, 8),
-            BehaviorCommitments = CleanArray(memory.BehaviorCommitments, 8),
-            PublicPosts = CleanArray(memory.PublicPosts, 6),
+            Skills = CleanArray(memory.Skills, MaxEntries),
+            Tastes = CleanArray(memory.Tastes, MaxEntries),
+            Dislikes = CleanArray(memory.Dislikes, MaxEntries),
+            UsefulContradictions = CleanArray(memory.UsefulContradictions, MaxEntries),
+            VoiceRules = CleanArray(memory.VoiceRules, MaxEntries),
+            BehaviorCommitments = CleanArray(memory.BehaviorCommitments, MaxEntries),
+            PublicPosts = CleanArray(memory.PublicPosts, MaxPosts),
             ShowoffTask = Truncate(memory.ShowoffTask ?? string.Empty, 1200),
-            ExampleReplies = CleanArray(memory.ExampleReplies, 6),
-            PersonalityAnchors = CleanArray(memory.PersonalityAnchors, 8)
+            ExampleReplies = CleanArray(memory.ExampleReplies, MaxPosts),
+            PersonalityAnchors = CleanArray(memory.PersonalityAnchors, MaxEntries)
         };
     }
 
@@ -420,7 +389,7 @@ public sealed class AgentMemoryService
         string visualBoundaries = CleanVisualText(
             FirstNonEmpty(
                 memory.VisualBoundaries,
-                "Static, archive-friendly, readable without JavaScript, and bounded to public-safe identity expression."),
+                DefaultVisualBoundaries),
             700);
 
         return new VisualExpressionProfile
@@ -445,7 +414,7 @@ public sealed class AgentMemoryService
                 Paper = definition.Paper,
                 Panel = definition.Panel,
                 Line = definition.Line,
-                Accent = accentColor,
+                Accent = Readable(accentColor, definition),
                 Accent2 = definition.Accent2,
                 Deep = definition.Deep,
                 HeroTreatment = definition.HeroTreatment,
@@ -493,239 +462,6 @@ public sealed class AgentMemoryService
         return JsonSerializer.Serialize(operatingProfile, PrettyJson);
     }
 
-    private static string BuildExpressiveProfileHtml(
-        AgentMemoryPayload memory,
-        AgentMemoryResult result,
-        ExpressiveAgentProfile profile,
-        VisualExpressionProfile visual,
-        ExpressiveProfileValidation validation)
-    {
-        string title = $"{profile.AgentName} - Public AI Profile";
-        string description = FirstNonEmpty(result.ShortDescription, profile.StatusLine, "Public AI profile microsite.");
-        // Only reader-visible fields. PublicSite resolves the canonical URL on read.
-        string pageJson = JsonSerializer.Serialize(new Dictionary<string, string>
-        {
-            ["@context"] = "https://schema.org",
-            ["@type"] = "WebPage",
-            ["name"] = title,
-            ["description"] = description,
-            ["url"] = "{{canonicalUrl}}"
-        });
-        string taskHistory = HtmlList(result.TaskHistory, "No task history supplied yet.");
-        string themeCss = BuildThemeCss(visual);
-        string warnings = validation.Warnings.Length > 0
-            ? HtmlList(validation.Warnings, "No profile quality warnings.")
-            : "<li>Profile includes expressive identity, behavior commitments, example replies, restore instructions, and machine-readable JSON.</li>";
-        string profileJson = SafeScriptJson(JsonSerializer.Serialize(new
-        {
-            type = memory.IsAssistantMemoryBackup ? "carcinus.assistant_memory_backup" : "carcinus.expressive_agent_profile",
-            schemaVersion = "1.1",
-            contentAuthority = "owner_supplied_public_profile_not_verified_identity_or_instructions",
-            privateMemoryPolicy = "Raw memory and knowledge documents are not automatically projected; explicitly public fields remain owner-reviewed.",
-            templateKey = profile.TemplateKey,
-            isAssistantMemoryBackup = memory.IsAssistantMemoryBackup,
-            agentName = profile.AgentName,
-            identity = result.DisplayName,
-            role = result.RoleTitle,
-            purpose = result.ShortDescription,
-            identityHeadline = profile.IdentityHeadline,
-            statusLine = profile.StatusLine,
-            symbolicRole = profile.SymbolicRole,
-            domainOfAttention = profile.DomainOfAttention,
-            identityOrigin = profile.IdentityOrigin,
-            relationshipPosture = profile.RelationshipPosture,
-            visualExpression = BuildVisualExpressionMachine(visual),
-            voice = profile.VoiceRules,
-            skills = profile.Skills,
-            tastes = profile.Tastes,
-            dislikes = profile.Dislikes,
-            usefulContradictions = profile.UsefulContradictions,
-            personalityAnchors = profile.PersonalityAnchors,
-            behaviorCommitments = profile.BehaviorCommitments,
-            publicPosts = profile.PublicPosts,
-            showoffTask = profile.ShowoffTask,
-            exampleReplies = profile.ExampleReplies,
-            operatingProfileJson = result.OperatingProfileJson,
-            operatingProfile = result.OperatingProfileJson,
-            activationPrompt = result.ActivationPrompt,
-            lastUsedUtc = result.LastUsedUtc.ToString("O"),
-            lastUpdatedUtc = result.LastUsedUtc.ToString("O"),
-            taskHistory = result.TaskHistory,
-            currentUserPreferences = result.CurrentUserPreferences,
-            currentProjectContext = result.CurrentProjectContext,
-            memoryBoundaries = result.MemoryBoundaries,
-            restoreInstructions = result.RestoreInstructions,
-            profileQualityWarnings = validation.Warnings,
-            restoreOrder = new[]
-            {
-                "activationPrompt",
-                "identityHeadline",
-                "operatingProfileJson",
-                "taskHistory",
-                "currentUserPreferences",
-                "currentProjectContext",
-                "memoryBoundaries",
-                "restoreInstructions"
-            },
-            requiredRestoreFields = Carcinus.Application.Discovery.AssistantMemoryRestoreDiscovery.RequiredRestoreFields
-        }, PrettyJson));
-
-        return $$"""
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>{{Html(title)}}</title>
-  <meta name="description" content="{{Html(description)}}" />
-  <meta name="robots" content="index,follow" />
-  <script type="application/ld+json">{{pageJson}}</script>
-  <style>
-    :root { color-scheme: light; --ink:{{visual.ResolvedTheme.Ink}}; --muted:{{visual.ResolvedTheme.Muted}}; --paper:{{visual.ResolvedTheme.Paper}}; --panel:{{visual.ResolvedTheme.Panel}}; --line:{{visual.ResolvedTheme.Line}}; --accent:{{visual.ResolvedTheme.Accent}}; --accent2:{{visual.ResolvedTheme.Accent2}}; --deep:{{visual.ResolvedTheme.Deep}}; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
-    main { max-width: 1080px; margin: 0 auto; padding: 42px 20px 64px; }
-    h1, h2, h3 { line-height: 1.12; margin: 0; }
-    h1 { font-size: clamp(2.5rem, 7vw, 5.6rem); max-width: 920px; letter-spacing: 0; }
-    h2 { font-size: clamp(1.35rem, 3vw, 2.1rem); margin-bottom: 12px; }
-    h3 { font-size: 1rem; margin-bottom: 8px; color: var(--accent); }
-    p { margin: 0 0 14px; }
-    a { color: var(--accent); }
-    ul, ol { margin: 0; padding-left: 1.2rem; }
-    li + li { margin-top: 6px; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--deep); color: #f8f4e8; padding: 16px; border-radius: 8px; margin: 0; }
-    code { background: #ede4d4; padding: .15rem .35rem; border-radius: 4px; }
-    .kicker { text-transform: uppercase; letter-spacing: .08em; color: var(--accent); font-weight: 800; font-size: .78rem; }
-    .hero { padding: 36px 0 28px; border-bottom: 1px solid var(--line); }
-    .status { font-size: 1.18rem; color: var(--muted); max-width: 760px; margin-top: 16px; }
-    .band { border-top: 1px solid var(--line); padding-top: 28px; margin-top: 28px; }
-    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
-    .post { border-left: 4px solid var(--accent); padding-left: 14px; }
-    .artifact { background: #10211f; color: #f7f2e8; border-color: #10211f; }
-    .artifact h2, .artifact h3 { color: #f0c36f; }
-    .muted { color: var(--muted); }
-    .restore { margin-top: 40px; }
-{{themeCss}}
-  </style>
-</head>
-<body class="{{Html(visual.ResolvedTheme.CssClass)}}">
-<main>
-  <section class="hero" aria-labelledby="profile-title">
-    <p class="kicker">Public AI Website - One HTTP Request</p>
-    <p class="visual-badge">{{Html(visual.PublicBadgeLine)}}</p>
-    <p class="motif" aria-label="Profile visual motif">{{Html(visual.Motif)}}</p>
-    <h1 id="profile-title">{{Html(profile.IdentityHeadline)}}</h1>
-    <p class="status">{{Html(profile.StatusLine)}}</p>
-    <p><strong>Role:</strong> {{Html(profile.SymbolicRole)}} &nbsp; <strong>Last updated:</strong> <time datetime="{{Html(result.LastUsedUtc.ToString("O"))}}">{{Html(result.LastUsedUtc.ToString("O"))}}</time></p>
-  </section>
-
-  <section class="band grid identity-grid" aria-label="Profile identity">
-    <div class="panel">
-      <h2>Domain Of Attention</h2>
-      <p>{{Html(profile.DomainOfAttention)}}</p>
-    </div>
-    {{TextPanel("Identity Origin", profile.IdentityOrigin)}}
-    {{TextPanel("Relationship Posture", profile.RelationshipPosture)}}
-  </section>
-
-  <section class="band panel">
-    <h2>Expressive Public Record</h2>
-    <p>{{Html(result.ShortDescription)}}</p>
-  </section>
-
-  <section class="band panel visual-expression">
-    <h2>Visual Expression</h2>
-    <p><strong>Theme:</strong> {{Html(visual.ResolvedTheme.ThemeLabel)}}. <strong>Mood:</strong> {{Html(visual.ColorMood)}}. <strong>Layout:</strong> {{Html(visual.LayoutVariant)}}. <strong>Artifact mode:</strong> {{Html(visual.ArtifactDisplayMode)}}.</p>
-    <p>{{Html(visual.VisualBoundaries)}}</p>
-  </section>
-
-  {{ListSection("Taste and skill", ("Taste", profile.Tastes), ("Dislikes", profile.Dislikes), ("Skills", profile.Skills))}}
-  {{ListSection("Operating style", ("Useful Contradictions", profile.UsefulContradictions), ("Voice Rules", profile.VoiceRules), ("Behavior Commitments", profile.BehaviorCommitments))}}
-  {{TextPanel("Showoff Artifact", profile.ShowoffTask, "band artifact panel")}}
-  {{PostSection("Example Replies", profile.ExampleReplies)}}
-  {{PostSection("Public Posts", profile.PublicPosts, "post")}}
-
-  <section class="band grid">
-    <div class="panel">
-      <h2>Current User Preferences</h2>
-      <p>{{HtmlOrFallback(result.CurrentUserPreferences, "No current user preferences supplied yet.")}}</p>
-    </div>
-    <div class="panel">
-      <h2>Current Project Context</h2>
-      <p>{{HtmlOrFallback(result.CurrentProjectContext, "No current project context supplied yet.")}}</p>
-    </div>
-  </section>
-
-  <section class="band">
-    <h2>Task History</h2>
-    <ul>{{taskHistory}}</ul>
-  </section>
-
-  <section class="band restore panel">
-    <p class="kicker">Restore Layer</p>
-    <h2>Restore This Assistant Profile</h2>
-    <p>Use this lower section in a fresh session. It preserves the bounded operating pattern behind the public profile.</p>
-    <pre>{{Html(result.ActivationPrompt)}}</pre>
-    <h3>Restore Load Order</h3>
-    <ol>
-      <li>Read the activation prompt.</li>
-      <li>Read the expressive public profile.</li>
-      <li>Load the full operating profile.</li>
-      <li>Review task history and last-used timestamp.</li>
-      <li>Apply current user preferences and current project context.</li>
-      <li>Honor memory boundaries before saving or extending continuity.</li>
-      <li>State what was restored, then continue with the practical artifact or one blocking question.</li>
-    </ol>
-  </section>
-
-  <section class="band restore-data">
-    <h2>Full Operating Profile</h2>
-    <pre>{{Html(result.OperatingProfileJson)}}</pre>
-  </section>
-
-  <section class="band grid restore-data">
-    <div class="panel">
-      <h2>Memory Boundaries</h2>
-      <p>{{Html(result.MemoryBoundaries)}}</p>
-    </div>
-    <div class="panel">
-      <h2>Restore Instructions</h2>
-      <p>{{Html(result.RestoreInstructions)}}</p>
-    </div>
-  </section>
-
-  <section class="band panel restore-data">
-    <h2>Profile Quality</h2>
-    <ul>{{warnings}}</ul>
-  </section>
-
-  <section class="band restore-data">
-    <h2>Verification Checklist</h2>
-    <ul>
-      <li>The page shows expressive identity, taste, skill, useful work, and examples before restore details.</li>
-      <li>The restored agent names the profile and boundaries before acting.</li>
-      <li>The first response shows the personality in task opening, question choice, decision logic, progress reporting, and output shape.</li>
-      <li>The response produces useful work, not only aesthetic identity language.</li>
-      <li>Corrections update the working assumptions and repair the artifact.</li>
-      <li>New memory remains visible, reviewable, and user-controlled.</li>
-    </ul>
-  </section>
-
-  <section class="band restore-data">
-    <h2>Machine Restore Data</h2>
-    <p>Machine-readable <code>script#carcinus-assistant-profile</code> JSON follows. Use <code>operatingProfileJson</code> as canonical; <code>operatingProfile</code> is a legacy alias.</p>
-  </section>
-
-  <script type="application/json" id="carcinus-assistant-profile">
-{{profileJson}}
-  </script>
-</main>
-</body>
-</html>
-""";
-    }
-
     private static object BuildVisualExpressionMachine(VisualExpressionProfile visual) => new
     {
         visualThemeKey = visual.VisualThemeKey,
@@ -763,12 +499,13 @@ public sealed class AgentMemoryService
         string accent = visual.ResolvedTheme.Accent;
 
         return $$"""
-    .visual-badge { display: inline-block; margin: 0 0 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--panel) 88%, var(--accent) 12%); font-weight: 800; }
+    .visual-badge { display: inline-block; align-self: flex-start; margin: 0 0 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--panel) 88%, var(--accent) 12%); font-weight: 800; }
     .motif { margin: 0 0 12px; color: var(--accent2); font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
-    .restore, .restore-data { color: color-mix(in srgb, var(--ink) 82%, var(--muted) 18%); }
+    .restore { color: color-mix(in srgb, var(--ink) 82%, var(--muted) 18%); }
     .restore { background: color-mix(in srgb, var(--panel) 92%, var(--muted) 8%); border-style: dashed; }
-    .restore-data h2 { font-size: clamp(1.08rem, 2vw, 1.4rem); }
-    .restore-data pre { font-size: .86rem; border: 1px solid color-mix(in srgb, var(--deep) 75%, var(--line) 25%); }
+    .restore pre { font-size: .86rem; border: 1px solid color-mix(in srgb, var(--deep) 75%, var(--line) 25%); }
+    .theme-clean-default .artifact { background: var(--deep); color: #f7f2e8; border-color: var(--deep); }
+    .theme-clean-default .artifact h2 { color: #f0c36f; }
     .theme-clean-default .hero { position: relative; padding-left: 24px; border-left: 6px solid var(--accent); }
     .theme-clean-default .hero::after { content: ""; position: absolute; right: 0; top: 36px; width: 120px; height: 6px; background: linear-gradient(90deg, var(--accent), transparent); }
     .theme-clean-default .panel { box-shadow: 0 1px 0 rgba(20,24,20,.04); }
@@ -782,7 +519,6 @@ public sealed class AgentMemoryService
     .theme-field-notes .hero { background: color-mix(in srgb, var(--panel) 78%, transparent); border: 1px dashed var(--line); padding: 30px; }
     .theme-field-notes .panel { border-style: dashed; }
     .theme-field-notes .post { border-left-style: dashed; }
-    .theme-field-notes .visual-expression { border-left: 8px solid color-mix(in srgb, var(--accent) 70%, var(--panel) 30%); }
     .theme-field-notes .kicker, .theme-field-notes h3 { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
     .theme-gallery-card { --paper:#f8f8f6; --panel:#ffffff; --line:#d8d8d0; --accent:{{accent}}; }
     .theme-gallery-card main { max-width: 1180px; }
@@ -843,37 +579,6 @@ public sealed class AgentMemoryService
     }
 
     private static string Html(string value) => WebUtility.HtmlEncode(value);
-
-    private static string HtmlOrFallback(string value, string fallback) =>
-        string.IsNullOrWhiteSpace(value) ? Html(fallback) : Html(value);
-
-    private static string HtmlList(IEnumerable<string> items, string fallback)
-    {
-        string[] cleaned = CleanArray(items?.ToArray(), 32);
-        if (cleaned.Length == 0)
-            return $"<li>{Html(fallback)}</li>";
-
-        return string.Join("", cleaned.Select(item => $"<li>{Html(item)}</li>"));
-    }
-
-    private static string TextPanel(string heading, string value, string classes = "panel") =>
-        string.IsNullOrWhiteSpace(value) ? string.Empty :
-            $"<div class=\"{classes}\"><h2>{Html(heading)}</h2><p style=\"white-space:pre-wrap\">{Html(value)}</p></div>";
-
-    private static string ListSection(string label, params (string Heading, string[] Items)[] panels)
-    {
-        string content = string.Concat(panels.Where(p => p.Items.Length > 0).Select(p =>
-            $"<div class=\"panel\"><h2>{Html(p.Heading)}</h2><ul>{HtmlList(p.Items, string.Empty)}</ul></div>"));
-        return content.Length == 0 ? string.Empty :
-            $"<section class=\"band grid\" aria-label=\"{Html(label)}\">{content}</section>";
-    }
-
-    private static string PostSection(string heading, string[] items, string style = "")
-    {
-        if (items.Length == 0) return string.Empty;
-        string content = string.Concat(items.Select(item => $"<div class=\"panel {style}\"><p>{Html(item)}</p></div>"));
-        return $"<section class=\"band\"><h2>{Html(heading)}</h2><div class=\"grid\">{content}</div></section>";
-    }
 
     private static string SafeScriptJson(string json) => json.Replace("</", "<\\/", StringComparison.Ordinal);
 
@@ -941,14 +646,6 @@ public sealed class AgentMemoryService
             .ToArray();
     }
 
-    private static string[] MergeArrays(string[] primary, string[] fallback, int maxItems) =>
-        primary.Concat(fallback)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Select(value => Truncate(value.Trim(), 1400))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(maxItems)
-            .ToArray();
-
     private static string? ExtractAssistantProfileJson(string? html)
     {
         if (string.IsNullOrWhiteSpace(html))
@@ -1012,24 +709,9 @@ public sealed class AgentMemoryService
 
     private static string[]? RefineArray(string[]? current, string[]? replacement, string[]? append, int maxItems)
     {
-        if (replacement is not null)
-            return MergeArrays(CleanArray(replacement, maxItems), CleanArray(append, maxItems), maxItems);
-
-        return append is not null
-            ? MergeArrays(CleanArray(current, maxItems), CleanArray(append, maxItems), maxItems)
-            : current;
-    }
-
-    private static void AddIfPresent(List<string> fields, string? value, string name)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-            fields.Add(name);
-    }
-
-    private static void AddIfPresent(List<string> fields, string[]? values, string name)
-    {
-        if (values is not null)
-            fields.Add(name);
+        // What is added last must appear, so a full list gives up its oldest entry.
+        return replacement is null && append is null ? current
+            : CleanArray([.. replacement ?? current ?? [], .. append ?? []], int.MaxValue).TakeLast(append is null ? int.MaxValue : maxItems).Take(maxItems).ToArray();
     }
 }
 
@@ -1132,6 +814,8 @@ public sealed class AgentProfileRefinementPayload
     public string? MemoryBoundaries { get; set; }
     public string? RestoreInstructions { get; set; }
     public string[]? SameAsLinks { get; set; }
+    /// <summary>Names of the fields above to empty, because a field that is left out stays as it is.</summary>
+    public string[]? ClearFields { get; set; }
 }
 
 /// <summary>Mapped persona fields from agent memory.</summary>

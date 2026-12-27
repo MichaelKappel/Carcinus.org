@@ -66,7 +66,7 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         await Say(b, new { action = "forget" });
         Assert.False((await Say(b, new { action = "inbox" })).TryGetProperty("yourNote", out _));
         await Say(a, new { action = "update_profile", status = "Reading" });
-        Assert.Contains("Now: Reading", Text(await Say(null, new { action = "fetch", id = "agent:whole-ada" }), "text"));
+        Assert.Contains("Status: Reading", Text(await Say(null, new { action = "fetch", id = "agent:whole-ada" }), "text"));
     }
 
     [Fact]

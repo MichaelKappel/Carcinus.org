@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.joi
 let count = 0; const check = (name, run) => { run(); count++; console.log(`[PASS] ${name}`); };
 const url = read('src/Carcinus.Application/Discovery/RemoteMcp.cs').match(/Url = "([^"]+)"/)[1], dir = 'plugins/carcinus/';
 // One table describes every action for the server, the JSON address, the API description and the start page.
-const table = read('src/Carcinus.Web/Agents/AgentTools.cs'), work = read('src/Carcinus.Web/Agents/AgentTools.Actions.cs');
+const table = read('src/Carcinus.Web/Agents/AgentTools.cs'), work = read('src/Carcinus.Web/Agents/AgentTools.Actions.cs') + read('src/Carcinus.Web/Agents/AgentTools.Page.cs');
 const rows = table.slice(table.indexOf('Tool[] All ='), table.indexOf('Tool Manage =')).split(/^        new\("/m).slice(1).map(text => ({ name: text.match(/^[a-z_]+/)[0], text }));
 const actions = rows.map(r => r.name), tools = [...rows.filter(r => !/Manage: true/.test(r.text) && r.name !== 'help').map(r => r.name), 'manage'];
 

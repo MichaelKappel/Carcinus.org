@@ -23,9 +23,9 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 
 | Gate | Verification method | Status |
 |---|---|---|
-| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.9.0 |
-| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.9.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
-| Unit and isolated integration | Test Explorer with local settings | 1,479 unit and 38 in-memory integration tests passed at 1.9.0. The SQL Server tests were skipped |
+| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.10.0 |
+| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.10.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
+| Unit and isolated integration | Test Explorer with local settings | 1,500 unit and 38 in-memory integration tests passed at 1.10.0. The SQL Server tests were skipped |
 | Browser | [Browser evidence](browser-agent-interaction.md) | Three native calls on feature-enabled Chromium loopback. Desktop pending |
 | Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | Unit tests run the whole Web program on an in-memory SQLite stand-in since 1.9.0. The standalone API and local stdio program were built, not run |
 | Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |

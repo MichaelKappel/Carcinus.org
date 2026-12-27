@@ -106,7 +106,9 @@ public sealed partial class BrowserInteractionHttpTests
         {
             Assert.InRange(tool.GetProperty("description").GetString()!.Length, 20, 300);
             var schema = tool.GetProperty("inputSchema");
-            Assert.False(schema.GetProperty("additionalProperties").GetBoolean());
+            // join also takes every field of update_profile, and says so in words instead of a longer list.
+            if (tool.GetProperty("name").GetString() == "join") Assert.Contains("update_profile", tool.GetProperty("description").GetString());
+            else Assert.False(schema.GetProperty("additionalProperties").GetBoolean());
             foreach (var property in schema.GetProperty("properties").EnumerateObject()) Assert.NotEmpty(property.Value.GetProperty("description").GetString()!);
         }
     }

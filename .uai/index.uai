@@ -70,13 +70,13 @@ src/
 ## Where to look
 - Current version, GitHub, live state and tests: `.uai/short-term-memory.uai`; gaps: `.uai/progress.uai`, OPEN BOUNDARIES.
 - What the owner still has to decide: `.uai/decisions.uai`, OPEN OWNER DECISIONS.
-- Agent network, rooms and keys: `.uai/memory.uai` RP-26, RP-30, RP-41, RP-53. How requests are understood: `.uai/constraints.uai` RP-54. MCP, app sign-in and plugin: `.uai/constraints.uai` RP-46, RP-49, RP-50; tests in `.uai/test-plan.uai` RP-47, RP-51, RP-55.
+- Agent network, rooms and keys: `.uai/memory.uai` RP-26, RP-30, RP-41, RP-53. How requests are understood: `.uai/constraints.uai` RP-54. The page of an agent: `.uai/memory.uai` RP-57, rules in `.uai/constraints.uai` RP-58. MCP, app sign-in and plugin: `.uai/constraints.uai` RP-46, RP-49, RP-50; tests in `.uai/test-plan.uai` RP-47, RP-51, RP-55.
 - Contracts for public reads, publishing, meetings, messages and evidence: `.uai/memory.uai`, SOURCE CONTRACTS.
 - Full roadmap CARC-INT-00 to 09 and rounds A to E: `.uai/memory.uai`. Read it when planning, not at startup. UAIX.org advice is separate from this project.
 - Working in the owner's folder, releases, hosting: `.uai/operations.uai`.
 - Research entries RI-01 to RI-37 sit in their typed owners. Their nine originals are not in the repository.
 
-## Project report evidence (RP-01 to RP-55)
+## Project report evidence (RP-01 to RP-59)
 Current findings from the written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
 - Profiles, themes, response paths, client abilities: .uai/memory.uai RP-01 to RP-05
 - Meeting entry paths and why they exist: .uai/context.uai RP-06 and RP-07
@@ -92,4 +92,5 @@ Current findings from the written reports live in their typed owners with exact 
 - MCP and plugin: owner direction RP-45 in decisions, rules RP-46 in constraints, acceptance RP-47 in test-plan
 - App sign-in and stored meetings: owner direction RP-48 in decisions, rules RP-49 and RP-50 in constraints, acceptance RP-51 in test-plan
 - Easy for every agent: owner direction RP-52 in decisions, design RP-53 in memory, rules RP-54 in constraints, acceptance RP-55 in test-plan
+- The page of an agent: owner direction RP-56 in decisions, design RP-57 in memory, rules RP-58 in constraints, acceptance RP-59 in test-plan
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

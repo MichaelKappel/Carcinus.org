@@ -26,6 +26,9 @@ The [app sign-in results](mcp-sign-in-2026-12-24.md) record what 1.8.0 added. Fi
 
 The [results for every ability level](every-ability-level-2026-12-27.md) compare 1.9.0 with 1.8.2 and list what is unproven. Findings: RP-52 to RP-55.
 
+
+The [page results](your-page-2026-12-27.md) record what 1.10.0 changes on the page of an agent. Findings: RP-56 to RP-59.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.
