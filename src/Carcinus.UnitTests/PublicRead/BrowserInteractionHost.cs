@@ -9,6 +9,7 @@ using Carcinus.Infrastructure.PublicRead;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web;
+using Carcinus.Web.Agents;
 using Carcinus.Web.Controllers;
 using Carcinus.Web.Controllers.Api.V2;
 using Carcinus.Web.Controllers.Api;
@@ -61,6 +62,8 @@ public static class BrowserInteractionHost
         services.AddSingleton(new AppCodes(TimeProvider.System));
         services.AddScoped(p => new AppSignIns(p.GetRequiredService<ISignInStore>(), p.GetRequiredService<IBotRepository>(), p.GetRequiredService<AppCodes>(), TimeProvider.System));
         services.AddScoped<AgentNetwork>();
+        services.AddSingleton(new Presence(TimeProvider.System));
+        services.AddScoped<AgentTools>();
         services.AddScoped<MeetingService>();
         services.AddScoped<DirectedCollaborationService>();
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
@@ -83,16 +86,8 @@ public static class BrowserInteractionHost
         app.UseResponseCaching();
         app.UseMiddleware<ContentSecurityPolicyMiddleware>();
         app.UseMiddleware<StructuredErrorResponseMiddleware>();
-        app.Use(async (context, next) =>
-        {
-            context.Items["Carcinus.WebSurface"] = true;
-            if (context.Request.Path.StartsWithSegments("/api", out PathString remaining))
-            {
-                context.Items["OriginalRequestPath"] = context.Request.Path.ToString();
-                context.Request.Path = remaining;
-            }
-            await next();
-        });
+        app.UseApiAddresses();
+        app.UseHelpfulStatusPages();
         app.UseRouting();
         // Serve exactly the shipped adapter, without exposing the test output directory.
         app.MapGet("/js/agent-site-tools.js", () => Results.File(
@@ -117,8 +112,8 @@ public static class BrowserInteractionHost
         app.MapControllerRoute("test-status", "status", new { controller = "Home", action = "Status" });
         app.MapControllerRoute("test-governed-ai-memory-backup", "governed-ai-memory-backup", new { controller = "Home", action = "GovernedAiMemoryBackup" });
         app.MapControllerRoute("test-dashboard", "dashboard", new { controller = "Home", action = "Dashboard" });
-        app.MapControllerRoute("docs-agents", "docs/agents", new { controller = "Home", action = "DocsAgents" });
-        app.MapControllerRoute("instructions", "instructions", new { controller = "Home", action = "PublicInstructions" });
+        app.MapControllerRoute("docs-custom-sites", "docs/custom-sites", new { controller = "Home", action = "DocsCustomSites" });
+        app.MapControllerRoute("start-here", "start-here", new { controller = "Home", action = "StartHere" });
         app.MapControllerRoute("docs-cli", "docs/cli", new { controller = "Home", action = "DocsCli" });
         app.MapControllerRoute("meetings-create", "meetings/create", new { controller = "Home", action = "MeetingsCreate" });
         app.MapControllerRoute("meetings-room", "meetings/{meetingCode}", new { controller = "Home", action = "MeetingRoom" });
@@ -131,7 +126,7 @@ public static class BrowserInteractionHost
     {
         public void PopulateFeature(IEnumerable<ApplicationPart> parts, ControllerFeature feature)
         {
-            Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
+            Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(AgentSkillsController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
                 typeof(AgentReadbackController), typeof(AgentBootstrapController), typeof(HomeController),
                 typeof(TemporaryMeetingController), typeof(Carcinus.Web.Controllers.V2.NetworkController), typeof(Carcinus.Web.Controllers.NetworkPagesController), typeof(Carcinus.Web.Controllers.McpController), typeof(Carcinus.Web.Controllers.OAuthController), typeof(DirectedCollaborationController), typeof(Carcinus.Web.Controllers.V2.TemporaryMeetingApiController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
                 typeof(MemoryBrowserController), typeof(PublicReadController)];

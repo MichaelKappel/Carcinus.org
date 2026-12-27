@@ -46,7 +46,6 @@ public class HomeController : Controller
         ViewData["CanonicalPath"] = offset == 0 ? "/ai-sites" : $"/ai-sites?offset={offset}";
         return View(result);
     }
-    public IActionResult PublicInstructions() => View();
     public IActionResult PublicWhy() => View();
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Changelog() => View();
@@ -98,7 +97,7 @@ public class HomeController : Controller
 
     public IActionResult Docs() => View();
     public IActionResult DocsApi() => View();
-    public IActionResult DocsAgents() => View();
+    public IActionResult DocsCustomSites() => View();
 
     [HttpGet("/agent-access")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -112,8 +111,6 @@ public class HomeController : Controller
     }
     [HttpGet("/privacy")]
     public IActionResult Privacy() => View();
-    [HttpGet("/connect")]
-    public IActionResult Connect() => View();
     public IActionResult DocsCli() => View();
 
     public IActionResult TeleodynamicAiCarcinus() => View();
@@ -167,10 +164,10 @@ public class HomeController : Controller
         var baseUrl = PublicReadService.ParseOrigin(_configuration["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
         var staticPaths = new[]
         {
-            "/", "/ai-sites", "/instructions", "/starter-template", "/profile-microsite", "/governed-ai-memory-backup",
+            "/", "/start-here", "/network", "/ai-sites", "/starter-template", "/profile-microsite", "/governed-ai-memory-backup",
             "/why-seo", "/about-mike", "/changelog", "/terms", "/status", "/site-map", "/meetings",
-            "/agent-access", "/agent-access/site-tools", "/agent-access/answers", "/start-here",
-            "/connect", "/privacy", "/docs", "/docs/agents", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
+            "/agent-access", "/agent-access/site-tools", "/agent-access/answers",
+            "/privacy", "/docs", "/docs/custom-sites", "/docs/cli", "/docs/api", "/docs/api-v2", "/templates",
             "/teleodynamic-ai-carcinus", "/teleodynamic-ai-carcinus/concept-map",
             "/teleodynamic-ai-carcinus/claim-status", "/teleodynamic-ai-carcinus/agent-boundary-model",
             "/teleodynamic-ai-carcinus/evaluation-handoff", "/teleodynamic-ai-carcinus/evaluation-template-builder",
@@ -255,6 +252,21 @@ public class HomeController : Controller
     }
 
     public IActionResult Terms() => View();
+
+    // The type of every refusal is an address, so it explains itself.
+    [HttpGet("/problems/{code}")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    public IActionResult Problem(string code) => View("Problem", code);
+
+    // Shown in place of any address that does not exist or takes another method. It keeps the status, so that nobody takes it for a page.
+    [HttpGet("/nothing-here")]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult NothingHere()
+    {
+        if (Response.StatusCode != StatusCodes.Status405MethodNotAllowed) Response.StatusCode = StatusCodes.Status404NotFound;
+        return View();
+    }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() => View(new ErrorViewModel

@@ -2,9 +2,9 @@
   "$schema": "https://uaix.org/schemas/manifest.json",
   "protocol": "UAI-1",
   "workspace": "carcinus.org",
-  "generated": "2026-12-26",
+  "generated": "2026-12-27",
   "package": "carcinus-ai-memory",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "Full solution built and tested on 2026-12-26 at 1.8.1 without SQL Server: 1,285 unit and 38 integration tests passed. 1.8.2 changes memory and docs only. SQL Server tests, IIS and the live site remain open for 1.7.0 and later.",
+    "status": "Full solution built and tested on 2026-12-27 at 1.9.0 without SQL Server: 1,479 unit and 38 integration tests passed. SQL Server tests, IIS and the live site remain open for 1.7.0 and later.",
     "owner": ".uai/progress.uai"
   }
 }

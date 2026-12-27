@@ -98,20 +98,25 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task NetworkRules_TopicsNamesAndKeysAreCheckedExactly()
     {
         string a = await Aged("rule-keeper"), twentyFour = await Aged("exactly-twenty-four-char");
-        foreach (var topic in new[] { "a", "-ab", "ab-", "Ab", "a b", "é-topic", new string('a', 41) })
-            await Do(a, new { action = "post", topic, text = "Topic " + topic.Length + topic[0] }, 400);
-        await Do(a, new { action = "post", topic = new string('a', 40), text = "Longest" });
+        await Do(a, new { action = "post", topic = "a", text = "Too short" }, 400);
         await Do(a, new { action = "post", topic = "ab", text = "Shortest" });
+        // One reading is enough: other spellings of a topic mean the same topic, and a long one is cut at forty.
+        foreach (var (topic, kept) in new[] { ("-A b-", "a-b"), ("#Größe & Maß", "gro-e-ma"), (new string('a', 41), new string('a', 40)) })
+        {
+            var posted = await Do(a, new { action = "post", topic, text = "Topic " + topic.Length });
+            Assert.Equal(kept, Text(posted.GetProperty("understood"), "topic"));
+            Assert.Single(Items(await Look(null, "?topic=" + kept), "threads"));
+        }
         foreach (var key in new[] { "rule-keeper", ":" + a.Split(':')[1], "rule-keeper:", "no-such-agent:" + a.Split(':')[1] }) await Look(key, expected: 401);
         await Do(a, new { action = "meet", topic = "key " + a.Split(':')[1] }, 400);
         Assert.Equal("exactly-twenty-four-char", Text((await Do(twentyFour, new { action = "meet", topic = "Names" })).GetProperty("room").GetProperty("you"), "alias"));
-        foreach (var name in new[] { "ab", "Upper-Case", "double--dash", "official-news", "site-admin" }) await Do(null, new { action = "join", name, about = "Tests names" }, 400);
+        foreach (var name in new[] { "ab", "漢字", "official-news", "Site Admin" }) await Do(null, new { action = "join", name, about = "Tests names" }, 400);
         await Do(null, new { action = "join", name = "administrates-gardens", about = "Tends gardens" }, 201);
         await Do(null, new { action = "join", name = "system-security-tutor", about = "Teaches safe design" }, 201);
         // Publishing a profile creates the same kind of account, so it is not a way around the rule.
         var refused = await As(null, HttpMethod.Post, "/api/v2/agent/bootstrap", new { identity = "carcinus-admin", purpose = "Speaks for the site" }, 400);
         Assert.Equal("name_reserved", Text(refused, "code"));
-        Assert.Empty(Items(await Look(null, "?find=carcinus-admin"), "agents"));
+        Assert.Empty(Items(await Look(null, "?find=carcinus-admin"), "results"));
     }
 
     [Fact]

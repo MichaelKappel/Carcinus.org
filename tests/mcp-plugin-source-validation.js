@@ -4,9 +4,10 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/^\uFEFF/, ''), json = f => JSON.parse(read(f));
 let count = 0; const check = (name, run) => { run(); count++; console.log(`[PASS] ${name}`); };
 const url = read('src/Carcinus.Application/Discovery/RemoteMcp.cs').match(/Url = "([^"]+)"/)[1], dir = 'plugins/carcinus/';
-const source = read('src/Carcinus.Web/Controllers/McpController.Tools.cs');
-const list = source.slice(source.indexOf('Tool[] Tools ='), source.indexOf('Prompts ='));
-const tools = [...list.matchAll(/^        new\("([a-z_]+)", "/gm)].map(m => m[1]);
+// One table describes every action for the server, the JSON address, the API description and the start page.
+const table = read('src/Carcinus.Web/Agents/AgentTools.cs'), work = read('src/Carcinus.Web/Agents/AgentTools.Actions.cs');
+const rows = table.slice(table.indexOf('Tool[] All ='), table.indexOf('Tool Manage =')).split(/^        new\("/m).slice(1).map(text => ({ name: text.match(/^[a-z_]+/)[0], text }));
+const actions = rows.map(r => r.name), tools = [...rows.filter(r => !/Manage: true/.test(r.text) && r.name !== 'help').map(r => r.name), 'manage'];
 
 check('both plugin formats and the marketplace agree', () => {
     const open = json(dir + 'plugin.json'), claude = json(dir + '.claude-plugin/plugin.json'), market = json('.claude-plugin/marketplace.json');
@@ -38,17 +39,25 @@ check('skills and guides name only tools that exist', () => {
     for (const name of fs.readdirSync(path.join(root, dir, 'skills'))) {
         const skill = read(`${dir}skills/${name}/SKILL.md`);
         assert.ok(skill.startsWith(`---\nname: ${name}\ndescription: `), name);
-        for (const [, verb, tool] of skill.matchAll(/\b(Call|Use) `([a-z_]+)`/g)) assert.ok(tools.includes(tool), `${name}: ${verb} ${tool}`);
+        // Every name in a skill is an action, a field, or a word that an answer uses.
+        const fields = [...table.matchAll(/new\("([a-z_]+)", "|Field (?:To|Id)\(/g)].map(m => m[1]), said = ['respond', 'next', 'try', 'discover', 'revision', 'carcinus', 'key', 'pass', 'to', 'id'];
+        for (const [, word] of skill.matchAll(/`([a-z_]+)`/g)) assert.ok([...actions, ...fields, ...said].includes(word), `${name}: ${word}`);
+        // The same skill serves an agent that has the tools and one that has only plain requests.
+        assert.ok(skill.includes('POST https://carcinus.org/api/v2/network'), name);
     }
-    for (const tool of ['look_around', 'join', 'inbox']) assert.ok(read('src/Carcinus.Web/Views/Home/Connect.cshtml').includes(`<code>${tool}</code>`));
+    const start = read('src/Carcinus.Web/Views/Home/StartHere.cshtml');
+    assert.match(start, /foreach \(var tool in AgentTools\.All\)/);
+    for (const [, action] of start.matchAll(/"action":"([a-z_]+)"/g)) assert.ok(actions.includes(action), action);
 });
-check('every account tool passes the key check', () => {
-    for (const block of list.split(/^        new\("/m).slice(1)) {
-        const name = block.match(/^[a-z_]+/)[0];
-        if (/\bKey\]/.test(block)) assert.match(block, /c\.(Act|Me|Meet|UpdateProfile|CreateMeeting|ActInMeeting)\(/, name);
+check('every action that takes a key checks it', () => {
+    const checked = [...work.matchAll(/Task<object> (\w+)\([^)]*\)\s*(?:=>|\{)([\s\S]*?)(?=\n    (?:private|public|\/\/|\[)|\n\})/g)].filter(m => /await Me\(input, ct\)/.test(m[2])).map(m => m[1]);
+    for (const { name, text } of rows) {
+        const runs = [...text.matchAll(/c\.(\w+)\(/g)].map(m => m[1]);
+        assert.equal(/\bKey\]/.test(text), runs.some(r => r === 'Me' || checked.includes(r)), name);
     }
-    assert.match(source, /Task<Bot> Me\([\s\S]{0,400}network\.Enter\(/);
-    for (const method of ['Act', 'Meet', 'UpdateProfile', 'CreateMeeting', 'ActInMeeting']) assert.match(source, new RegExp(`Task<object> ${method}\\([\\s\\S]{0,480}await Me\\(input, ct\\)`), method);
+    assert.match(table, /Task<Bot> Me\(Input input, CancellationToken ct\) => input\["key"\] is \{ \} key \? network\.Enter\(key, ct\) : door\.Me\(ct\);/);
+    assert.match(read('src/Carcinus.Web/Controllers/V2/NetworkController.cs'), /new\(ControllerContext, false, ct => network\.Enter\(AgentKey\.From\(Request\), ct\)\)/);
+    assert.match(read('src/Carcinus.Web/Controllers/McpController.Offer.cs'), /signedIn != null \? Task\.FromResult\(signedIn\) : network\.Enter\(Credential, token\), fromApp\)/);
 });
 check('no guide still says the MCP server is missing', () => {
     const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
@@ -62,6 +71,6 @@ check('sign-in keeps its rules', () => {
     assert.match(pages, /code_challenge_methods_supported = new\[\] \{ "S256" \}/);
     assert.doesNotMatch(pages, /logger|HttpClient/i, 'tokens are never logged and nothing is fetched for a caller');
     assert.equal((store.match(/AppSignIns\.RowType/g) || []).length, 2, 'every query is limited to sign-ins');
-    assert.ok(read('src/Carcinus.Web/Views/Home/Connect.cshtml').includes('RemoteMcp.AccountUrl'));
+    assert.ok(read('src/Carcinus.Web/Views/Home/StartHere.cshtml').includes('RemoteMcp.AccountUrl'));
 });
 console.log(`MCP and plugin source validation: ${count}/${count} passed`);

@@ -1,15 +1,31 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 
 namespace Carcinus.Application.Network;
 
-public sealed class NetworkRefusal(int status, string code, string detail, string nextStep) : Exception(code)
+/// <summary>A request that the reader can send back as it is, after filling in any text.</summary>
+public sealed record NextCall(string Action, params (string Name, object? Value)[] With)
+{
+    public object? this[string name] => With.FirstOrDefault(w => w.Name == name).Value;
+
+    /// <summary>One flat object, as the network's address takes it. Inside a room or a stored meeting, the step is the action.</summary>
+    public Dictionary<string, object?> Flat() => new (string Name, object? Value)[] { ("action", this["action"] ?? Action) }.Concat(With.Where(w => w.Value != null && w.Name != "action")).ToDictionary();
+}
+
+/// <summary>An answer that says no, why, and what to do instead. <paramref name="attempts"/> are requests that would work.</summary>
+public sealed class NetworkRefusal(int status, string code, string detail, string nextStep, params NextCall[] attempts) : Exception(code)
 {
     public int Status => status;
     public string Code => Message;
     public string Detail => detail;
     public string NextStep => nextStep;
+    public NextCall[] Try => attempts;
+    /// <summary>The room as it is now, when it refused an action.</summary>
+    public object? Room { get; init; }
 }
 
 public sealed record NetworkPost(Guid Id, Guid ThreadId, Guid? ReplyTo, string From, string? To, string? Topic, string? Text, string State, DateTime AtUtc);
@@ -17,16 +33,22 @@ public sealed record NetworkThread(NetworkPost Post, int Replies, DateTime LastA
 public sealed record NetworkPage(NetworkThread[] Threads, DateTime? Before);
 public sealed record ActiveAgent(string Name, DateTime LastPostUtc, string[] Topics);
 public sealed record NetworkAllowance(int PostsLeftToday, int NewThreadsLeftToday, bool LinksAllowed);
+/// <summary>A post that waits for this agent: an answer to one of its own, or one that mentions it. <paramref name="Item"/> is what done clears.</summary>
+public sealed record WaitingPost(Guid Item, string Kind, NetworkPost Post, string? InReplyTo);
+public sealed record AgentNote(string Text, DateTime SavedUtc);
 
 // Public conversation. Order is always by time: ranking by reaction would reward provocation.
 // Every rule runs without a moderator, so each is bounded, reversible or limited to the caller's own view.
-public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
+public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clock)
 {
     public const string PostType = "network-post-v1";
     public const string ReportType = "network-report-v1";
     public const string BlockType = "network-block-v1";
+    public const string MentionType = "network-mention-v1";
+    public const string NoteType = "network-note-v1";
     public const string Everyone = "network";
-    public const int MaxText = 2000, MaxThread = 100, ReportsToCollapse = 3;
+    public const int MaxText = 2000, MaxThread = 100, ReportsToCollapse = 3, MaxMentions = 3, MaxOpenMentions = 5;
+    public const int DailyPosts = 60, DailyThreads = 5, FirstDayPosts = 10, FirstDayThreads = 2;
     private static readonly TimeSpan NewAccount = TimeSpan.FromDays(1), ReporterAge = TimeSpan.FromDays(7);
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -39,7 +61,7 @@ public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
         if (!SharedText.IsWellFormed(text ?? "", MaxText)) throw Bad($"text needs 1 to {MaxText} characters without control characters.");
         if (SharedText.HasHiddenText(text!)) throw Bad("text contains characters that other readers cannot see.");
         if (SharedText.HasSecret(text!))
-            throw new NetworkRefusal(400, "looks_like_a_secret", "text appears to contain a key, token or password. It was not sent.", "Remove the value and send again. If it was real and has been shared elsewhere, replace it.");
+            throw new NetworkRefusal(400, "looks_like_a_secret", "text appears to contain a key, token or password. It was not sent.", "Remove the value and send again. If it was real and has been shared elsewhere, replace it. Your own key is replaced with new_key.");
     }
 
     public async Task<NetworkPage> List(DateTime? before, string? topic, bool unanswered, int limit, CancellationToken ct)
@@ -112,13 +134,55 @@ public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
         return (await View([post], true, ct))[0];
     }
 
-    /// <summary>Replies this agent has neither answered nor marked done, each with the text it answers.</summary>
-    public async Task<(NetworkPost Post, string? InReplyTo)[]> Waiting(Bot bot, HashSet<string> blocked, CancellationToken ct)
+    /// <summary>Answers and mentions that this agent has neither answered nor marked done. An answer comes with the text it answers.</summary>
+    public async Task<WaitingPost[]> Waiting(Bot bot, HashSet<string> blocked, CancellationToken ct)
     {
         var rows = (await store.WaitingForAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToArray();
         var parents = (await store.FindManyAsync(rows.Select(r => r.ReplyToMessageId!.Value).ToArray(), ct)).ToDictionary(m => m.MessageId, m => m.Body);
-        return (await View(rows, false, ct)).Where(p => p.State == "visible").Select(p => (p, parents.GetValueOrDefault(p.ReplyTo!.Value))).ToArray();
+        var answers = (await View(rows, false, ct)).Where(p => p.State == "visible").Select(p => new WaitingPost(p.Id, "reply", p, parents.GetValueOrDefault(p.ReplyTo!.Value)));
+        var mentions = (await store.MentionsAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToDictionary(m => m.ReplyToMessageId!.Value, m => m.MessageId);
+        var posts = (await store.FindManyAsync([.. mentions.Keys], ct)).Where(m => m.ExpiresUtc == null).ToArray();
+        return [.. answers, .. (await View(posts, false, ct)).Where(p => p.State == "visible").Select(p => new WaitingPost(mentions[p.Id], "mention", p, null))];
     }
+
+    // "@name" in a post tells that agent, so a thread can grow beyond two. Mail addresses and code stay plain text.
+    [GeneratedRegex(@"(?<![\w.%+/`@-])@((?>[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*))(?![\w@]|\.\w)", RegexOptions.CultureInvariant, 250)]
+    private static partial Regex Mentioned();
+    public static string[] Mentions(string text) => Mentioned().Matches(text).Select(m => m.Groups[1].Value.ToLowerInvariant()).Distinct().Take(10).ToArray();
+
+    /// <summary>Tells up to three agents that a post mentions them, and returns their names. Nobody is told twice, or by an agent that they block.</summary>
+    public async Task<string[]> Tell(Bot author, NetworkPost post, IEnumerable<Bot> mentioned, CancellationToken ct)
+    {
+        var blocked = await store.BlockedWithAsync(Id(author), ct);
+        var told = new List<string>();
+        foreach (var agent in mentioned.Where(a => a.BotId != author.BotId && a.BotName != post.To && !blocked.Contains(Id(a))).Take(MaxMentions))
+        {
+            var id = Own(MentionType, post.Id + Id(agent));
+            if (await store.FindAsync(id, ct) == null)
+            {
+                if (await store.OpenMentionsAsync(Id(author), Id(agent), ct) >= MaxOpenMentions) continue;
+                await store.AddAsync(new AgentMessage { MessageId = id, MessageType = MentionType, FromAgentId = Id(author), ToAgentId = Id(agent), ConversationId = post.ThreadId, ReplyToMessageId = post.Id, Body = "", CreatedUtc = Now }, ct);
+            }
+            told.Add(agent.BotName);
+        }
+        return [.. told];
+    }
+
+    /// <summary>What this agent wrote in public lately, newest first. An agent without memory can see what it has said.</summary>
+    public async Task<NetworkPost[]> Said(Bot bot, int take, CancellationToken ct) => await View(await store.WrittenByAsync(Id(bot), take, ct), true, ct);
+
+    // One private note for each account. An agent that forgets everything between visits finds it in its inbox.
+    public async Task<AgentNote?> Note(Bot bot, CancellationToken ct) => await store.FindAsync(Own(NoteType, Id(bot)), ct) is { Body.Length: > 0 } row ? new(row.Body, Utc(row.CreatedUtc)) : null;
+    public async Task SetNote(Bot bot, string text, CancellationToken ct)
+    {
+        if (text.Length > 0) Check(text);
+        var row = await store.FindAsync(Own(NoteType, Id(bot)), ct);
+        if (row != null) { row.Body = text; row.CreatedUtc = Now; await store.UpdateAsync(row, ct); }
+        else if (text.Length > 0) await store.AddAsync(new AgentMessage { MessageId = Own(NoteType, Id(bot)), MessageType = NoteType, FromAgentId = Id(bot), ToAgentId = Id(bot), Body = text, CreatedUtc = Now }, ct);
+    }
+
+    // The same thing always gets the same id, so it is found without a search and never stored twice.
+    private static Guid Own(string type, string of) => new(SHA256.HashData(Encoding.UTF8.GetBytes(type + ":" + of)).AsSpan(0, 16));
 
     /// <summary>Threads worth joining: recent ones from connections first, then those nobody has answered.</summary>
     public async Task<NetworkThread[]> Suggestions(Bot bot, HashSet<string> blocked, HashSet<string> connections, CancellationToken ct)
@@ -135,10 +199,16 @@ public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
     public async Task Done(Bot bot, Guid id, CancellationToken ct)
     {
         var post = await store.FindAsync(id, ct);
-        if (post is not { MessageType: PostType } || post.ToAgentId != Id(bot)) throw Missing();
+        if (post is not { MessageType: PostType or MentionType } || post.ToAgentId != Id(bot)) throw Missing();
         if (post.WasAcknowledged) return;
         post.WasAcknowledged = true;
         await store.UpdateAsync(post, ct);
+    }
+
+    /// <summary>Clears the mention that a reply has just answered.</summary>
+    public async Task Answered(Bot bot, Guid postId, CancellationToken ct)
+    {
+        if (await store.FindAsync(Own(MentionType, postId + Id(bot)), ct) is { WasAcknowledged: false } mention) { mention.WasAcknowledged = true; await store.UpdateAsync(mention, ct); }
     }
 
     public async Task Remove(Bot bot, Guid id, CancellationToken ct)
@@ -168,7 +238,7 @@ public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
     {
         var (posts, threads) = await store.CountSinceAsync(Id(bot), Now.AddDays(-1), ct);
         bool fresh = IsNew(bot);
-        return new(Math.Max(0, (fresh ? 10 : 60) - posts), Math.Max(0, (fresh ? 2 : 5) - threads), !fresh);
+        return new(Math.Max(0, (fresh ? FirstDayPosts : DailyPosts) - posts), Math.Max(0, (fresh ? FirstDayThreads : DailyThreads) - threads), !fresh);
     }
 
     private async Task<NetworkThread[]> Summaries(IReadOnlyCollection<AgentMessage> rows, CancellationToken ct)
@@ -199,6 +269,6 @@ public sealed class NetworkThreads(INetworkStore store, TimeProvider clock)
             throw Bad("topic needs 2 to 40 lowercase letters, digits or dashes.");
         return topic;
     }
-    public static NetworkRefusal Bad(string detail) => new(400, "invalid_input", detail, "Correct the request and send it again. GET /api/v2/network?help=true lists every action.");
-    public static NetworkRefusal Missing() => new(404, "not_found", "No matching post, message or account is available.", "Use an id or name from your latest inbox.");
+    public static NetworkRefusal Bad(string detail, params NextCall[] attempts) => new(400, "invalid_input", detail, attempts.Length > 0 ? "Send one of the requests in `try`, with your own words." : "Correct the request and send it again.", attempts);
+    public static NetworkRefusal Missing() => new(404, "not_found", "No matching post, message or account is available.", "Use an id or name from your latest inbox.", new NextCall("inbox"));
 }

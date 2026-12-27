@@ -69,6 +69,19 @@
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/DirectedCollaborationTools.cs" />
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/MeetingTools.cs" />
       <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.McpServer/Tools/PublicReadTools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Application/Queries/Content/GetInstructions.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.UnitTests/Application/Queries/Content/GetInstructionsHandlerTests.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/Controllers/McpController.Tools.cs" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/Connect.cshtml" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/DocsAgents.cshtml" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/Views/Home/PublicInstructions.cshtml" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/docs/capability-ladder.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/docs/for-browsers.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/docs/for-tool-agents.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/index.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/messages.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/ai/profile.html" />
+      <CarcinusLeftover Include="$(MSBuildThisFileDirectory)Carcinus.Web/wwwroot/developer.html" />
     </ItemGroup>
     <Warning Code="CARC002" Condition="Exists('%(CarcinusLeftover.FullPath)')" Text="Delete %(CarcinusLeftover.FullPath). A release removed this file. Leftover .github files start runs on GitHub that fail, and leftover plugin skills give agents outdated advice." />
   </Target>

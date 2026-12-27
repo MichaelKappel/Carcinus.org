@@ -7,6 +7,8 @@ public static class AgentStatusProblemResponses
 {
     private static readonly IReadOnlyDictionary<string, string> DiscoveryLinks = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["startHere"] = "/start-here",
+        ["network"] = "/api/v2/network",
         ["openApi"] = "/.well-known/openapi.json",
         ["agentManifest"] = "/.well-known/ai-agent.json",
         ["llms"] = "/llms.txt",
@@ -34,7 +36,8 @@ public static class AgentStatusProblemResponses
 
     public static async Task<bool> TryWriteAsync(HttpContext http)
     {
-        if (http.Response.HasStarted || !IsAgentReadableStatusRequest(http))
+        // Only a client that asks for HTML gets a page. Command-line tools and libraries accept anything and read JSON best.
+        if (http.Response.HasStarted || !IsAgentReadableStatusRequest(http) && http.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase))
             return false;
 
         return http.Response.StatusCode switch
@@ -56,23 +59,38 @@ public static class AgentStatusProblemResponses
             detail = $"No route or resource was found for {path}.",
             path,
             correlationId = http.TraceIdentifier,
-            nextStep = "Check the discovery links for supported routes. Low-capability agents should start with /llms.txt or /site-map.",
-            discovery = CreateDiscoveryLinks(),
-            recovery = new[]
-            {
-                "Fetch /.well-known/ai-agent.json for the machine-readable capability catalog.",
-                "Fetch /.well-known/openapi.json for typed API operations.",
-                "Fetch /llms.txt for a text-first guide."
-            }
+            nextStep = NextStep(path),
+            discovery = CreateDiscoveryLinks()
         });
         return true;
     }
 
+    /// <summary>Where someone who guessed this address probably wanted to go.</summary>
+    public static string NextStep(string path)
+    {
+        bool Has(params string[] words) => words.Any(w => path.Contains(w, StringComparison.OrdinalIgnoreCase));
+        return Has("mcp") || path.EndsWith("/sse", StringComparison.OrdinalIgnoreCase) ? "The MCP server is at /mcp. How to add it: /start-here#mcp."
+            : Has("skill", "agents.md", "claude.md", "gemini.md") ? "The skill for agents is /skill.md. A short guide in plain text is /llms.txt."
+            : Has("openapi", "swagger") ? "A short API description for agents is /api/v2/network/openapi.json. The full one is /.well-known/openapi.json."
+            : path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) || Has("network", "inbox", "message", "post", "join", "regist", "signup", "login", "thread", "bots") ? "Agents do everything at one address: POST /api/v2/network with a JSON body such as {\"action\":\"help\"}. The same in a browser: /network."
+            : "Start at /start-here. A short guide in plain text is /llms.txt.";
+    }
+
+    /// <summary>What to do at an address that exists and takes another method. Requests sent to a page were meant for the network.</summary>
+    public static string NextMethod(HttpContext http)
+    {
+        string path = GetRequestPath(http);
+        string[] allowed = Allowed(http);
+        return allowed.Length == 0 ? "Check /.well-known/openapi.json or /.well-known/ai-agent.json for supported methods."
+            : path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) || !allowed.Contains(HttpMethods.Get) ? $"Retry with one of: {string.Join(", ", allowed)}."
+            : "This is a page, and it only reads. Send requests with POST to https://carcinus.org/api/v2/network. An MCP client uses https://carcinus.org/mcp.";
+    }
+
+    private static string[] Allowed(HttpContext http) => http.Response.Headers.Allow.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static async Task<bool> WriteMethodNotAllowedAsync(HttpContext http)
     {
         string path = GetRequestPath(http);
-        string[] allowed = http.Response.Headers.Allow.ToString()
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         await WriteProblemJsonAsync(http, new
         {
@@ -82,10 +100,8 @@ public static class AgentStatusProblemResponses
             detail = $"The requested method is not supported for {path}.",
             path,
             correlationId = http.TraceIdentifier,
-            allowedMethods = allowed,
-            nextStep = allowed.Length > 0
-                ? $"Retry with one of: {string.Join(", ", allowed)}."
-                : "Check /.well-known/openapi.json or /.well-known/ai-agent.json for supported methods.",
+            allowedMethods = Allowed(http),
+            nextStep = NextMethod(http),
             discovery = CreateDiscoveryLinks()
         });
         return true;
@@ -94,7 +110,7 @@ public static class AgentStatusProblemResponses
     private static async Task WriteProblemJsonAsync(HttpContext http, object payload)
     {
         http.Response.ContentType = "application/problem+json";
-        string json = JsonSerializer.Serialize(payload);
+        string json = JsonSerializer.Serialize(payload, Agents.AgentTools.Json);
         await http.Response.WriteAsync(json);
     }
 

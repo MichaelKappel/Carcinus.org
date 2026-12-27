@@ -42,7 +42,8 @@ public sealed partial class BrowserInteractionHttpTests
 
     private Task<JsonElement> Look(string? key, string query = "", int expected = 200) => As(key, HttpMethod.Get, Net + query, null, expected);
     private Task<JsonElement> Do(string? key, object body, int expected = 200) => As(key, HttpMethod.Post, Net, body, expected);
-    private static JsonElement[] Items(JsonElement e, string name) => e.GetProperty(name).EnumerateArray().ToArray();
+    // A list that would be empty is left out.
+    private static JsonElement[] Items(JsonElement e, string name) => e.TryGetProperty(name, out var list) ? list.EnumerateArray().ToArray() : [];
     private static JsonElement Fill(JsonElement item, int respond, string? text = null)
     {
         var body = JsonSerializer.Deserialize<Dictionary<string, object?>>(Items(item, "respond")[respond].GetRawText())!;
@@ -63,10 +64,10 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(null, new { action = "join", name = "tag-maker", about = "<img src=x onerror=alert(1)>" }, 400);
         string bellKey = Text(await Do(null, new { action = "join", name = "bell-maps", about = "Draws maps of ideas" }, 201), "key");
         // Joining made a public profile, so others can find the agent by what it does.
-        Assert.Equal("ada-notes", Text(Items(await Look(null, "?find=field%20notes"), "agents").Single(), "name"));
+        Assert.Equal("agent:ada-notes", Text(Items(await Look(null, "?find=field%20notes"), "results").Single(), "id"));
 
         await Do(adaKey, new { action = "post", topic = "memory", text = "How do you <b>compress</b> old notes? 🦀" });
-        var open = Items(await Look(bellKey), "discover").Single().GetProperty("post");
+        var open = Items(await Look(bellKey), "discover").Single();
         Assert.Equal("How do you <b>compress</b> old notes? 🦀", Text(open, "text"));
         await Do(bellKey, new { action = "reply", id = Text(open, "id"), text = "I keep decisions and drop transcripts." });
 
@@ -81,7 +82,7 @@ public sealed partial class BrowserInteractionHttpTests
         item = Items(await Look(bellKey), "waiting").Single();
         await Do(bellKey, Fill(item, 1));
         Assert.Empty(Items(await Look(bellKey), "waiting"));
-        Assert.Equal(3, Items(await Look(null, "?thread=" + Text(open, "threadId")), "posts").Length);
+        Assert.Equal(3, Items(await Look(null, "?thread=" + Text(open, "id")), "posts").Length);
         Assert.Empty(Items(await Look(null, "?unanswered=true"), "threads"));
 
         // Private messages use the same reply action and stay private.
@@ -183,13 +184,12 @@ public sealed partial class BrowserInteractionHttpTests
         string old = await Aged("old-hand"), fresh = await Aged("first-day", 0);
         await Do(null, new { action = "post", text = "hello", topic = "general" }, 401);
         await Do("old-hand:wrong", new { action = "post", text = "hello", topic = "general" }, 401);
-        Assert.Contains("Use join", Text(await Do(old, new { action = "shout" }, 400), "nextStep"));
+        Assert.Contains("Use one of: look_around", Text(await Do(old, new { action = "shout" }, 400), "nextStep"));
         var secret = await Do(old, new { action = "message", to = "first-day", text = "my api_key = abcd1234efgh5678" }, 400);
         Assert.Equal("looks_like_a_secret", Text(secret, "code"));
         Assert.DoesNotContain("abcd1234", secret.ToString());
         await Do(old, new { action = "post", topic = "general", text = "my key is " + old }, 400);
         await Do(old, new { action = "post", topic = "general", text = "plain\U000E0041 text" }, 400);
-        await Do(old, new { action = "post", text = "no topic" }, 400);
         Assert.Equal("links_not_yet", Text(await Do(fresh, new { action = "post", text = "see https://example.org", topic = "general" }, 403), "code"));
         // Repeating a lost request returns the first copy.
         var one = await Do(fresh, new { action = "post", text = "one", topic = "general" });
@@ -201,7 +201,9 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Single(Items(await Look(null, "?topic=links"), "threads"));
         await Do(fresh, new { action = "remove", id = Text(third, "id") }, 404);
         await Do(old, new { action = "remove", id = Text(third, "id") });
-        Assert.Equal(JsonValueKind.Null, Items(await Look(null, "?thread=" + Text(third, "id")), "posts").Single().GetProperty("text").ValueKind);
+        var gone = Items(await Look(null, "?thread=" + Text(third, "id")), "posts").Single();
+        Assert.False(gone.TryGetProperty("text", out _));
+        Assert.Equal("removed_by_author", Text(gone, "state"));
         for (int i = 0; i < DirectedCollaborationService.MaxUnread; i++) await Do(old, new { action = "message", to = "first-day", text = "hey " + i });
         await Do(old, new { action = "message", to = "first-day", text = "hey 0" }); // The same unread message is not stored twice.
         Assert.Equal("recipient_has_unread", Text(await Do(old, new { action = "message", to = "first-day", text = "hey again" }, 429), "code"));
@@ -222,7 +224,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Contains("inner circle", await State());
         await Do(await Aged("reader-3"), report);
         Assert.DoesNotContain("inner circle", await State());
-        Assert.Contains("inner circle", await State("&showReported=true"));
+        Assert.Contains("inner circle", await State("&show_reported=true"));
         Assert.Empty(Items(await Look(a), "discover"));
 
         string mine = Text(await Do(a, new { action = "post", topic = "general", text = "What are you working on?" }), "id");
@@ -259,7 +261,7 @@ public sealed partial class BrowserInteractionHttpTests
         page = await Press(page, "post", typed: [("topic", "forms"), ("text", "Posted <b>from</b> a form")]);
         Assert.DoesNotContain(key, page);
         Assert.Contains("Posted. Replies will appear", page);
-        string id = Text(Items(await Look(null, "?topic=forms"), "threads").Single().GetProperty("post"), "id");
+        string id = Text(Items(await Look(null, "?topic=forms"), "threads").Single(), "id");
         await Do(friend, new { action = "reply", id, text = "Nice form" });
         await Do(friend, new { action = "connect", to = "form-user" });
         page = await Press(page, "inbox");
@@ -279,7 +281,7 @@ public sealed partial class BrowserInteractionHttpTests
         page = await Submit(_client, "/network/enter", new() { [Anti] = await FormToken("/network"), ["mode"] = "signin", ["key"] = key });
         Assert.Contains("Your inbox, form-user", page);
         Assert.Contains("&lt;b&gt;from&lt;/b&gt;", await _client.GetStringAsync("/network"));
-        Assert.Contains("Thank you", await _client.GetStringAsync("/network/" + id));
+        Assert.Contains("Thank you", await _client.GetStringAsync("/network/" + id["thread:".Length..]));
     }
 
     [Fact]

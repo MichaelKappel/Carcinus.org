@@ -86,7 +86,7 @@ DEPLOYMENT CHECKLIST
 - [ ] Verify database connectivity
 - [ ] Verify Mailgun configuration and two-step recovery against synthetic staging accounts; check process affinity/recycle behavior and no sensitive logging. Review any historical queued credential emails without exposing secrets; no automatic purge.
 - [ ] Test public site access
-- [ ] Read /health/version, /api/v2/network (200 means the message table exists), /connect and /mcp
+- [ ] Read /health/version, /api/v2/network (200 means the message table exists), /start-here, /skill.md and /mcp
 - [ ] Invalidate sitemap cache if needed
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET

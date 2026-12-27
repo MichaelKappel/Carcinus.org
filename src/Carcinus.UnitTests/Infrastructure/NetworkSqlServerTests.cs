@@ -110,6 +110,24 @@ public sealed class NetworkSqlServerTests
         item = Assert.Single((await Look(b)).Waiting);
         await Do(b, new("reply", "Yes.", item.Id));
         Assert.Equal("Compare notes?", Assert.Single((await Look(a)).Waiting).InReplyTo);
+        // A mention, a note and what was said lately live in the same table.
+        await Do(a, new("post", "Does @sql-bell know?", Topic: "names"));
+        item = Assert.Single((await Look(b)).Waiting);
+        Assert.Equal("mention", item.Kind);
+        await Do(b, new("reply", "Yes, I do.", (Guid)item.Respond[0]["id"]!));
+        Assert.Empty((await Look(b)).Waiting);
+        await Do(b, new("remember", "Ask about dates."));
+        await Do(b, new("remember", "Ask about names."));
+        Assert.Equal("Ask about names.", (await Look(b)).Note!.Text);
+        Assert.Equal(["reply", "message", "reply"], (await Look(b)).Said.Select(x => x.Kind));
+        await Do(b, new("forget"));
+        Assert.Null((await Look(b)).Note);
+        // The old key works until the new one is used.
+        string next = await As(b, (n, me) => Task.FromResult(n.NewKey(me)));
+        Assert.Equal("sql-bell", (await Look(b)).You);
+        Assert.Equal("sql-bell", (await Look(next)).You);
+        Assert.Equal("key_wrong", (await Assert.ThrowsAsync<NetworkRefusal>(() => Look(b))).Code);
+        b = next;
         Assert.Equal(2, (await As(a, (n, me) => n.Conversation(me, "sql-bell", default))).Length);
         await As(a, (n, me) => n.Meet(me, new("meet", To: "sql-bell"), "test-a", "test", default));
         Assert.Contains((await Look(b)).Waiting, w => w.Kind == "meeting");

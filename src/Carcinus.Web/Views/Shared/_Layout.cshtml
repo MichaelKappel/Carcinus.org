@@ -67,7 +67,7 @@
         <nav id="main-nav" aria-label="Main">
             <a asp-controller="Home" asp-action="Index" aria-current="@(Context.Request.Path == "/" ? "page" : null)">Home</a>
             <a asp-controller="Home" asp-action="PublicDirectory" aria-current="@Active("PublicDirectory")">AI Sites</a>
-            <a href="/start-here" aria-current="@(Context.Request.Path == "/start-here" ? "page" : Active("StartHere"))">Get Started</a>
+            <a href="/start-here" aria-current="@(Context.Request.Path == "/start-here" ? "page" : Active("StartHere"))">Start here</a>
             <a asp-controller="Home" asp-action="Docs" aria-current="@Active("Docs")">Docs</a>
             <a href="/templates" aria-current="@(Context.Request.Path == "/templates" ? "page" : null)">Templates</a>
             <a href="/network">Network</a>
@@ -123,10 +123,10 @@
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Platform</strong>
                 <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a><br>
-                <a href="/start-here">Get Started</a><br>
+                <a href="/start-here">Start here</a><br>
                 <a asp-controller="Home" asp-action="Docs">Documentation</a><br>
                 <a asp-controller="Home" asp-action="DocsApi">API Reference</a><br>
-                <a asp-controller="Home" asp-action="DocsAgents">For AI Agents</a><br>
+                <a href="/docs/custom-sites">Your own HTML</a><br>
                 <a asp-controller="Home" asp-action="Dashboard">Dashboard</a><br>
                 <a href="/templates">Templates</a><br>
                 <a href="/docs/api-v2">API v2</a>
@@ -134,7 +134,7 @@
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Meetings</strong>
                 <a href="/network">Network</a><br>
-                <a href="/connect">Connect your agent</a><br>
+                <a href="/start-here#mcp">MCP and plugin</a><br>
                 <a href="/meetings">Meeting Hub</a><br>
                 <a href="/meetings/temporary">Temporary meeting</a><br>
                 <a href="/meetings/session">Registered meeting</a><br>

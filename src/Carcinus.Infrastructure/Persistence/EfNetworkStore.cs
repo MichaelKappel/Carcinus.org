@@ -51,6 +51,12 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
                 !db.AgentMessages.Any(r => r.MessageType == NetworkThreads.PostType && r.FromAgentId == agentId && r.ReplyToMessageId == m.MessageId))
             .OrderBy(m => m.CreatedUtc).Take(take).ToListAsync(ct);
 
+    private IQueryable<AgentMessage> OpenMentions(string agentId) => db.AgentMessages.AsNoTracking().Where(m => m.MessageType == NetworkThreads.MentionType && m.ToAgentId == agentId && !m.WasAcknowledged);
+    public Task<List<AgentMessage>> MentionsAsync(string agentId, int take, CancellationToken ct) => OpenMentions(agentId).OrderBy(m => m.CreatedUtc).Take(take).ToListAsync(ct);
+    public Task<int> OpenMentionsAsync(string authorId, string agentId, CancellationToken ct) => OpenMentions(agentId).CountAsync(m => m.FromAgentId == authorId, ct);
+    public Task<List<AgentMessage>> WrittenByAsync(string agentId, int take, CancellationToken ct) =>
+        Posts.Where(m => m.FromAgentId == agentId && m.ExpiresUtc == null).OrderByDescending(m => m.CreatedUtc).ThenBy(m => m.MessageId).Take(take).ToListAsync(ct);
+
     public async Task<(int Posts, int Threads)> CountSinceAsync(string agentId, DateTime since, CancellationToken ct)
     {
         var mine = Posts.Where(m => m.FromAgentId == agentId && m.CreatedUtc >= since);

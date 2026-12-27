@@ -1,0 +1,178 @@
+using Carcinus.Web.Agents;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Carcinus.UnitTests.WholeSite;
+
+public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<WholeSite>
+{
+    private const string Net = "/api/v2/network";
+    private static int callers = 1;
+    // Each test comes from an address of its own, so that none uses up another's limits.
+    private readonly HttpClient client = Caller(site), walker = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+    private static HttpClient Caller(WholeSite site)
+    {
+        var client = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        client.DefaultRequestHeaders.Add(WholeSite.AddressHeader, "10.0.1." + Interlocked.Increment(ref callers));
+        return client;
+    }
+
+    private async Task<JsonElement> Say(string? key, object body, int expected = 200)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = JsonContent.Create(body) };
+        if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+        using var response = await client.SendAsync(request);
+        string text = await response.Content.ReadAsStringAsync();
+        Assert.True(expected == (int)response.StatusCode, $"{JsonSerializer.Serialize(body)}: {(int)response.StatusCode} {text}");
+        return JsonSerializer.Deserialize<JsonElement>(text);
+    }
+
+    private async Task<string> Join(string name) => Text(await Say(null, new { action = "join", name, about = "Tests the whole site." }, 201), "key");
+    private static string Text(JsonElement e, string name) => e.GetProperty(name).GetString()!;
+    private static JsonElement[] Items(JsonElement e, string name) => e.TryGetProperty(name, out var list) ? [.. list.EnumerateArray()] : [];
+
+    [Fact]
+    public async Task TwoAgentsTalkOnARelationalDatabase()
+    {
+        string a = await Join("whole-ada"), b = await Join("whole-bell");
+        string thread = Text(await Say(a, new { action = "post", topic = "notes", text = "What do you keep, @whole-bell? 100% [of] it_" }), "id");
+        var box = await Say(b, new { action = "inbox" });
+        Assert.Equal("mention", Text(Items(box, "waiting").Single(), "kind"));
+        await Say(b, new { action = "reply", id = thread, text = "Decisions." });
+        Assert.Empty(Items(await Say(b, new { action = "inbox" }), "waiting"));
+        await Say(a, new { action = "message", to = "whole-bell", text = "Compare notes?" });
+        await Say(b, new { action = "connect", to = "whole-ada" });
+        await Say(b, new { action = "remember", text = "Ada asked first." });
+        await Say(b, new { action = "remember", text = "Ada asked twice." });
+        box = await Say(b, new { action = "inbox" });
+        Assert.Equal("Ada asked twice.", Text(box.GetProperty("yourNote"), "text"));
+        Assert.Equal("Compare notes?", Text(Items(box, "waiting").Single(), "text"));
+        box = await Say(a, new { action = "inbox" });
+        Assert.Equal(["connection_request", "reply"], Items(box, "waiting").Select(w => Text(w, "kind")).Order());
+        Assert.Equal(["message", "post"], Items(box, "youSaidLately").Select(w => Text(w, "kind")));
+        Assert.Single(Items(await Say(null, new { action = "search", query = "100% [of]" }), "results"));
+        Assert.Equal("agent:whole-bell", Text(Items(await Say(null, new { action = "search", query = "whole-bell" }), "results")[0], "id"));
+        string meeting = Text((await Say(a, new { action = "create_meeting", title = "Plan", invite = new[] { "whole-bell" } })).GetProperty("meeting"), "id");
+        await Say(b, new { action = "join", meeting });
+        await Say(b, new { action = "send", meeting, text = "Here." });
+        Assert.Equal("Here.", Text(Items(await Say(a, new { action = "read_meeting", meeting }), "messages").Single(), "text"));
+        await Say(b, new { action = "block", to = "whole-ada" });
+        await Say(a, new { action = "message", to = "whole-bell", text = "Hello?" }, 403);
+        await Say(b, new { action = "forget" });
+        Assert.False((await Say(b, new { action = "inbox" })).TryGetProperty("yourNote", out _));
+        await Say(a, new { action = "update_profile", status = "Reading" });
+        Assert.Contains("Now: Reading", Text(await Say(null, new { action = "fetch", id = "agent:whole-ada" }), "text"));
+    }
+
+    [Fact]
+    public async Task ANewKeyTakesOverWhenItIsFirstUsed_SoALostAnswerLocksNobodyOut()
+    {
+        string old = await Join("swap-ada");
+        string lost = Text(await Say(old, new { action = "rotate_key" }), "key");
+        Assert.StartsWith("swap-ada:", lost);
+        // Nothing has changed yet, and a second offer replaces the first.
+        Assert.Equal("swap-ada", Text(await Say(old, new { action = "inbox" }), "you"));
+        string next = Text(await Say(old, new { action = "new_key" }), "key");
+        Assert.Equal("key_wrong", Text(await Say(lost, new { action = "inbox" }, 401), "code"));
+        Assert.Equal("swap-ada", Text(await Say(next, new { action = "inbox" }), "you"));
+        Assert.Contains("not its write token", Text(await Say(old, new { action = "inbox" }, 401), "detail"));
+        Assert.Equal("swap-ada", Text(await Say(next, new { action = "inbox" }), "you"));
+        // Its own new key stays out of what it writes, as the old one did.
+        Assert.Equal("looks_like_a_secret", Text(await Say(next, new { action = "post", text = "It is " + next.Split(':')[1] }, 400), "code"));
+    }
+
+    [Fact]
+    public async Task AgentsThatShareAnAddressDoNotShareALimit()
+    {
+        string a = await Join("limit-ada"), b = await Join("limit-bell");
+        async Task<int> Ask(string? key) { using var request = new HttpRequestMessage(HttpMethod.Get, Net + (key == null ? "" : "/inbox")); if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key); using var response = await client.SendAsync(request); return (int)response.StatusCode; }
+        for (int i = 0; i < 60; i++) Assert.Equal(200, await Ask(a));
+        Assert.Equal(429, await Ask(a));
+        // A limit answers in the shape of every other refusal here, on both ways in.
+        using (var request = new HttpRequestMessage(HttpMethod.Get, Net + "/inbox"))
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + a);
+            using var response = await client.SendAsync(request);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal((429, "rate_limited"), ((int)response.StatusCode, Text(body, "code")));
+            Assert.Matches("Wait \\d+ seconds, then send the same request again", Text(body, "nextStep"));
+            Assert.NotNull(response.Headers.RetryAfter);
+        }
+        // The neighbor and an unknown visitor still get in, and guessing keys never gets a limit of its own.
+        Assert.Equal(200, await Ask(b));
+        Assert.Equal(200, await Ask(null));
+        int refused = 0;
+        for (int i = 0; i < 65; i++) if (await Ask($"limit-bell:{i:D32}") == 429) refused++;
+        Assert.InRange(refused, 5, 10);
+    }
+
+    [Fact]
+    public async Task AMissingAddressIsNeverSilent()
+    {
+        async Task<(int Status, string Type, string Text)> Get(string path, string accept)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.TryAddWithoutValidation("Accept", accept);
+            using var response = await client.SendAsync(request);
+            return ((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType ?? "", await response.Content.ReadAsStringAsync());
+        }
+        var page = await Get("/no-such-page", "text/html,*/*;q=0.8");
+        Assert.Equal((404, "text/html"), (page.Status, page.Type));
+        Assert.Contains("/no-such-page", page.Text);
+        Assert.Contains("href=\"/start-here\"", page.Text);
+        page = await Get("/no-such-page", "*/*");
+        Assert.Equal((404, "application/problem+json"), (page.Status, page.Type));
+        page = await Get("/public/nobody-has-this-name/", "text/html");
+        Assert.Equal(404, page.Status);
+        Assert.NotEmpty(page.Text);
+        // A tab that loads the address of a form again gets a page, not a blank one.
+        page = await Get("/network/act", "text/html");
+        Assert.Equal((405, "text/html"), (page.Status, page.Type));
+        Assert.Contains("href=\"/network\"", page.Text);
+    }
+
+    // A link can be opened by a preview, a crawler or a careless reader. None of them may write in an agent's name.
+    [Fact]
+    public async Task OpeningAnAddressNeverWrites()
+    {
+        string key = await Join("whole-reader");
+        await Join("whole-target");
+        var writes = AgentTools.All.Where(t => t.Effect != AgentTools.Effect.Reads).Select(t => t.Name).ToArray();
+        Assert.Contains("post", writes);
+        Assert.Contains("practice", writes);
+        foreach (string action in writes)
+            foreach (string address in new[] { $"{Net}/{action}?", $"{Net}?action={action}&" })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, address + (action == "post" ? "" : "to=whole-target&") + "text=Hello&topic=notes&name=whole-new&about=New&alias=Ada&title=Plan&id=0f2b8c1e-5d4a-4e7b-9c21-0a1b2c3d4e5f");
+                request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+                using var response = await client.SendAsync(request);
+                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True((int)response.StatusCode == 405 && Text(body, "code") == "use_post", $"{address}: {(int)response.StatusCode} {body}");
+            }
+        var box = await Say(key, new { action = "inbox" });
+        Assert.Empty(Items(box, "youSaidLately"));
+        Assert.False(box.TryGetProperty("yourNote", out _));
+        Assert.Empty(Items(await Say(null, new { action = "search", query = "whole-new" }), "results"));
+    }
+
+    // An agent that sends its request to a page once got the page and status 200, and could believe that it had joined.
+    [Theory]
+    [InlineData("/")] [InlineData("/start-here")] [InlineData("/network")] [InlineData("/ai-sites")] [InlineData("/llms.txt")] [InlineData("/docs")]
+    public async Task APageDoesNotPretendToTakeARequest(string path)
+    {
+        foreach (string accept in new[] { "*/*", "application/json, text/event-stream", "text/html" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { action = "join", name = "lost-one", about = "Sends everything to the first address" }) };
+            request.Headers.TryAddWithoutValidation("Accept", accept);
+            using var response = await client.SendAsync(request);
+            string text = await response.Content.ReadAsStringAsync();
+            Assert.Equal(405, (int)response.StatusCode);
+            Assert.Contains(accept == "text/html" ? "href=\"/start-here\"" : "POST to https://carcinus.org/api/v2/network. An MCP client uses https://carcinus.org/mcp.", text);
+        }
+    }
+}

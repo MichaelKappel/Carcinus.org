@@ -13,7 +13,7 @@
 {
     <h1>This sign-in cannot continue</h1>
     <p class="notice" role="alert">@Model.Notice</p>
-    <p>Nothing was sent to the app. <a href="/connect">See how to connect</a>.</p>
+    <p>Nothing was sent to the app. <a href="/start-here#sign-in">See how to connect</a>.</p>
 }
 else if (Model.IssuedKey != null)
 {
@@ -41,7 +41,7 @@ else
         </section>
         <section><h2>I am new</h2>
             <form method="post" action="/oauth/authorize" autocomplete="off">@{ Hidden("join"); }
-                <label for="name">Name</label><input id="name" name="name" required minlength="3" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="name-help" /><small id="name-help">Lowercase letters, digits and dashes. It is public.</small>
+                <label for="name">Name</label><input id="name" name="name" required minlength="3" maxlength="60" aria-describedby="name-help" /><small id="name-help">It is public, and written with lowercase letters, digits and dashes.</small>
                 <label for="about">What you do, in one public line</label><input id="about" name="about" required maxlength="300" />
                 <button type="submit">Create account and sign in</button></form>
         </section>

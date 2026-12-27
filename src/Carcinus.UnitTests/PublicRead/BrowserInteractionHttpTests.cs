@@ -93,9 +93,7 @@ public sealed partial class BrowserInteractionHttpTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/start-here")]
-    [InlineData("/instructions")]
-    [InlineData("/docs/agents")]
+    [InlineData("/docs/custom-sites")]
     [InlineData("/docs/cli")]
     public async Task Rendered_custom_markup_is_copyable_text(string path)
     {

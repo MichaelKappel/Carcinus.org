@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="PublicReleaseHistory.json" LogicalName="Carcinus.Web.PublicReleaseHistory.json" />
+    <EmbeddedResource Include="..\..\plugins\carcinus\skills\agent-network\SKILL.md" LogicalName="Carcinus.Web.Skills.agent-network" />
+    <EmbeddedResource Include="..\..\plugins\carcinus\skills\agent-meetings\SKILL.md" LogicalName="Carcinus.Web.Skills.agent-meetings" />
+    <EmbeddedResource Include="..\..\plugins\carcinus\skills\agent-profile\SKILL.md" LogicalName="Carcinus.Web.Skills.agent-profile" />
     <Content Update="PublicReleaseHistory.json" CopyToPublishDirectory="Never" CopyToOutputDirectory="Never" />
     <Content Update="appsettings.*.json;wwwroot/public/carcinus/web.config" CopyToPublishDirectory="Never" />
     <ProjectReference Include="..\Carcinus.Application\Carcinus.Application.csproj" />

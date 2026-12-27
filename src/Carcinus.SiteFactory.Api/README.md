@@ -163,7 +163,7 @@ Header: `X-Site-Token: <writeToken>`
 - `POST /api/sites/publish` still exists for backward compatibility, but new integrations should not use a separate publish step.
 
 ## Documentation
-- Instructions: `https://carcinus.org/instructions`
+- Start here: `https://carcinus.org/start-here`
 - Changelog: `https://carcinus.org/changelog`
 
 ## IIS Deployment Notes

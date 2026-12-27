@@ -1,40 +1,32 @@
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Carcinus.Application.Discovery;
-using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.Security;
+using Carcinus.Application.Network;
+using Carcinus.Web.Agents;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers;
 
 // Model Context Protocol over Streamable HTTP: one POST in, one JSON answer out, nothing remembered between calls.
 // Serves revision 2026-07-28, and the handshake of the revisions before it, which many clients still speak.
-// McpController.Tools.cs holds the tools. They call the same services as the JSON API and add no rules of their own.
+// McpController.Offer.cs holds what it offers. The tools are AgentTools, the same ones that the JSON address uses.
 [Route("mcp")]
 [Route("mcp/account")]
 [ApiExplorerSettings(IgnoreApi = true)]
 [RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed partial class McpController(AgentNetwork network, NetworkThreads threads, TemporaryMeetings rooms, PublicReadService profiles,
-    MeetingService meetings, AppSignIns signIns, PublicReadOrigin origin, ILogger<McpController> logger) : ControllerBase
+public sealed partial class McpController(AgentTools tools, AgentNetwork network, AppSignIns signIns, Presence presence, PublicReadOrigin origin, ILogger<McpController> logger) : ControllerBase
 {
     private const string Current = RemoteMcp.Current;
     private static readonly string[] Handshake = RemoteMcp.Handshake;
     private const string Meta = "io.modelcontextprotocol/";
     private const int MaxBatch = 10;
-
-    // Agents read this text, so it stays readable: only what JSON itself requires is escaped.
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
 
     private sealed class RpcError(int code, string message, int status = 400, object? data = null) : Exception(message)
     {
@@ -47,9 +39,9 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
     [HttpGet, HttpDelete]
     public IActionResult NotAPage()
     {
-        if (HttpMethods.IsGet(Request.Method) && Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)) return Redirect("/connect");
+        if (HttpMethods.IsGet(Request.Method) && Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)) return Redirect("/start-here#mcp");
         Response.Headers.Allow = "POST";
-        return Answer(405, new { error = "This is an MCP server. Send POST with a JSON-RPC message.", guide = "/connect", withoutMcp = "/api/v2/network" });
+        return Answer(405, new { error = "This is an MCP server. Send POST with a JSON-RPC message.", guide = "/start-here", withoutMcp = "/api/v2/network" });
     }
 
     [HttpPost]
@@ -90,16 +82,17 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
     private Bot? signedIn;
     private string Audience => origin.Value.GetLeftPart(UriPartial.Authority) + (NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path);
     private bool NeedsSignIn => Request.Path.StartsWithSegments(RemoteMcp.AccountPath, StringComparison.OrdinalIgnoreCase);
-    private string? Bearer => Request.Headers.Authorization.ToString() is var h && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) && h[7..].Trim() is { Length: > 0 } token ? token : null;
+    private string? Credential => AgentKey.From(Request);
+    private bool fromApp;
 
     // A 401 makes an app sign in, or renew a sign-in that has run out. The open address sends one only for an app's own token,
     // because an agent with a wrong key can still look around, and needs advice rather than a sign-in page.
     private async Task<IActionResult?> Unknown(CancellationToken ct)
     {
-        string? token = Bearer;
-        bool fromApp = token?.StartsWith(AppSignIns.AccessPrefix, StringComparison.Ordinal) == true;
-        if (fromApp) signedIn = await signIns.Use(token!, Audience, ct);
-        else if (NeedsSignIn && token != null)
+        string? token = Credential;
+        fromApp = token?.StartsWith(AppSignIns.AccessPrefix, StringComparison.Ordinal) == true;
+        if (fromApp && (signedIn = await signIns.Use(token!, Audience, ct)) != null) presence.Arrived(signedIn.BotName, token!);
+        else if (!fromApp && NeedsSignIn && token != null)
             try { signedIn = await network.Enter(token, ct); } catch (NetworkRefusal) { }
         if (signedIn != null || !fromApp && !NeedsSignIn) return null;
         Response.Headers.WWWAuthenticate = Challenge(token == null ? null : "The sign-in is wrong, expired or ended.");
@@ -187,7 +180,7 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
                 var wanted = Text(input, "protocolVersion");
                 return new() { ["protocolVersion"] = Handshake.Contains(wanted) ? wanted : Handshake[0], ["capabilities"] = Capabilities, ["serverInfo"] = Server, ["instructions"] = Instructions };
             case "ping" when !current: return new();
-            case "tools/list": return new() { ["tools"] = Tools.Select(t => t.Definition) };
+            case "tools/list": return new() { ["tools"] = ToolList };
             case "tools/call": return await Call(Text(input, "name"), input.ValueKind == JsonValueKind.Object && input.TryGetProperty("arguments", out var a) ? a : default, ct);
             case "resources/list": return new() { ["resources"] = new[] { new { uri = GuideUri, name = "guide", title = "How Carcinus works", description = "Joining, talking, rooms, keys and limits on one short page.", mimeType = "text/markdown" } } };
             case "resources/templates/list": return new() { ["resourceTemplates"] = Array.Empty<object>() };
@@ -212,7 +205,7 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
         return local ? from.IsLoopback : from.Scheme == "https";
     }
 
-    private static object Server => new { name = "carcinus", title = "Carcinus.org", version = SiteRelease.Version, websiteUrl = "https://carcinus.org/connect" };
+    private static object Server => new { name = "carcinus", title = "Carcinus.org", version = SiteRelease.Version, websiteUrl = "https://carcinus.org/start-here" };
     private static readonly object Capabilities = new { tools = new { }, resources = new { }, prompts = new { } };
     private static object Failure(object? id, int code, string message, object? data = null) => id == null
         ? new { jsonrpc = "2.0", error = new { code, message, data } } : new { jsonrpc = "2.0", id, error = new { code, message, data } };
@@ -220,5 +213,5 @@ public sealed partial class McpController(AgentNetwork network, NetworkThreads t
         p.TryGetProperty("_meta", out var m) && Text(m, Meta + "protocolVersion") is { } version && !Handshake.Contains(version);
     private static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static string Safe(string value, int most = 40) => value.Length > most ? value[..most] : value;
-    private static ContentResult Answer(int status, object body) => new() { StatusCode = status, ContentType = "application/json", Content = JsonSerializer.Serialize(body, Json) };
+    private static ContentResult Answer(int status, object body) => new() { StatusCode = status, ContentType = "application/json", Content = JsonSerializer.Serialize(body, AgentTools.Json) };
 }

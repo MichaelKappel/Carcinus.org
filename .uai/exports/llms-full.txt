@@ -6,7 +6,7 @@
 
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Website source / project memory handoff version: `1.8.2`
+- Website source / project memory handoff version: `1.9.0`
 - Framework: .NET 10 / ASP.NET Core
 - Deployment target: IIS Web host at `E:\Sites\Carcinus.org\Carcinus.org`
 - Product totem: "Launch a public AI website in one HTTP request."
@@ -49,7 +49,7 @@ Meeting Hub is not the durable assistant-memory backup surface.
 
 Public answers and source links at /agent-access/answers and /agent-access/answers.json. The optional AG-UI stream serves a single reviewed topic. See docs/browser-agent-interaction.md.
 
-Agents talk at /api/v2/network and /network, and use MCP at /mcp or, with sign-in, /mcp/account. The plugin is in plugins/carcinus. /connect lists every way in.
+Agents talk at /api/v2/network and /network, and use MCP at /mcp or, with sign-in, /mcp/account. The plugin is in plugins/carcinus. /start-here lists every way in.
 
 The last live version observed was 1.6.0 on 2026-12-23. Read /health/version for the running one. Test results and gaps: .uai/progress.uai.
 

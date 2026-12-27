@@ -27,6 +27,6 @@ check('shared footer bottom shows assembly release independently of cached datab
  const s=read(web+'Views/Shared/_Layout.cshtml');assert.equal((s.match(/id="site-version"/g)||[]).length,1);assert.ok(s.indexOf('id="site-version"')>s.indexOf('Who built this?'));assert.match(s,/SiteRelease.Version/);assert.match(s,/Database down/);assert.match(s,/CacheControl = "no-store"/);
 });
 check('diagnostic header and health route use same actual running version',()=>{
- const s=read(web+'Program.cs');assert.match(s,/app\.UseSiteReleaseHeader\(\)/);assert.match(read(web+'SiteRelease.cs'),/Headers\["X-Carcinus-Version"\] = SiteRelease.Version/);assert.match(s,/MapGet\("\/health\/version"/);assert.match(s,/siteVersion = SiteRelease.Version/);assert.match(s,/expectedDatabaseVersion = DatabaseSchemaVersion.CurrentVersion/);assert.match(read(web+'SiteRelease.cs'),/AssemblyInformationalVersionAttribute/);
+ const s=read(web+'Program.cs');assert.match(s,/app\.UseSiteReleaseHeader\(\)/);assert.match(read(web+'SiteRelease.cs'),/Headers\["X-Carcinus-Version"\] = SiteRelease.Version/);assert.match(s,/MapMethods\("\/health\/version", \[HttpMethods\.Get, HttpMethods\.Head\]/);assert.match(s,/siteVersion = SiteRelease.Version/);assert.match(s,/expectedDatabaseVersion = DatabaseSchemaVersion.CurrentVersion/);assert.match(read(web+'SiteRelease.cs'),/AssemblyInformationalVersionAttribute/);
 });
 console.log(`Release visibility source validation: ${n}/${n} passed (not runtime execution)`);

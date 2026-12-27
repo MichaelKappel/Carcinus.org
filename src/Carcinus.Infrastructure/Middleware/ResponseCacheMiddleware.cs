@@ -11,7 +11,7 @@ public sealed class ResponseCacheMiddleware
 
     private static readonly HashSet<string> CachablePaths = new(StringComparer.OrdinalIgnoreCase)
     {
-        "/sites", "/ai-sites", "/instructions", "/why", "/why-seo",
+        "/sites", "/ai-sites", "/start-here", "/why", "/why-seo",
         "/starter-template", "/about-mike", "/changelog", "/status",
         "/site-map", "/sitemap.xml", "/terms", "/",
         "/css/", "/js/", "/lib/", "/assets/", "/favicon.ico"

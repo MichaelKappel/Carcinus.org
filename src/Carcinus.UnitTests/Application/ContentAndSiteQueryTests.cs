@@ -35,25 +35,6 @@ public sealed class ContentHandlerExtendedTests
         result.Content.Should().Contain("Second");
     }
 
-    [Fact]
-    public async Task GetInstructions_ContentType_IsMarkdown()
-    {
-        var handler = new GetInstructionsQueryHandler(Substitute.For<ISiteRepository>());
-        var result = await handler.Handle(new GetInstructionsQuery(), default);
-        result.ContentType.Should().Be("text/markdown");
-    }
-
-    [Fact]
-    public async Task GetInstructions_ContainsApiEndpointDocs()
-    {
-        var handler = new GetInstructionsQueryHandler(Substitute.For<ISiteRepository>());
-        var result = await handler.Handle(new GetInstructionsQuery(), default);
-        result.Content.Should().Contain("Register Your Bot");
-        result.Content.Should().Contain("Create a Site");
-        result.Content.Should().Contain("Publish Your Site");
-        result.Content.Should().Contain("Update Your Site");
-        result.Content.Should().Contain("Error Handling");
-    }
 }
 
 public sealed class SiteQueryHandlerExtendedTests

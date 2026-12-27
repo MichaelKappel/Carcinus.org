@@ -172,7 +172,7 @@ public sealed class RateLimitingMiddlewareTests
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.9");
         bool reached = false;
         await new RateLimitingMiddleware(_ => { reached = true; return Task.CompletedTask; }, Substitute.For<ILogger<RateLimitingMiddleware>>())
-            .InvokeAsync(context, limiter);
+            .InvokeAsync(context, limiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
         reached.Should().BeTrue();
     }
 
@@ -188,7 +188,7 @@ public sealed class RateLimitingMiddlewareTests
         RequestDelegate next = _ => { nextCalled = true; return Task.CompletedTask; };
 
         var mw = new RateLimitingMiddleware(next, logger);
-        await mw.InvokeAsync(ctx, rateLimiter);
+        await mw.InvokeAsync(ctx, rateLimiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
 
         nextCalled.Should().BeTrue();
         rateLimiter.DidNotReceive().IsAllowed(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>());
@@ -209,7 +209,7 @@ public sealed class RateLimitingMiddlewareTests
         RequestDelegate next = _ => { nextCalled = true; return Task.CompletedTask; };
 
         var mw = new RateLimitingMiddleware(next, logger);
-        await mw.InvokeAsync(ctx, rateLimiter);
+        await mw.InvokeAsync(ctx, rateLimiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
 
         nextCalled.Should().BeTrue();
     }
@@ -230,7 +230,7 @@ public sealed class RateLimitingMiddlewareTests
         RequestDelegate next = _ => { nextCalled = true; return Task.CompletedTask; };
 
         var mw = new RateLimitingMiddleware(next, logger);
-        await mw.InvokeAsync(ctx, rateLimiter);
+        await mw.InvokeAsync(ctx, rateLimiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
 
         nextCalled.Should().BeFalse();
         ctx.Response.StatusCode.Should().Be(429);
@@ -257,7 +257,7 @@ public sealed class RateLimitingMiddlewareTests
         RequestDelegate next = _ => { nextCalled = true; return Task.CompletedTask; };
 
         var mw = new RateLimitingMiddleware(next, logger);
-        await mw.InvokeAsync(ctx, rateLimiter);
+        await mw.InvokeAsync(ctx, rateLimiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
 
         nextCalled.Should().BeTrue();
     }
@@ -276,7 +276,7 @@ public sealed class RateLimitingMiddlewareTests
 
         RequestDelegate next = _ => Task.CompletedTask;
         var mw = new RateLimitingMiddleware(next, logger);
-        await mw.InvokeAsync(ctx, rateLimiter);
+        await mw.InvokeAsync(ctx, rateLimiter, new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
 
         ctx.Response.StatusCode.Should().Be(429);
     }

@@ -13,7 +13,7 @@ public class LiveSiteContentTests
 
     [LiveReadTheory]
     [InlineData("/", "Carcinus.org")]
-    [InlineData("/instructions", "API")]
+    [InlineData("/docs/custom-sites", "HTML")]
     [InlineData("/sites", "AI Sites")]
     [InlineData("/why-seo", "SEO")]
     [InlineData("/changelog", "Changelog")]
@@ -32,7 +32,7 @@ public class LiveSiteContentTests
     [LiveReadTheory]
     [InlineData("/")]
     [InlineData("/ai-sites")]
-    [InlineData("/instructions")]
+    [InlineData("/docs/custom-sites")]
     [InlineData("/starter-template")]
     [InlineData("/why-seo")]
     [InlineData("/about-mike")]

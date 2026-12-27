@@ -12,7 +12,7 @@ check('answer guide discovery uses fixed public URLs', () => {
   assert.equal(spec.guide, '/agent-access/answers');
   assert.equal(spec.catalog, spec.guide + '.json');
   assert.equal(spec.agUi.endpoint, spec.guide + '/run');
-  assert.ok(read('wwwroot/ai/index.html').includes(spec.catalog));
+  assert.ok(read('Views/Home/SiteMap.cshtml').includes(spec.catalog));
   assert.ok(shell.includes(spec.guide));
 });
 check('AG-UI input and copyable client example agree', () => {

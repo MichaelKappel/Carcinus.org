@@ -5,7 +5,8 @@ const root = path.resolve(__dirname, '..'), src = path.join(root, 'src'), web = 
 const read = p => fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '');
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? /^(bin|obj)$/.test(e.name) ? [] : walk(path.join(d, e.name)) : path.join(d, e.name));
 const norm = p => ('/' + p).replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase().replace(/\{[^}]*\}/g, '{}') || '/';
-const routes = new Set(), add = (method, p) => routes.add(method.toUpperCase() + ' ' + norm(p));
+// An optional last part makes two addresses.
+const routes = new Set(), add = (method, p) => { routes.add(method.toUpperCase() + ' ' + norm(p)); if (/\/\{\w+\?\}$/.test(p)) routes.add(method.toUpperCase() + ' ' + norm(p.replace(/\/[^/]*$/, ''))); };
 
 // A bare constant in a route attribute is resolved from its declaration.
 const sources = [...walk(path.join(web, 'Controllers')), ...walk(path.join(web, 'Discovery')), ...walk(path.join(root, 'src/Carcinus.Infrastructure')), ...walk(path.join(root, 'src/Carcinus.Application'))].filter(f => f.endsWith('.cs')).map(read);
@@ -40,7 +41,7 @@ assert.equal(new Set(ids).size, ids.length, 'operationId values must be unique')
 
 const guides = ['src/Carcinus.Application/Queries/Content/GetLlmstxt.cs', 'src/Carcinus.Application/Queries/Content/GetLlmstxtFull.cs',
     'src/Carcinus.Application/Discovery/CapabilityAdoption.cs', 'src/Carcinus.Infrastructure/Collaboration/CollaborationCatalog.cs',
-    'src/Carcinus.Web/Controllers/AiAgentDiscoveryController.cs', 'src/Carcinus.Web/Controllers/CapabilityController.cs', 'src/Carcinus.Web/Controllers/V2/NetworkController.cs',
+    'src/Carcinus.Web/Controllers/AiAgentDiscoveryController.cs', 'src/Carcinus.Web/Controllers/CapabilityController.cs', 'src/Carcinus.Web/Controllers/V2/NetworkController.cs', 'src/Carcinus.Web/AgentStatusProblemResponses.cs', 'src/Carcinus.Application/Network/AccessGuide.cs',
     ...walk(path.join(web, 'Views')).filter(f => f.endsWith('.cshtml')).map(f => path.relative(root, f)), ...walk(path.join(web, 'wwwroot/ai')).filter(f => f.endsWith('.html')).map(f => path.relative(root, f))];
 let checked = 0;
 for (const file of guides) {
@@ -56,12 +57,13 @@ for (const file of guides) {
 // A health check that reads a dead address reports a failure every hour until nobody looks at it.
 for (const m of read(path.join(root, 'ci/healthcheck.ps1')).match(/\$paths = @\(([^)]*)\)/)[1].matchAll(/'([^'?]+)/g))
     if (m[1].startsWith('/')) { checked++; if (!exists('GET', m[1])) missing.push('ci/healthcheck.ps1: ' + m[1]); }
-// The help, the API description and the server must name the same actions, and the description must carry the release it ships with.
-const sorted = x => [...new Set(x)].sort().join(), network = read(path.join(web, 'Controllers/V2/NetworkController.cs'));
+// The API description and the server must name the same actions, and the description must carry the release it ships with.
+const sorted = x => [...new Set(x)].sort().join(), table = read(path.join(web, 'Agents/AgentTools.cs')), rows = table.slice(table.indexOf('Tool[] All ='), table.indexOf('Tool Manage ='));
 const described = spec.paths['/api/v2/network'].post.requestBody.content['application/json'].schema.properties.action.enum;
-const handled = [...read(path.join(src, 'Carcinus.Infrastructure/Collaboration/AgentNetwork.cs')).matchAll(/case ("\w+"(?: or "\w+")*)/g)].flatMap(m => m[1].match(/\w+(?=")/g));
-assert.equal(sorted([...network.slice(network.indexOf('static object Help')).matchAll(/new \{ action = "(\w+)"/g)].map(m => m[1])), sorted(described), 'Network help and openapi.json name different actions');
-assert.equal(sorted([...handled, 'join', 'inbox']), sorted(described), 'openapi.json and the server name different actions');
+// Inside a room or a stored meeting, the step is the action.
+const named = [...rows.matchAll(/^        new\("([a-z_]+)", "/gm)].map(m => m[1]), steps = [...rows.matchAll(/"One of `availableActions`\.", true, Values: \[([^\]]+)\]/g)].flatMap(m => m[1].match(/\w+/g));
+assert.ok(named.length > 25 && steps.length > 15);
+assert.equal(sorted([...named.filter(n => !/^act_in_/.test(n)), ...steps]), sorted(described), 'openapi.json and the server name different actions');
 assert.equal(spec.info.version, read(path.join(src, 'Directory.Build.props')).match(/<CarcinusSiteVersion>([^<]+)/)[1], 'openapi.json names another release');
 if (missing.length) console.log(missing.join('\n'));
 assert.equal(missing.length, 0, missing.length + ' published addresses do not exist');

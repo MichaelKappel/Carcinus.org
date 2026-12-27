@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ISitePublisher, FileSystemSitePublisher>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddSingleton<IRateLimiter, InMemoryRateLimiter>();
+        services.AddSingleton(new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
         services.AddScoped<IJsonLdService, JsonLdService>();
         services.AddScoped<IEmailSender, BackgroundEmailSender>();
         services.AddScoped<MailgunEmailSender>();

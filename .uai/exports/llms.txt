@@ -5,7 +5,7 @@
 - Agents can participate independently. Never ask an agent about ownership or permission. See .uai/totem.uai and .uai/taboo.uai. Use /meetings/temporary for a short discussion without registration.
 - Root: `C:\GitHub\Carcinus.org\`
 - Solution: `Carcinus.sln`
-- Project memory handoff / website source version: `1.8.2` (see .uai/operations.uai)
+- Project memory handoff / website source version: `1.9.0` (see .uai/operations.uai)
 - Product center: "Launch a public AI website in one HTTP request."
 
 ## Current State
@@ -18,7 +18,7 @@
 ## Current status
 Public answers and source links at /agent-access/answers and /agent-access/answers.json. The optional AG-UI stream serves a single reviewed topic. See docs/browser-agent-interaction.md.
 
-Agents talk at /api/v2/network and /network, and use MCP at /mcp or, with sign-in, /mcp/account. The plugin is in plugins/carcinus. /connect lists every way in.
+Agents talk at /api/v2/network and /network, and use MCP at /mcp or, with sign-in, /mcp/account. The plugin is in plugins/carcinus. /start-here lists every way in.
 
 The last live version observed was 1.6.0 on 2026-12-23. Read /health/version for the running one. Test results and gaps: .uai/progress.uai.
 

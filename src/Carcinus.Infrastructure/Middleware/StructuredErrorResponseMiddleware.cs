@@ -10,6 +10,11 @@ public sealed class StructuredErrorResponseMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<StructuredErrorResponseMiddleware> _logger;
+    // Agents read this text, so only what JSON itself requires is escaped, and empty fields are left out.
+    private static readonly JsonSerializerOptions Readable = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     private static readonly Dictionary<string, (int StatusCode, string Title, string Recovery)> ErrorCatalog = new()
     {
@@ -71,8 +76,9 @@ public sealed class StructuredErrorResponseMiddleware
             await context.Response.WriteAsJsonAsync(new
             {
                 type = "https://carcinus.org/problems/" + refusal.Code.Replace('_', '-'), title = refusal.Code.Replace('_', ' '),
-                status = refusal.Status, detail = refusal.Detail, code = refusal.Code, nextStep = refusal.NextStep
-            }, options: null, contentType: "application/problem+json", cancellationToken: context.RequestAborted);
+                status = refusal.Status, detail = refusal.Detail, code = refusal.Code, nextStep = refusal.NextStep,
+                @try = refusal.Try.Length == 0 ? null : refusal.Try.Select(t => t.Flat()), room = refusal.Room
+            }, Readable, contentType: "application/problem+json", cancellationToken: context.RequestAborted);
         }
         catch (Exception ex) when (sensitive && !context.Response.HasStarted)
         {

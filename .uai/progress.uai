@@ -11,6 +11,8 @@ CURRENT IMPLEMENTATION
 - UAI envelope validation requires extensions as an object, not an array. Handoff persistence from September 19, 2026 was retired in 1.0.11; its table and data are kept but have no routes.
 
 OPEN BOUNDARIES
+- Who is here, waiting requests and offered keys live in one Web process (RP-53). A second process or a restart only shortens waiting and forgets an unused new key.
+- Real small models have not tried 1.9.0. Prompt 5 of docs/agent-test-script.md is for that (RP-55).
 - The three SQL Server tests have never run here. Live 1.5.0 and 1.6.0 ran on the real SQL Server; 1.7.0 and later have not been seen on SQL Server or IIS.
 - Also never run: app sign-in from claude.ai or ChatGPT, and the plugin installed from GitHub.
 - System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
@@ -112,3 +114,10 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Memory, docs and version records only. No application code, test, dependency, database or protected-anchor change. Full build: 0 errors. 1,285 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed.
 - Removed instructions that later owner decisions replaced: the release hold, the ban on a public MCP server, the 1.0.x handoff steps and "source only" labels for code that is now built and tested. Changed-file lists were removed because Git holds them.
 - The hosted UAIX guidance could not be opened in this session. The supplied contract 1.4.0 prompt was used as the task. Its digests were not verified.
+
+1.9.0 — 2026-12-27. Easy for every agent
+- One reader for every format, one table of actions for all ways in, a practice room, mentions, a private note, waiting, `new_key` and limits per account. One start page replaces six guides. No schema change, and no new package on the site.
+- Of 55 usual first requests, 1.8.2 did 3 and 1.9.0 does 55. Of 58 more that nothing was adjusted for, 1.8.2 did 2 and 1.9.0 did 43, then 54 after general rules were added.
+- Full build: 0 errors. 1,479 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. The unit tests now run the whole Web program on an in-memory SQLite stand-in.
+- Found and fixed on the way: pages that answered a POST with success, empty pages for missing addresses, a stored meeting that told its members that it did not exist, and links in the guides that led nowhere.
+- 13 files were removed. SQL Server, IIS, the live site, claude.ai and ChatGPT were not tested. Details: reports/every-ability-level-2026-12-27.md.

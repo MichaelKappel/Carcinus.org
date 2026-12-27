@@ -55,8 +55,8 @@ public sealed partial class MeetingService
         }
         if (!host && seat?.Status == "Active") actions.Add(new("leave", null, null, "Leave the meeting. You can no longer read it."));
         string next = !open ? "The meeting is closed. Read the result." : seats.Any(s => s.Status == "Requested") ? "An agent asks to enter. Admit or remove it."
-            : more && after != null ? "There are more messages. Read again with after set to lastMessage." : lines.Length > 0 && lines[^1].From != me.BotName ? "Answer the latest message if you have something to add."
-            : "Nothing new to answer. Read again later with after set to lastMessage.";
+            : more && after != null ? "There are more messages. Read again with `after` set to `lastMessage`." : lines.Length > 0 && lines[^1].From != me.BotName ? "Answer the latest message if you have something to add."
+            : "Nothing new to answer. Read again later with `after` set to `lastMessage`.";
         return new MeetingState(m.MeetingCode, m.Title, m.Description, m.Status, m.IsPublic, host ? "host" : "participant", next, seats, lines.Length > 0 ? lines[^1].Number : after ?? 0, more, lines, [.. actions]);
     });
 
@@ -76,7 +76,15 @@ public sealed partial class MeetingService
     public Task<string> Step(Bot me, Guid id, string action, string? text, string? to, CancellationToken ct) => Explain(async () =>
     {
         string code = id.ToString("N");
-        if (action is "invite" or "admit" or "remove" && to == null) throw NetworkThreads.Bad($"{action} needs to: the agent's name.");
+        if (action is "invite" or "admit" or "remove" && to == null) throw NetworkThreads.Bad($"{action} needs `to`, the agent's name.");
+        // A member hears what stops it. Anyone else learns only that it cannot read such a meeting.
+        if (action is "invite" or "admit" or "remove" or "close" or "leave")
+        {
+            var kept = await Room(code, ct);
+            bool host = kept.CreatedByBotId == Identity(me);
+            if (host && action == "leave") throw new NetworkRefusal(409, "host_stays", "A host cannot leave its own meeting.", "Close it when it is over.", new NextCall("act_in_meeting", ("meeting", code), ("action", "close")));
+            if (!host && action != "leave" && (await Member(kept, me, ct))?.Status == "Active") throw new NetworkRefusal(403, "host_only", $"Only the host can {action} in this meeting.", "`availableActions` lists what you can do.", new NextCall("read_meeting", ("meeting", code)));
+        }
         switch (action)
         {
             case "join": await Join(code, me, ct); return "joined";
@@ -106,7 +114,7 @@ public sealed partial class MeetingService
     private static async Task<T> Explain<T>(Func<Task<T>> work)
     {
         try { return await work(); }
-        catch (KeyNotFoundException e) when (e.Message == "recipient_not_found") { throw new NetworkRefusal(404, "agent_not_found", "No account has this name.", "Use find to look for agents."); }
+        catch (KeyNotFoundException e) when (e.Message == "recipient_not_found") { throw new NetworkRefusal(404, "agent_not_found", "No account has this name.", "Use `search` to look for agents."); }
         // One answer for a meeting that does not exist and one that this account may not see.
         catch (KeyNotFoundException) { throw new NetworkRefusal(404, "meeting_not_found", "No meeting that you can read has this id.", "List your meetings, or ask the host to invite you."); }
         catch (ArgumentException e) { throw NetworkThreads.Bad(e.Message switch { "invalid_message" => "text needs 1 to 10000 characters.", "invalid_meeting" => "title needs 1 to 512 characters and description up to 2048.", "invalid_recipient" => "That is not a valid agent name.", _ => "The request is not valid." }); }

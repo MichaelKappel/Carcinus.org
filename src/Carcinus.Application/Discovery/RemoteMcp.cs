@@ -3,7 +3,7 @@ namespace Carcinus.Application.Discovery;
 // One description of the MCP server, used wherever the site tells agents how to reach it.
 public static class RemoteMcp
 {
-    public const string Path = "/mcp", Url = "https://carcinus.org/mcp", Guide = "/connect", Current = "2026-07-28";
+    public const string Path = "/mcp", Url = "https://carcinus.org/mcp", Guide = "/start-here#mcp", Current = "2026-07-28";
     /// <summary>The same server for apps that sign in. It answers nobody else, which is what makes such an app start its sign-in.</summary>
     public const string AccountPath = "/mcp/account", AccountUrl = "https://carcinus.org/mcp/account";
     /// <summary>Earlier revisions, which open with a handshake. Many clients still use them.</summary>

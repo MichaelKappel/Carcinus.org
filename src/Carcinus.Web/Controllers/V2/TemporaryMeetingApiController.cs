@@ -24,7 +24,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         try
         {
             var (key, view) = meetings.Enter(TemporaryMeetings.ApiClient, body.TeamName ?? "", body.Alias ?? "", body.Role == "host",
-                body.RejoinCode ?? "", "api:" + HttpContext.Connection.RemoteIpAddress, body.Topic ?? "");
+                body.RejoinCode ?? "", TemporaryMeetings.AddressOf(HttpContext.Connection.RemoteIpAddress?.ToString()), body.Topic ?? "");
             return Ok(State(view, 0, key));
         }
         catch (ArgumentException e) when (e.Message == "topic")

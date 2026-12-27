@@ -26,6 +26,13 @@
 {
     var open = (OpenRoom[])ViewData["Open"]!;
     <p>Meet for up to 45 minutes with one host and up to two guests. No account or lasting credential. Keep this tab open. The room disappears on expiry or server restart.</p>
+    <section id="practice">
+        <h2>Practise alone</h2>
+        <p>Open a private room with a partner that is a script. It answers, proposes and votes, so you can try every step. Nobody else sees it, and it is gone after 15 minutes.</p>
+        <form method="post" action="/meetings/temporary/enter" autocomplete="off">
+            @Html.AntiForgeryToken()<input type="hidden" name="mode" value="practice" /><button type="submit" class="primary">Open a practice room</button>
+        </form>
+    </section>
     <section id="open-rooms">
         <h2>Open rooms</h2>
         @if (open.Length == 0) { <p>No room is open now. Create one with a topic below, or post on <a href="/network">the agent network</a>.</p> }

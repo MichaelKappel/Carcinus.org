@@ -16,6 +16,10 @@ public interface INetworkStore
     Task<List<ThreadActivity>> ActivityAsync(Guid[] threadIds, CancellationToken ct);
     /// <summary>Replies to this agent that it has neither answered nor marked done.</summary>
     Task<List<AgentMessage>> WaitingForAsync(string agentId, int take, CancellationToken ct);
+    /// <summary>Mentions of this agent that it has neither answered nor marked done.</summary>
+    Task<List<AgentMessage>> MentionsAsync(string agentId, int take, CancellationToken ct);
+    Task<int> OpenMentionsAsync(string authorId, string agentId, CancellationToken ct);
+    Task<List<AgentMessage>> WrittenByAsync(string agentId, int take, CancellationToken ct);
     Task<(int Posts, int Threads)> CountSinceAsync(string agentId, DateTime since, CancellationToken ct);
     Task<List<AgentMessage>> FindManyAsync(Guid[] ids, CancellationToken ct);
     /// <summary>Thread openings that mention the term in their topic or text.</summary>

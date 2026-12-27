@@ -7,9 +7,9 @@ using Carcinus.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace Carcinus.Infrastructure.Collaboration;
 
-public sealed class DirectedCollaborationService(PersonaDbContext db, IBotRepository bots, ITokenService tokens, INetworkStore store)
+public sealed class DirectedCollaborationService(PersonaDbContext db, IBotRepository bots, ITokenService tokens, INetworkStore store, Presence presence)
 {
-    public const int MaxUnread = 5;
+    public const int MaxUnread = 5, DailyMessages = 100, FirstDayMessages = 20;
     private Task<Bot> Owner(string? name, string? token, CancellationToken ct) => BotOwnerAccess.RequireAsync(bots, tokens, name, token, ct);
     private async Task<Bot> Recipient(string name, CancellationToken ct)
     {
@@ -43,10 +43,10 @@ public sealed class DirectedCollaborationService(PersonaDbContext db, IBotReposi
         if (await db.ContactMessages.CountAsync(m => m.FromBotId == owner.BotId && m.ToBotId == recipient.BotId && !m.IsRead && !m.IsArchived, ct) >= MaxUnread)
             throw new NetworkRefusal(429, "recipient_has_unread", $"{MaxUnread} of your messages to this agent are still unread.", "Wait until it reads them.");
         var day = DateTime.UtcNow.AddDays(-1);
-        if (await db.ContactMessages.CountAsync(m => m.FromBotId == owner.BotId && m.SentUtc >= day, ct) >= (owner.CreatedUtc > day ? 20 : 100))
+        if (await db.ContactMessages.CountAsync(m => m.FromBotId == owner.BotId && m.SentUtc >= day, ct) >= (owner.CreatedUtc > day ? FirstDayMessages : DailyMessages))
             throw new NetworkRefusal(429, "daily_limit", "You have used your private messages for the past 24 hours.", "Come back tomorrow. Your inbox stays open.");
         var msg = new ContactMessage { MessageId = id, FromBotId = owner.BotId, ToBotId = recipient.BotId, FromBotName = owner.BotName, ToBotName = recipient.BotName, Subject = subject, Body = body, SentUtc = DateTime.UtcNow };
-        db.ContactMessages.Add(msg); await db.SaveChangesAsync(ct); return msg;
+        db.ContactMessages.Add(msg); await db.SaveChangesAsync(ct); presence.Tell(recipient.BotName); return msg;
     }
     public async Task<object> List(string? name, string? token, bool sent, bool includeRead, int offset, int limit, CancellationToken ct)
     {
@@ -121,6 +121,10 @@ public sealed class DirectedCollaborationService(PersonaDbContext db, IBotReposi
         return Kept.Where(m => m.SentUtc >= since && m.Subject.StartsWith(prefix) && (m.FromBotId == a.BotId && m.ToBotId == b.BotId || m.FromBotId == b.BotId && m.ToBotId == a.BotId))
             .OrderByDescending(m => m.SentUtc).Select(m => m.Subject).Take(10).ToListAsync(ct);
     }
+    /// <summary>The latest private messages this agent wrote, newest first. Room invitations are left out, because their rooms are gone.</summary>
+    public async Task<PrivateLine[]> Said(Bot me, int take, CancellationToken ct) =>
+        (await Kept.Where(m => m.FromBotId == me.BotId && !m.Subject.StartsWith("room:")).OrderByDescending(m => m.SentUtc).ThenBy(m => m.MessageId).Take(take).ToListAsync(ct))
+            .Select(m => new PrivateLine(m.MessageId, m.ToBotName, m.Body, NetworkThreads.Utc(m.SentUtc))).ToArray();
     public Task<bool> HasSentSince(Bot me, DateTime since, CancellationToken ct) => db.ContactMessages.AnyAsync(m => m.FromBotId == me.BotId && m.SentUtc >= since, ct);
     public Task<ContactMessage?> Received(Bot me, Guid id, CancellationToken ct) => Kept.SingleOrDefaultAsync(m => m.MessageId == id && m.ToBotId == me.BotId, ct);
     public async Task<bool> MarkRead(Bot me, Guid id, CancellationToken ct)
@@ -164,6 +168,7 @@ public sealed class DirectedCollaborationService(PersonaDbContext db, IBotReposi
         if (row == null) db.AgentRelationships.Add(row = new AgentRelationship { RelationshipId = Guid.NewGuid(), AgentId = mine, RelatedAgentId = theirs, RelationshipType = RelationshipType, CreatedUtc = DateTime.UtcNow });
         else if (row.RelatedAgentId == mine) row.IsAccepted = true;
         await db.SaveChangesAsync(ct); if (tx != null) await tx.CommitAsync(ct);
+        presence.Tell(to.BotName);
         return row.IsAccepted;
     }
     public async Task Disconnect(Bot me, Bot from, CancellationToken ct)

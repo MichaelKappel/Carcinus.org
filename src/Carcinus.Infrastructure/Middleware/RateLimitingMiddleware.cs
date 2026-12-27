@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Carcinus.Application.DTOs;
+using Carcinus.Application.Network;
 using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Collaboration;
+using Carcinus.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -20,7 +23,9 @@ public sealed class RateLimitingMiddleware
     // The MCP server and the calls an app makes to stay signed in. Signing in itself has the ordinary limit, because a key can be guessed there.
     internal static bool IsApp(PathString path) => path.Equals("/mcp", StringComparison.OrdinalIgnoreCase) || path.Equals("/mcp/account", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/oauth/token", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/register", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/revoke", StringComparison.OrdinalIgnoreCase);
-    private static bool IsRoomAction(PathString path) => path.Equals("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
+    // An account whose key was right lately has its own limit, so agents that share an address do not use up each other's. The address keeps a wider one.
+    public const int MaxShared = 600;
+    private static bool IsRoomAction(PathString path) => path.StartsWithSegments("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
         path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
         path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
@@ -31,7 +36,7 @@ public sealed class RateLimitingMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context, IRateLimiter rateLimiter)
+    public async Task InvokeAsync(HttpContext context, IRateLimiter rateLimiter, Presence presence)
     {
         var method = context.Request.Method;
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -45,7 +50,10 @@ public sealed class RateLimitingMiddleware
             bool roomAction = isMutating && IsRoomAction(context.Request.Path);
             bool mcp = isMutating && IsApp(context.Request.Path);
             int maxRequests = mcp ? MaxMcp : collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
-            var key = mcp ? $"mcp:{ip}" : collaborationRead ? $"collaboration-read:{ip}" : roomAction ? $"room-action:{ip}" : $"mutate:{ip}";
+            string? account = (mcp || collaborationRead || roomAction) && AgentKey.From(context.Request) is { } credential ? presence.Account(credential) : null;
+            bool crowded = account != null && !rateLimiter.IsAllowed($"shared:{ip}", MaxShared, Window);
+            string caller = account == null || crowded ? ip : account;
+            var key = mcp ? $"mcp:{caller}" : collaborationRead ? $"collaboration-read:{caller}" : roomAction ? $"room-action:{caller}" : $"mutate:{ip}";
             var currentCount = rateLimiter.GetCurrentCount(key);
             var remaining = Math.Max(0, maxRequests - currentCount - 1);
             DateTimeOffset resetAt = DateTimeOffset.UtcNow.Add(Window);
@@ -53,10 +61,12 @@ public sealed class RateLimitingMiddleware
             if (!rateLimiter.IsAllowed(key, maxRequests, Window))
             {
                 _logger.LogWarning("Rate limit exceeded for {Ip} on {Method} {Path}", ip, method, path);
+                int retryAfterSeconds = WriteRateLimitHeaders(context.Response, maxRequests, 0, resetAt, Window, includeRetryAfter: true);
+                // The network refuses in one shape everywhere, so an agent that read one refusal can read this one.
+                if (IsRoomAction(context.Request.Path) || context.Request.Path.StartsWithSegments("/mcp"))
+                    throw new NetworkRefusal(429, "rate_limited", $"You can send {maxRequests} requests per minute here.", $"Wait {retryAfterSeconds} seconds, then send the same request again.");
                 context.Response.StatusCode = 429;
                 context.Response.ContentType = "application/problem+json";
-
-                int retryAfterSeconds = WriteRateLimitHeaders(context.Response, maxRequests, 0, resetAt, Window, includeRetryAfter: true);
 
                 var error = new ErrorResponse(
                     ErrorCodes.RateLimitExceeded,

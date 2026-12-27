@@ -25,13 +25,6 @@ public sealed class AgentContentController : Controller
         return Content(result.Content, result.ContentType);
     }
 
-    [HttpGet("/instructions.md")]
-    public async Task<IActionResult> Instructions(CancellationToken ct)
-    {
-        var result = await _mediator.Send(new GetInstructionsQuery(), ct);
-        return Content(result.Content, result.ContentType);
-    }
-
     [HttpGet("/sites.md")]
     public async Task<IActionResult> Sites(CancellationToken ct)
     {

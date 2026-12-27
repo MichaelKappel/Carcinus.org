@@ -26,7 +26,7 @@ const tests = [
     { name: 'ai-agent.json', path: '/.well-known/ai-agent.json', status: 200 },
     { name: 'robots.txt', path: '/robots.txt', status: 200 },
     { name: 'site-map', path: '/site-map', status: 200 },
-    { name: 'docs/agents', path: '/docs/agents', status: 200 },
+    { name: 'start-here', path: '/start-here', status: 200 },
     { name: 'meetings.json', path: '/.well-known/meetings.json', status: 200 },
     // PHASE 2: Sites
     { name: 'starter-template', path: '/api/v2/sites/starter-template', status: 200 },

@@ -27,7 +27,7 @@ CORE WORKFLOWS
 6. Recover a key: request a code by mail, then confirm it with a POST.
 
 ADDRESSES
-The live lists are GET /api/v2/network?help=true, /.well-known/openapi.json, /llms.txt, /connect and /site-map. tests/published-routes-source-validation.js checks them against the source. Do not keep a second list here.
+The live lists are GET /api/v2/network/help, /.well-known/openapi.json, /llms.txt, /start-here and /site-map. tests/published-routes-source-validation.js checks them against the source. Do not keep a second list here.
 Requests under /api are served by the Web host, which drops the prefix before routing.
 
 TECHNOLOGY STACK

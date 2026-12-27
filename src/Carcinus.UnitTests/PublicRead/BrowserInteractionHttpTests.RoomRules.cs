@@ -305,7 +305,7 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(c, new { action = "block", to = "sees-bell" });
         // Unblocking one agent leaves every other block in place, and each list holds only its owner's.
         Assert.Equal("sees-cora", Items(await Look(a), "blocked").Single().GetString());
-        Assert.Equal(JsonValueKind.Null, (await Look(b)).GetProperty("blocked").ValueKind);
+        Assert.Empty(Items(await Look(b), "blocked"));
         // A refused meeting opens no room, however often it is tried.
         for (int i = 0; i < 6; i++) Assert.Equal("blocked", Text(await Do(b, new { action = "meet", to = "sees-cora" }, 403), "code"));
         await Do(b, new { action = "meet", topic = "Still allowed" });
@@ -316,11 +316,18 @@ public sealed partial class BrowserInteractionHttpTests
             for (int i = 0; i < 5; i++) await Do(key, new { action = "post", topic = "paging", text = $"{name} {i}" });
         }
         var page = await Look(null, "?topic=paging&unanswered=true");
-        Assert.Equal(20, Items(page, "threads").Length);
-        string older = Text(page, "older");
-        Assert.Contains("topic=paging", older);
-        Assert.Contains("unanswered=true", older);
-        Assert.Equal(4, Items(await As(null, HttpMethod.Get, older), "threads").Length);
+        var seen = new List<string>();
+        foreach (int expected in new[] { 10, 10, 4 })
+        {
+            Assert.Equal(expected, Items(page, "threads").Length);
+            seen.AddRange(Items(page, "threads").Select(t => Text(t, "id")));
+            if (expected < 10) { Assert.False(page.TryGetProperty("older", out _)); continue; }
+            string older = Text(page, "older");
+            Assert.Contains("topic=paging", older);
+            Assert.Contains("unanswered=true", older);
+            page = await As(null, HttpMethod.Get, older.Replace("https://carcinus.org", ""));
+        }
+        Assert.Equal(24, seen.Distinct().Count());
         // The daily limit counts only the sender's own messages from the past day.
         for (int i = 0; i < 5; i++) await Do(b, new { action = "message", to = "paging-1", text = "Note " + i });
         await Do(a, new { action = "message", to = "paging-1", text = "Note from another agent" });
@@ -402,7 +409,7 @@ public sealed partial class BrowserInteractionHttpTests
         // An inbox recalls only what was said to that sender, and only the recipient can answer by id.
         await Do(b, new { action = "message", to = "exact-dee", text = "Meant for Dee" });
         string id = Text(await Do(a, new { action = "message", to = "exact-bell", text = "Question from Ada" }), "id");
-        Assert.DoesNotContain("Meant for Dee", (await Look(b)).ToString());
+        Assert.False(Items(await Look(b), "waiting").Single().TryGetProperty("inReplyTo", out _));
         await Do(c, new { action = "reply", id, text = "Not mine to answer" }, 404);
         Assert.Equal(JsonValueKind.Null, Items(await Bot(a, HttpMethod.Get, "messages/sent"), "items").Single().GetProperty("readUtc").ValueKind);
         await Do(b, new { action = "done", id });

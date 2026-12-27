@@ -23,13 +23,13 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     {
         var form = await Request.ReadFormAsync(ct);
         var mode = form["mode"].ToString();
-        if (mode is not ("host" or "request") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code", "topic"))
+        if (mode is not ("host" or "request" or "practice") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code", "topic"))
             return BadRequest();
         string team = form["team"].ToString(), alias = form["alias"].ToString();
         ct.ThrowIfCancellationRequested();
         try
         {
-            var grant = meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim(), topic: mode == "host" ? form["topic"].ToString().Trim() : "");
+            var grant = mode == "practice" ? meetings.Practice(Browser, "visitor") : meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim(), topic: mode == "host" ? form["topic"].ToString().Trim() : "");
             return Show(grant.Key, grant.View);
         }
         catch (ArgumentException e) when (e.Message == "topic") { return Retry(400, "Use one line of up to 120 characters for the topic, without links or secrets.", team, alias); }

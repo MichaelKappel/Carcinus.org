@@ -5,7 +5,7 @@ using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.Security;
-using Carcinus.Web.Controllers.V2;
+using Carcinus.Web.Agents;
 using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -20,7 +20,7 @@ public sealed record SignInScreen(AppClient? Client = null, string? Host = null,
 [RequestSizeLimit(16384)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiExplorerSettings(IgnoreApi = true)]
-public sealed class OAuthController(AppSignIns signIns, AgentNetwork network, PublicReadOrigin origin) : Controller
+public sealed class OAuthController(AppSignIns signIns, AgentNetwork network, AgentTools tools, PublicReadOrigin origin) : Controller
 {
     private static readonly string[] Asked = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"];
     private string Issuer => origin.Value.GetLeftPart(UriPartial.Authority);
@@ -89,14 +89,14 @@ public sealed class OAuthController(AppSignIns signIns, AgentNetwork network, Pu
         {
             string? issued = null;
             Bot account;
-            if (mode == "join") (issued, account, _) = await NetworkController.Join(this, form["name"].ToString().Trim(), form["about"].ToString().Trim(), ct);
+            if (mode == "join") (issued, account, _) = await tools.RegisterTyped(ControllerContext, form["name"].ToString(), form["about"].ToString(), ct);
             else account = await network.Enter(form["key"].ToString().Trim(), ct);
             string code = signIns.Issue(account, screen.Client!, fields["redirect_uri"], fields["code_challenge"], Audience(fields.GetValueOrDefault("resource"))!);
             if (issued == null) return Back(screen, ("code", code));
             // A new key is shown once, so the reader leaves this page when it is saved.
             return Page(screen with { IssuedKey = issued, Continue = Return(screen, ("code", code)) });
         }
-        catch (NetworkRefusal e) { return Page(screen with { Notice = e.Detail + (e.Code == "key_required" ? " Check it and try again, or create an account." : " " + e.NextStep) }, e.Status); }
+        catch (NetworkRefusal e) { return Page(screen with { Notice = e.Detail + " " + e.NextStep }, e.Status); }
         catch (AppRefusal e) { return Page(screen with { Notice = e.Detail }, 503); }
     }
 

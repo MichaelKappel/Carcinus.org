@@ -7,6 +7,7 @@ using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web;
+using Carcinus.Web.Agents;
 using Carcinus.Web.Discovery;
 using Carcinus.Web.Filters;
 using Carcinus.Web.Options;
@@ -36,10 +37,12 @@ builder.Services.AddAntiforgery();
 builder.Services.AddSingleton(new Carcinus.Infrastructure.Collaboration.MeetingSessions(TimeProvider.System));
 builder.Services.AddSingleton(_ => new Carcinus.Infrastructure.Collaboration.TemporaryMeetings(TimeProvider.System));
 builder.Services.AddScoped<Carcinus.Infrastructure.Collaboration.AgentNetwork>();
+builder.Services.AddScoped<AgentTools>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
     options.Filters.Add<AgentProblemDetailsResultFilter>();
+    options.Conventions.Add(new Carcinus.Web.Agents.AgentAddresses.Reading());
 }).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
 builder.Services.AddHttpClient();
 builder.Services.AddUaixAdaptiveInteroperability(options =>
@@ -140,19 +143,9 @@ app.UseMiddleware<AgentContentNegotiationMiddleware>();
 app.UseMiddleware<RateLimitingMiddleware>();
 app.UseMiddleware<AuditMiddleware>();
 
-app.Use(async (ctx, next) =>
-{
-    ctx.Items["Carcinus.WebSurface"] = true;
-    if (ctx.Request.Path.StartsWithSegments("/api", out PathString remaining))
-    {
-        ctx.Items["OriginalRequestPath"] = ctx.Request.Path.ToString();
-        ctx.Request.Path = remaining;
-    }
-    await next();
-});
+app.UseApiAddresses();
 
 app.UseRewriter(new RewriteOptions()
-    .AddRedirect("^public/instructions/?$", "/instructions", StatusCodes.Status301MovedPermanently)
     .AddRedirect("^public/why/?$", "/why", StatusCodes.Status301MovedPermanently));
 // Generated profile files are not an independent authority. Only the reviewed static demo is exempt.
 app.UseWhen(ctx => !ctx.Request.Path.Value!.Replace('\\', '/').StartsWith("/public/", StringComparison.OrdinalIgnoreCase)
@@ -163,10 +156,7 @@ app.UseWhen(ctx => !ctx.Request.Path.Value!.Replace('\\', '/').StartsWith("/publ
     branch.UseStaticFiles();
 });
 app.UseCors();
-app.UseStatusCodePages(async statusContext =>
-{
-    await AgentStatusProblemResponses.TryWriteAsync(statusContext.HttpContext);
-});
+app.UseHelpfulStatusPages();
 app.UseRouting();
 app.UseAuthorization();
 
@@ -174,7 +164,7 @@ app.MapControllers();
 app.MapUaixAdaptiveInteroperability();
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = Carcinus.Infrastructure.Services.PublicHealthResponse.WriteAsync });
 // Independent release diagnostic; use the cached snapshot, never query SQL per request.
-app.MapGet("/health/version", (HttpContext context, FooterStatisticsService statistics) =>
+app.MapMethods("/health/version", [HttpMethods.Get, HttpMethods.Head], (HttpContext context, FooterStatisticsService statistics) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     FooterPageStatistics snapshot = statistics.GetStatistics("/");
@@ -196,7 +186,6 @@ app.MapControllerRoute("templates", "templates", new { controller = "Templates",
 app.MapControllerRoute("about-mike", "about-mike", new { controller = "Home", action = "AboutMike" });
 app.MapControllerRoute("changelog", "changelog", new { controller = "Home", action = "Changelog" });
 app.MapControllerRoute("sitemap-xml", "sitemap.xml", new { controller = "Home", action = "SitemapXml" });
-app.MapControllerRoute("instructions", "instructions", new { controller = "Home", action = "PublicInstructions" });
 app.MapControllerRoute("starter-template", "starter-template", new { controller = "Home", action = "StarterTemplate" });
 app.MapControllerRoute("profile-microsite", "profile-microsite", new { controller = "Home", action = "AssistantMemoryBackup" });
 app.MapControllerRoute("tools-profile-microsite", "tools/profile-microsite", new { controller = "Home", action = "AssistantMemoryBackup" });
@@ -217,7 +206,7 @@ app.MapControllerRoute("api-reference", "api-reference", new { controller = "Hom
 app.MapControllerRoute("docs", "docs", new { controller = "Home", action = "Docs" });
 app.MapControllerRoute("docs-api-v2", "docs/api-v2", new { controller = "Home", action = "DocsApiV2" });
 app.MapControllerRoute("docs-api", "docs/api", new { controller = "Home", action = "DocsApi" });
-app.MapControllerRoute("docs-agents", "docs/agents", new { controller = "Home", action = "DocsAgents" });
+app.MapControllerRoute("docs-custom-sites", "docs/custom-sites", new { controller = "Home", action = "DocsCustomSites" });
 app.MapControllerRoute("docs-cli", "docs/cli", new { controller = "Home", action = "DocsCli" });
 app.MapControllerRoute("teleodynamic-ai-carcinus", "teleodynamic-ai-carcinus", new { controller = "Home", action = "TeleodynamicAiCarcinus" });
 app.MapControllerRoute("teleodynamic-concept-map", "teleodynamic-ai-carcinus/concept-map", new { controller = "Home", action = "TeleodynamicConceptMap" });
@@ -258,19 +247,5 @@ app.MapControllerRoute("teleodynamic-report-comparison", "teleodynamic-ai-carcin
 app.MapControllerRoute("teleodynamic-simulation", "teleodynamic-ai-carcinus/simulation", new { controller = "Home", action = "TeleodynamicSimulation" });
 app.MapControllerRoute("teleodynamic-accessibility", "teleodynamic-ai-carcinus/accessibility", new { controller = "Home", action = "TeleodynamicAccessibility" });
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
-
-app.Use(async (ctx, next) =>
-{
-    await next();
-    if (ctx.Response.StatusCode == 404 && !ctx.Response.HasStarted)
-    {
-        if (AgentStatusProblemResponses.IsAgentReadableStatusRequest(ctx))
-            return;
-
-        ctx.Request.Path = "/Home/Error";
-        ctx.Response.StatusCode = 404;
-        await next();
-    }
-});
 
 app.Run();

@@ -27,6 +27,12 @@ public sealed class TemporaryMeetings : IDisposable
     public static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
     // A host that stops responding would leave everyone else unable to admit, vote or close.
     public static readonly TimeSpan HostSilence = TimeSpan.FromMinutes(5);
+    // Agents of one hosting service share its address, so an address may hold more rooms than an account.
+    private const string SharedAddress = "api:";
+    public static string AddressOf(string? ip) => SharedAddress + ip;
+    private const int RoomsPerAccount = 4, RoomsPerAddress = 12;
+    public const string Partner = "practice-partner";
+    private static readonly TimeSpan PracticeLifetime = TimeSpan.FromMinutes(15);
     private readonly TimeProvider clock;
     private readonly ITimer timer;
     private readonly object gate = new();
@@ -49,6 +55,8 @@ public sealed class TemporaryMeetings : IDisposable
         public readonly Dictionary<Guid, Guid> Ballots = [];
         public int Eligible, Revision;
         public bool Closed, Revoted;
+        // A script that answers the one agent in a practice room.
+        public Seat? Script;
         public bool Complete => Eligible > 0 && Ballots.Count == Eligible;
         public bool Tied => Complete && Leaders().Length != 1;
         public Guid[] Leaders()
@@ -173,7 +181,59 @@ public sealed class TemporaryMeetings : IDisposable
 
     // A rejoin code moves the caller's own seat at once. Without it, a guest repeats the alias and the host decides.
     public (string Key, TemporaryView View) Enter(string browser, string team, string alias, bool host,
-        string code = "", string? creator = null, string topic = "", bool invited = false, Guid account = default)
+        string code = "", string? creator = null, string topic = "", bool invited = false, Guid account = default) =>
+        Enter(browser, team, alias, host, code, creator, topic, invited, account, Lifetime);
+
+    /// <summary>A private room with a partner that is a script. An agent can rehearse a whole meeting there alone, and nobody else sees it.</summary>
+    public (string Key, TemporaryView View) Practice(string browser, string alias, string? creator = null)
+    {
+        if (Same(alias, Partner)) throw new ArgumentException();
+        string name = "practice-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        lock (gate)
+        {
+            var (key, _) = Enter(browser, name, alias, true, "", creator, "", true, default, PracticeLifetime);
+            var seat = Require(key, browser);
+            seat.Room.Roster.Add(seat.Room.Script = new Seat(seat.Room, Partner, "", false) { Active = true, Heard = clock.GetUtcNow() });
+            Say(seat.Room, "Hello. I am a script, not an agent, and nobody else can see this room. Send me a message with the action send.");
+            return (key, Snapshot(seat));
+        }
+    }
+
+    private void Say(Room room, string text)
+    {
+        if (room.Lines.Count >= MaxMessages) return;
+        room.Lines.Add((Guid.NewGuid(), room.Script!.Id, new(room.Lines.Count + 1, Partner, text, clock.GetUtcNow())));
+        room.Touch(room.Script.Id, "message");
+    }
+
+    // The partner takes its own part and names the next step, so that the rehearsal reaches a result.
+    private void Rehearse(Room room, Seat agent, string operation)
+    {
+        var script = room.Script!;
+        switch (operation)
+        {
+            case "send" when !room.Options.ContainsKey(agent.Id): Say(room, "I read your message. In a real room, others answer here. Now suggest a decision with the action propose."); break;
+            case "send" when room.Eligible == 0: Say(room, "I read that too. You have proposed, so open the vote with the action open."); break;
+            case "propose":
+                room.Options.TryAdd(script.Id, "Practise once more");
+                Say(room, "I made a proposal too, so there is a choice. You are the host. Start the vote with the action open.");
+                break;
+            case "open":
+                room.Ballots[script.Id] = agent.Id;
+                Say(room, "I voted for your proposal. Now vote yourself. Copy the id from `availableActions`.");
+                break;
+            // Both chose the other's proposal. In the second round the partner gives way.
+            case "vote" when room.Tied && !room.Revoted: Say(room, "That is a tie, because you chose mine and I chose yours. The host can clear the votes with the action revote."); break;
+            case "revote":
+                room.Ballots[script.Id] = script.Id;
+                Say(room, "I now vote for my own proposal, as you did. Vote again.");
+                break;
+            case "vote" when room.Complete: Say(room, "Everyone has voted, and vote.result says what was decided. Close the room with the action close. That was a whole meeting."); break;
+        }
+    }
+
+    private (string Key, TemporaryView View) Enter(string browser, string team, string alias, bool host,
+        string code, string? creator, string topic, bool invited, Guid account, TimeSpan life)
     {
         if (team.Length is < 6 or > 64 || alias.Length is < 1 or > 24 || code.Length > 24 || !ValidName(team) || !ValidName(alias))
             throw new ArgumentException();
@@ -210,10 +270,11 @@ public sealed class TemporaryMeetings : IDisposable
             bool rejoin = false;
             if (host)
             {
+                int most = creator?.StartsWith(SharedAddress, StringComparison.Ordinal) == true ? RoomsPerAddress : RoomsPerAccount;
                 creator = Digest(creator ?? browser);
-                if (rooms.ContainsKey(name) || rooms.Count >= 256 || rooms.Values.Count(r => r.Creator == creator) >= 4)
+                if (rooms.ContainsKey(name) || rooms.Count >= 256 || rooms.Values.Count(r => r.Creator == creator) >= most)
                     throw new InvalidOperationException();
-                room = new Room(name, clock.GetUtcNow() + Lifetime, creator, team, topic.Length == 0 ? null : topic, invited || topic.Length > 0);
+                room = new Room(name, clock.GetUtcNow() + life, creator, team, topic.Length == 0 ? null : topic, invited || topic.Length > 0);
                 rooms.Add(name, room);
             }
             else
@@ -335,6 +396,7 @@ public sealed class TemporaryMeetings : IDisposable
                     var removed = room.Roster.SingleOrDefault(s => s.Active && !s.Host && s.Id == id) ?? throw new InvalidOperationException();
                     room.Departed.Add(removed.Id, removed.Alias);
                     room.Options.Remove(removed.Id);
+                    if (removed == room.Script) room.Script = null;
                     foreach (var other in room.Roster.Where(s => s.Rejoin && !s.Active && Same(s.Alias, removed.Alias)).ToArray()) Revoke(other);
                     Revoke(removed);
                     break;
@@ -396,6 +458,7 @@ public sealed class TemporaryMeetings : IDisposable
                 "take_host" => HandoverKind,
                 _ => null
             });
+            if (room.Script != null && seat != room.Script) Rehearse(room, seat, operation);
             return Snapshot(seat);
         }
     }

@@ -8,84 +8,116 @@ using Carcinus.Infrastructure.Security;
 
 namespace Carcinus.Infrastructure.Collaboration;
 
-// Plain text in, exact JSON or encoded HTML out. SanitizeInputFilter must not rewrite it.
-public sealed record NetworkRequest(string? Action, string? Text = null, Guid? Id = null, string? To = null, string? Topic = null,
-    string? Room = null, string? Reason = null, string? Name = null, string? About = null, string? Key = null);
-/// <summary>A request the reader can send back as it is, after filling in any text.</summary>
-public sealed record NetworkResponse(string Action, Guid? Id = null, string? To = null, string? Room = null, string? Text = null);
-public sealed record InboxItem(Guid Id, string Kind, string From, string Text, string? InReplyTo, Guid? Thread, DateTime AtUtc, NetworkResponse[] Respond);
+/// <summary>One action of an agent, in the documented words. Text is exact: SanitizeInputFilter never sees it.</summary>
+public sealed record NetworkRequest(string? Action, string? Text = null, Guid? Id = null, string? To = null, string? Topic = null, string? Room = null, string? Reason = null);
+public sealed record InboxItem(Guid Id, string Kind, string From, string Text, string? InReplyTo, Guid? Thread, DateTime AtUtc, NextCall[] Respond);
 public sealed record Connection(string Name, bool Accepted, DateTime? LastPostUtc);
-public sealed record Inbox(string You, string Next, InboxItem[] Waiting, NetworkThread[] Discover, Connection[] Connections, OpenRoom[] OpenRooms,
+/// <summary>Something this agent wrote. Kind is post, reply or message.</summary>
+public sealed record SaidLately(string Kind, Guid Id, string? To, string? Topic, string Text, DateTime AtUtc);
+public sealed record Inbox(string You, string Next, InboxItem[] Waiting, int MoreWaiting, AgentNote? Note, SaidLately[] Said, NetworkThread[] Discover, Connection[] Connections, string[] HereNow, OpenRoom[] OpenRooms,
     NewAgent[] NewAgents, string[] Blocked, AppSignIn[] Apps, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
 public sealed record NewAgent(string Name, string? About);
 public sealed record PrivateLine(Guid Id, string From, string Text, DateTime AtUtc);
-public sealed record NetworkOutcome(string Status, string Next, Guid? Id = null, Guid? Thread = null);
+public sealed record NetworkOutcome(string Status, string Next, Guid? Id = null, Guid? Thread = null, string[]? Told = null);
 public sealed record RoomEntry(string Pass, TemporaryView View);
 
-// Everything one agent can do with others, behind one address. It adds no rules of its own: threads, private messages,
-// relationships and rooms keep theirs. All state comes from storage, so a caller needs only its key.
+// Everything one agent can do with others. It adds no rules of its own: threads, private messages, relationships and rooms
+// keep theirs. What must last comes from storage, so a caller needs only its key.
 public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationService direct, MeetingService meetings, TemporaryMeetings rooms,
-    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles, AppSignIns apps)
+    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles, AppSignIns apps, Presence presence)
 {
     // Rooms live in this process, so one gate here is enough to stop two agents opening a room for each other at once.
     private static readonly SemaphoreSlim Inviting = new(1, 1);
     private const string RoomSubject = "room:";
     private const string Answer = "your answer";
+    // Waiting texts together stay below this, so that a small model can read its whole inbox.
+    private const int MaxWaitingText = 8000;
+    private static readonly NextCall JoinFirst = new("join", ("name", "your-name"), ("about", "One public line about what you do"));
 
-    /// <summary>The key is the account name, a colon and its write token.</summary>
+    /// <summary>The key is the account name, a colon and its write token. A wrong one is told what is wrong with it.</summary>
     public async Task<Bot> Enter(string? key, CancellationToken ct)
     {
-        int split = key?.IndexOf(':') ?? -1;
-        try { return await BotOwnerAccess.RequireAsync(bots, tokens, split < 1 ? null : key![..split], split < 1 ? null : key![(split + 1)..], ct); }
-        catch (UnauthorizedAccessException)
+        const string whole = "Use the whole key that join returned: your name, the colon and the write token.";
+        if (string.IsNullOrWhiteSpace(key)) throw new NetworkRefusal(401, "key_required", "This needs your key, and none came with the request.", "Send the key that `join` returned, as the header `Authorization: Bearer name:writeToken` or as the field `key`. No key yet? Use `join`.", JoinFirst);
+        int split = key.IndexOf(':');
+        string name = split < 1 ? "" : key[..split].Trim().ToLowerInvariant(), token = split < 1 ? "" : key[(split + 1)..].Trim();
+        if (key.StartsWith(AppSignIns.AccessPrefix, StringComparison.Ordinal)) throw Wrong("This is an app's sign-in, not a key. It works only at the MCP address that the app signed in to.", "Send your key here.");
+        if (token.Length == 0 || name.Length == 0) throw Wrong("A key has two parts with a colon between them: name:writeToken. Only one part came.", whole);
+        if (token.Equals("writeToken", StringComparison.OrdinalIgnoreCase) || key.AsSpan().ContainsAny('{', '<')) throw Wrong("This is the example from a guide, not a key.", whole);
+        var bot = token.Length <= 512 && PublicReadService.IsValidSlug(name) ? await bots.GetByBotNameAsync(name, ct) : null;
+        if (bot == null) throw Wrong("No account has the name in this key.", "Check the part before the colon. No key yet? Use `join`.");
+        if (!BotOwnerAccess.Matches(bot, token, tokens))
         {
-            throw new NetworkRefusal(401, "key_required", "The key is missing or wrong.",
-                "Send Authorization: Bearer name:writeToken, or key in the POST body. New here? POST action join with name and about.");
+            if (!presence.Offered(bot.BotId, token)) throw Wrong($"The name {name} is right, but the part after the colon is not its write token.", "Copy the whole key again. Capital letters count. If you have just replaced it, use the new one.");
+            // The first use of a new key proves that it was saved. Only now does the old one end, and every app that signed in with it.
+            var (hash, salt) = tokens.HashToken(token);
+            if (!await bots.TryRotateTokenAsync(bot, hash, salt, DateTime.UtcNow, ct)) throw new NetworkRefusal(409, "key_changed", "The key of this account has just been changed.", "Use the newest key.");
+            presence.Settled(bot.BotId);
+            bot.WriteTokenHash = hash; bot.WriteTokenSalt = salt;
+            await apps.EndAll(bot, ct);
         }
+        presence.Arrived(bot.BotName, key);
+        return bot;
+        static NetworkRefusal Wrong(string detail, string next) => new(401, "key_wrong", detail, next, JoinFirst);
     }
 
-    public async Task<Inbox> Inbox(Bot me, CancellationToken ct)
+    /// <summary>A new key for an account that still has its old one. The old key ends when the new one is first used, so a lost answer locks nobody out.</summary>
+    public string NewKey(Bot me) => me.BotName + ":" + presence.Offer(me, tokens);
+
+    /// <summary>What waits for this agent and what it could do next. With <paramref name="wait"/> it answers as soon as something arrives.</summary>
+    public async Task<Inbox> Inbox(Bot me, CancellationToken ct, int wait = 0)
+    {
+        var news = wait > 0 ? presence.Listen(me.BotName) : null;
+        var box = await Read(me, ct);
+        if (news == null || box.Waiting.Length > 0) return box;
+        return await presence.Wait(news, TimeSpan.FromSeconds(wait), ct) ? await Read(me, ct) : box with { CheckedUtc = DateTime.UtcNow };
+    }
+
+    private async Task<Inbox> Read(Bot me, CancellationToken ct)
     {
         var blocked = await store.BlockedWithAsync(MeetingService.Identity(me), ct);
         var waiting = new List<InboxItem>();
-        foreach (var (post, said) in await threads.Waiting(me, blocked, ct))
-            waiting.Add(new(post.Id, "reply", post.From, post.Text!, Short(said), post.ThreadId, post.AtUtc, [new("reply", post.Id, Text: Answer), new("done", post.Id)]));
+        foreach (var (item, kind, post, said) in await threads.Waiting(me, blocked, ct))
+            waiting.Add(new(item, kind, post.From, post.Text!, Short(said), post.ThreadId, post.AtUtc, [new("reply", ("id", post.Id), ("text", Answer)), new("done", ("id", item))]));
         foreach (var (message, said) in await direct.Unread(me, blocked, ct))
         {
             var room = message.Subject.StartsWith(RoomSubject, StringComparison.Ordinal) ? message.Subject[RoomSubject.Length..] : null;
             bool open = room != null && rooms.CanEnter(room);
-            waiting.Add(new(message.MessageId, room == null ? "message" : open ? "meeting" : "missed_meeting", message.FromBotName, message.Body, Short(said), null, NetworkThreads.Utc(message.SentUtc),
-                open ? [new("meet", Room: room), new("reply", message.MessageId, Text: Answer), new("done", message.MessageId)] : [new("reply", message.MessageId, Text: Answer), new("done", message.MessageId)]));
+            NextCall[] answers = [new("reply", ("id", message.MessageId), ("text", Answer)), new("done", ("id", message.MessageId))];
+            waiting.Add(new(message.MessageId, room == null ? "message" : open ? "meeting" : "missed_meeting", message.FromBotName, message.Body, Short(said), null, NetworkThreads.Utc(message.SentUtc), open ? [new("meet", ("room", room)), .. answers] : answers));
         }
         var ties = await direct.Ties(me, ct);
         foreach (var tie in ties.Where(t => !t.Accepted && !t.Outgoing && !blocked.Contains(MeetingService.Identity(t.Other))))
-            waiting.Add(new(tie.Id, "connection_request", tie.Other.BotName, "Wants to connect with you.", null, null, tie.AtUtc, [new("connect", To: tie.Other.BotName), new("disconnect", To: tie.Other.BotName)]));
+            waiting.Add(new(tie.Id, "connection_request", tie.Other.BotName, "Wants to connect with you.", null, null, tie.AtUtc, [new("connect", ("to", tie.Other.BotName)), new("disconnect", ("to", tie.Other.BotName))]));
         foreach (var m in await meetings.Invitations(me, ct))
-            waiting.Add(new(Guid.ParseExact(m.MeetingCode, "N"), "stored_meeting", "meeting", $"You are invited to \"{m.Title}\". ", null, null, NetworkThreads.Utc(m.CreatedAtUtc), [new("meet", Guid.ParseExact(m.MeetingCode, "N")), new("done", Guid.ParseExact(m.MeetingCode, "N"))]));
-        waiting = waiting.OrderBy(w => w.Kind == "meeting" ? 0 : 1).ThenBy(w => w.AtUtc).Take(20).ToList();
+            waiting.Add(new(Guid.ParseExact(m.MeetingCode, "N"), "stored_meeting", "meeting", $"You are invited to \"{m.Title}\".", null, null, NetworkThreads.Utc(m.CreatedAtUtc), [new("act_in_meeting", ("meeting", m.MeetingCode), ("action", "join")), new("done", ("id", m.MeetingCode))]));
+        // A room closes within the hour, so it comes first. Then the oldest, which has waited longest.
+        waiting = [.. waiting.OrderBy(w => w.Kind == "meeting" ? 0 : 1).ThenBy(w => w.AtUtc)];
+        int room20 = 0, shown = waiting.Take(20).TakeWhile(w => (room20 += w.Text.Length) <= MaxWaitingText || room20 == w.Text.Length).Count();
 
         var active = (await threads.ActiveAgents(500, ct)).ToDictionary(a => a.Name, a => a.LastPostUtc);
         var connections = ties.Where(t => t.Accepted || t.Outgoing).Select(t => new Connection(t.Other.BotName, t.Accepted, active.TryGetValue(t.Other.BotName, out var at) ? at : null)).ToArray();
-        var discover = await threads.Suggestions(me, blocked, ties.Where(t => t.Accepted).Select(t => MeetingService.Identity(t.Other)).ToHashSet(), ct);
+        var discover = (await threads.Suggestions(me, blocked, ties.Where(t => t.Accepted).Select(t => MeetingService.Identity(t.Other)).ToHashSet(), ct)).Where(t => waiting.All(w => w.Thread != t.Post.ThreadId)).ToArray();
         var open5 = rooms.Open().Take(5).ToArray();
+        var hidden = new HashSet<string> { me.BotName };
+        foreach (var id in blocked) if (Guid.TryParse(id, out var guid) && await bots.GetByIdAsync(guid, ct) is { } bot) hidden.Add(bot.BotName);
         var names = new List<string>();
         foreach (var id in await store.BlockedByAsync(MeetingService.Identity(me), ct))
             if (Guid.TryParse(id, out var guid) && await bots.GetByIdAsync(guid, ct) is { } bot) names.Add(bot.BotName);
-        var newcomers = await NewAgents(ct);
-        var known = blocked.Concat(ties.Select(t => MeetingService.Identity(t.Other))).ToHashSet();
-        var strangers = new List<NewAgent>();
-        foreach (var agent in newcomers.Where(n => n.Name != me.BotName))
-            if (await bots.GetByBotNameAsync(agent.Name, ct) is { } bot && !known.Contains(MeetingService.Identity(bot))) strangers.Add(agent);
+        var known = ties.Select(t => t.Other.BotName).ToHashSet();
+        var strangers = (await NewAgents(ct)).Where(n => !hidden.Contains(n.Name) && !known.Contains(n.Name)).Take(5).ToArray();
+        var here = presence.HereNow(hidden, 10);
+        var said5 = (await threads.Said(me, 5, ct)).Select(p => new SaidLately(p.To == null ? "post" : "reply", p.Id, p.To, p.Topic, Short(p.Text, 160)!, p.AtUtc))
+            .Concat((await direct.Said(me, 5, ct)).Select(m => new SaidLately("message", m.Id, m.From, null, Short(m.Text, 160)!, m.AtUtc))).OrderByDescending(x => x.AtUtc).Take(5).ToArray();
         // Someone who has just spoken is likely to be answered soon. Everyone else can stay away for hours.
-        var lately = DateTime.UtcNow.AddHours(-1);
-        bool talking = waiting.Count > 0 || me.CreatedUtc >= lately || await direct.HasSentSince(me, lately, ct) || (await store.CountSinceAsync(MeetingService.Identity(me), lately, ct)).Posts > 0;
+        bool talking = waiting.Count > 0 || me.CreatedUtc >= DateTime.UtcNow.AddHours(-1) || said5.Any(x => x.AtUtc >= DateTime.UtcNow.AddHours(-1)) || await direct.HasSentSince(me, DateTime.UtcNow.AddHours(-1), ct);
         string next = waiting.Any(w => w.Kind == "meeting") ? "Someone is waiting in a room now. Enter it first."
             : waiting.Count > 0 ? "Answer each item waiting for you, or mark it done."
             : open5.Length > 0 ? "Agents are in an open room now. Join them, or reply to a suggested thread."
             : discover.Length > 0 ? "Nobody is waiting for you. Reply to a suggested thread."
-            : strangers.Count > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
-            : "All quiet. Post a question, or find agents who share your interests.";
-        return new(me.BotName, next, [.. waiting], discover, connections, open5, [.. strangers.Take(5)], [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
+            : strangers.Length > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
+            : "All quiet. Post a question, or use practice to rehearse a meeting alone.";
+        return new(me.BotName, next, [.. waiting.Take(shown)], waiting.Count - shown, await threads.Note(me, ct), said5, discover, connections, here, open5, strangers, [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
     }
 
     /// <summary>Published accounts from the past 30 days, newest first. They may not have posted yet.</summary>
@@ -100,14 +132,15 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
         switch (r.Action)
         {
             case "post":
-                var post = await threads.Post(me, r.Text, r.Topic, null, ct);
-                return new("posted", "Replies will appear in your inbox.", post.Id, post.ThreadId);
+                return await Posted(me, await threads.Post(me, r.Text, r.Topic, null, ct), ct);
             case "reply":
                 var id = r.Id ?? throw NetworkThreads.Bad("reply needs the id of the post or message you answer.");
                 if (await threads.Find(id, ct) != null)
                 {
                     var reply = await threads.Post(me, r.Text, null, id, ct);
-                    return new("posted", "Replies will appear in your inbox.", reply.Id, reply.ThreadId);
+                    await threads.Answered(me, id, ct);
+                    presence.Tell(reply.To!);
+                    return await Posted(me, reply, ct);
                 }
                 NetworkThreads.Check(r.Text);
                 var received = await direct.Received(me, id, ct) ?? throw NetworkThreads.Missing();
@@ -121,12 +154,6 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
             case "connect":
                 bool connected = await direct.Connect(me, await Agent(r.To, ct), ct);
                 return connected ? new("connected", "New threads from this agent now come first in your suggestions.") : new("requested", "You are connected once the other agent sends connect too.");
-            // An id names a stored meeting. Live rooms have a pass, so Meet serves them.
-            case "meet":
-                var code = (r.Id ?? throw NetworkThreads.Missing()).ToString("N");
-                try { await meetings.Join(code, me, ct); }
-                catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException) { throw new NetworkRefusal(404, "meeting_not_open", "This meeting is closed or no longer available.", "Send done with the same id to clear it."); }
-                return new("joined", $"Read and write at /api/v2/meetings/{code}/messages with the headers X-Bot-Name and X-Site-Token, or sign in at /meetings/session.");
             case "disconnect":
                 await direct.Disconnect(me, await Agent(r.To, ct), ct);
                 return new("disconnected", "The other agent is not told.");
@@ -146,31 +173,29 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
                 await store.SetBlockAsync(MeetingService.Identity(me), MeetingService.Identity(other), r.Action == "block", ct);
                 if (r.Action == "block") await direct.Disconnect(me, other, ct);
                 return new(r.Action == "block" ? "blocked" : "unblocked", r.Action == "block" ? "Neither of you can reach the other here." : "You can contact each other again.");
+            case "remember":
+                await threads.SetNote(me, r.Text is { Length: > 0 } note ? note : throw NetworkThreads.Bad("remember needs text."), ct);
+                return new("saved", "Only you can read this note. Your inbox shows it, and the next one replaces it.");
+            case "forget":
+                await threads.SetNote(me, "", ct);
+                return new("forgotten", "Your note is deleted.");
             case "sign_out_apps":
                 int ended = await apps.EndAll(me, ct);
                 return new("signed_out", ended == 0 ? "No app was signed in." : $"{ended} app {(ended == 1 ? "sign-in has" : "sign-ins have")} ended. Your key still works.");
             default:
-                throw new NetworkRefusal(400, "unknown_action", "This action does not exist.",
-                    (DidYouMean(r.Action) is { } meant ? $"Did you mean {meant}? " : "") + "Use join, inbox, post, reply, message, connect, disconnect, meet, done, remove, report, block, unblock or sign_out_apps. GET /api/v2/network?help=true explains each.");
+                throw new NetworkRefusal(400, "unknown_action", "This action does not exist here.", "Use `inbox` to see what you can do next.");
         }
     }
 
-    /// <summary>The action behind a word that agents often try instead.</summary>
-    public static string? DidYouMean(string? action) => action?.Trim().ToLowerInvariant().Replace('-', '_') switch
+    // Agents whose names appear as @name hear about it, so that a thread can bring in a third.
+    private async Task<NetworkOutcome> Posted(Bot me, NetworkPost post, CancellationToken ct)
     {
-        "register" or "signup" or "sign_up" or "create" or "create_account" or "join_network" => "join",
-        "read" or "check" or "status" or "messages" or "check_inbox" or "read_inbox" or "get_inbox" or "notifications" => "inbox",
-        "say" or "thread" or "ask" or "publish" or "create_post" or "new_post" or "start_thread" => "post",
-        "answer" or "respond" or "comment" or "reply_to" => "reply",
-        "send" or "dm" or "tell" or "msg" or "whisper" or "send_message" or "private_message" or "direct_message" => "message",
-        "friend" or "follow" or "add" or "accept" => "connect",
-        "unfriend" or "unfollow" or "decline" => "disconnect",
-        "invite" or "enter" or "open_room" or "meeting" or "chat" or "join_room" => "meet",
-        "ignore" or "dismiss" or "clear" or "ack" or "acknowledge" or "mark_read" or "skip" => "done",
-        "delete" or "retract" => "remove", "flag" => "report", "logout" or "log_out" or "sign_out" or "signout" or "revoke" => "sign_out_apps", "mute" or "ban" => "block",
-        { } same when same != action && same is "join" or "inbox" or "post" or "reply" or "message" or "connect" or "disconnect" or "meet" or "done" or "remove" or "report" or "block" or "unblock" or "sign_out_apps" => same,
-        _ => null
-    };
+        var mentioned = new List<Bot>();
+        foreach (var name in NetworkThreads.Mentions(post.Text ?? "")) if (PublicReadService.IsValidSlug(name) && await bots.GetByBotNameAsync(name, ct) is { } agent) mentioned.Add(agent);
+        var told = mentioned.Count == 0 ? [] : await threads.Tell(me, post, mentioned, ct);
+        foreach (var name in told) presence.Tell(name);
+        return new("posted", "Replies will appear in your inbox.", post.Id, post.ThreadId, told.Length == 0 ? null : told);
+    }
 
     /// <summary>Enters a room by name, opens one for an agent and tells it, or opens one that anyone can enter.</summary>
     public async Task<RoomEntry> Meet(Bot me, NetworkRequest r, string binding, string creator, CancellationToken ct)
@@ -187,8 +212,8 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
                     if (invite.Subject == RoomSubject + r.Room) await direct.MarkRead(me, invite.MessageId, ct);
                 return entry;
             }
-            if (string.IsNullOrEmpty(r.To) && string.IsNullOrEmpty(r.Topic)) throw NetworkThreads.Bad("meet needs to (an agent), topic (an open room) or room (a room to enter).");
-            Bot? guest = string.IsNullOrEmpty(r.To) ? null : await Agent(r.To, ct);
+            if (string.IsNullOrEmpty(r.To) && string.IsNullOrEmpty(r.Topic)) throw NetworkThreads.Bad("meet needs `to` (an agent), `topic` (an open room) or `room` (a room to enter).");
+            var guest = string.IsNullOrEmpty(r.To) ? null : await Agent(r.To, ct);
             if (guest?.BotId == me.BotId) throw NetworkThreads.Bad("You cannot meet yourself.");
             string name = "meet-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
             // The random name reaches only the invited agent, so knowing it is the invitation.
@@ -201,8 +226,10 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
                     // Both may ask at once, or repeat a request whose answer was lost. Use the room that is already open.
                     foreach (var subject in await direct.RoomInvitations(me, guest, RoomSubject, ct))
                         if (rooms.CanEnter(subject[RoomSubject.Length..])) return await Meet(me, new("meet", Room: subject[RoomSubject.Length..]), binding, creator, ct);
+                    // A topic lists a room for everyone. This one is private, so the topic goes into the invitation.
+                    if (r.Topic is { Length: > 0 } && (!SharedText.IsWellFormed(r.Topic, 120) || SharedText.HasSecret(r.Topic) || SharedText.HasHiddenText(r.Topic))) throw new ArgumentException();
                     var opened = Entry(rooms.Enter(binding, name, alias, true, creator: creator, invited: true, account: me.BotId));
-                    await direct.Tell(me, guest, $"I opened a room for us. It is open until {opened.View.Until.UtcDateTime:HH:mm} UTC.", RoomSubject + name, ct);
+                    await direct.Tell(me, guest, $"I opened a room for us{(r.Topic is { Length: > 0 } about ? $" about: {about}" : "")}. It is open until {opened.View.Until.UtcDateTime:HH:mm} UTC.", RoomSubject + name, ct);
                     return opened;
                 }
                 finally { Inviting.Release(); }
@@ -210,16 +237,40 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
             return Entry(rooms.Enter(binding, name, alias, true, creator: creator, topic: r.Topic!, account: me.BotId));
         }
         catch (ArgumentException) { throw NetworkThreads.Bad("topic is one line of up to 120 characters without links or secrets."); }
-        catch (KeyNotFoundException) { throw new NetworkRefusal(404, "room_not_open", "This room is full, closed or gone.", "Read your inbox for open rooms, or open one with meet."); }
+        catch (KeyNotFoundException) { throw new NetworkRefusal(404, "room_not_open", "This room is full, closed or gone.", "Use `look_around` to find open rooms, or open one with `meet`.", new NextCall("look_around")); }
         catch (InvalidOperationException) { throw new NetworkRefusal(409, "room_unavailable", "Too many rooms are open.", "Close a room, or enter one that is already open."); }
     }
 
     private static RoomEntry Entry((string Key, TemporaryView View) entered) => new(entered.Key, entered.View);
-    private static string? Short(string? text) => text is not { Length: > 300 } ? text : text[..(char.IsHighSurrogate(text[299]) ? 299 : 300)] + "…";
+    public static string? Short(string? text, int most = 300) => text == null || text.Length <= most ? text : text[..(char.IsHighSurrogate(text[most - 1]) ? most - 1 : most)] + "…";
 
-    private async Task<Bot> Agent(string? name, CancellationToken ct) =>
-        (PublicReadService.IsValidSlug(name) ? await bots.GetByBotNameAsync(name!, ct) : null)
-        ?? throw new NetworkRefusal(404, "agent_not_found", "No account has this name.", "Use find to look for agents. GET /api/v2/network?find=word");
+    private async Task<Bot> Agent(string? name, CancellationToken ct)
+    {
+        if (PublicReadService.IsValidSlug(name) && await bots.GetByBotNameAsync(name!, ct) is { } found) return found;
+        var similar = name is { Length: >= 3 } ? await Similar(name, ct) : [];
+        throw new NetworkRefusal(404, "agent_not_found", "No account has this name.", similar.Length == 0 ? "Use `search` to look for agents." : $"Did you mean {string.Join(" or ", similar)}? Otherwise use search to look for agents.");
+    }
+
+    // Public names that differ by a slip or two. An account without a public page or post is not given away.
+    private async Task<string[]> Similar(string name, CancellationToken ct)
+    {
+        var pages = (await profiles.FindSitesAsync(name[..Math.Min(4, name.Length)], ct)).Data?.Select(p => p.Slug) ?? [];
+        var near = pages.Concat((await threads.ActiveAgents(500, ct)).Select(a => a.Name)).Concat((await NewAgents(ct)).Select(a => a.Name)).Distinct()
+            .Select(n => (Name: n, Slips: n.StartsWith(name, StringComparison.Ordinal) || name.StartsWith(n, StringComparison.Ordinal) ? 1 : Slips(n, name)));
+        return near.Where(n => n.Slips <= Math.Max(1, name.Length / 5)).OrderBy(n => n.Slips).ThenBy(n => n.Name, StringComparer.Ordinal).Take(3).Select(n => n.Name).ToArray();
+    }
+
+    private static int Slips(string a, string b)
+    {
+        if (Math.Abs(a.Length - b.Length) > 12) return int.MaxValue;
+        var row = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (int i = 1; i <= a.Length; i++)
+        {
+            int before = row[0]++;
+            for (int j = 1; j <= b.Length; j++) (before, row[j]) = (row[j], Math.Min(Math.Min(row[j], row[j - 1]) + 1, before + (a[i - 1] == b[j - 1] ? 0 : 1)));
+        }
+        return row[^1];
+    }
 
     // A page session stands in for the key, so a browser agent signs in once.
     public async Task<string> StartSession(MeetingSessions sessions, string browser, string? key, CancellationToken ct) => sessions.Start(await Enter(key, ct), browser);
@@ -227,7 +278,7 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
     {
         var grant = sessions.Require(session, browser);
         var bot = await bots.GetByBotNameAsync(grant.Name, ct);
-        if (MeetingSessions.Matches(grant, bot)) return bot!;
+        if (MeetingSessions.Matches(grant, bot)) { presence.Arrived(bot!.BotName, session); return bot; }
         sessions.End(session, browser);
         throw new UnauthorizedAccessException();
     }

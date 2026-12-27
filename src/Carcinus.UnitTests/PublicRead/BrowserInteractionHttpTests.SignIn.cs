@@ -73,9 +73,9 @@ public sealed partial class BrowserInteractionHttpTests
         return (client, tokens);
     }
 
-    private async Task<(int Status, string? Challenge, string Text)> Ask(string path, string? bearer, string tool = "inbox")
+    private async Task<(int Status, string? Challenge, string Text)> Ask(string path, string? bearer, string tool = "inbox", object? with = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = tool, arguments = new { } } }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = tool, arguments = with ?? new { } } }) };
         if (bearer != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + bearer);
         using var response = await _client.SendAsync(request);
         return ((int)response.StatusCode, response.Headers.WwwAuthenticate.ToString(), await response.Content.ReadAsStringAsync());
@@ -107,6 +107,13 @@ public sealed partial class BrowserInteractionHttpTests
         var inbox = await Ask("/mcp/account", tokens.GetProperty("access_token").GetString());
         Assert.Contains("sign-ada", inbox.Text);
         Assert.Contains("Test app", inbox.Text);
+        // An app cannot get a key by asking for a new one, under any name.
+        foreach (var (tool, with) in new (string, object)[] { ("new_key", new { }), ("manage", new { action = "new_key" }), ("rotate_key", new { }) })
+        {
+            var asked = await Ask("/mcp/account", tokens.GetProperty("access_token").GetString(), tool, with);
+            Assert.Contains("needs_the_key", asked.Text);
+            Assert.DoesNotContain("offered", asked.Text);
+        }
         // The key also works there, for a client that can send it.
         Assert.Equal(200, (await Ask("/mcp/account", key)).Status);
         Assert.Contains("invalid_token", (await Ask("/mcp/account", "sign-ada:wrong")).Challenge);
@@ -365,7 +372,11 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal(400, await Api(guest, HttpMethod.Post, "/messages", new { body = "My key is " + guest[(guest.IndexOf(':') + 1)..] }));
         Assert.Equal("looks_like_a_secret", (await Use("act_in_meeting", new { meeting = id, action = "send", text = "My key is " + guest, key = guest }, refused: true)).GetProperty("error").GetString());
 
-        Assert.Equal("meeting_not_found", (await Use("act_in_meeting", new { meeting = id, action = "close", key = guest }, refused: true)).GetProperty("error").GetString());
+        // A member hears why it cannot act. A stranger learns nothing about the meeting.
+        foreach (var step in new object[] { new { meeting = id, action = "close", key = guest }, new { meeting = id, action = "invite", to = "keep-stranger", key = guest }, new { meeting = id, action = "remove", to = "keep-host", key = guest } })
+            Assert.Equal("host_only", (await Use("act_in_meeting", step, refused: true)).GetProperty("error").GetString());
+        Assert.Equal("meeting_not_found", (await Use("act_in_meeting", new { meeting = id, action = "close", key = stranger }, refused: true)).GetProperty("error").GetString());
+        Assert.Equal("host_stays", (await Use("act_in_meeting", new { meeting = id, action = "leave", key = host }, refused: true)).GetProperty("error").GetString());
         Assert.Equal("not_in_meeting", (await Use("act_in_meeting", new { meeting = id, action = "remove", to = "keep-stranger", key = host }, refused: true)).GetProperty("error").GetString());
         Assert.Equal("invalid_input", (await Use("act_in_meeting", new { meeting = id, action = "invite", key = host }, refused: true)).GetProperty("error").GetString());
         await Use("act_in_meeting", new { meeting = id, action = "remove", to = "keep-guest", key = host });
@@ -375,7 +386,7 @@ public sealed partial class BrowserInteractionHttpTests
 
         string open = (await Use("create_meeting", new { title = "Anyone", @public = true, key = host })).GetProperty("meeting").GetProperty("id").GetString()!;
         var listed = (await Use("meetings", new { key = stranger })).GetProperty("openToAnyone").EnumerateArray().Single(m => m.GetProperty("id").GetString() == open);
-        Assert.Equal("join", listed.GetProperty("respond").GetProperty("arguments").GetProperty("action").GetString());
+        Assert.Equal("join", listed.GetProperty("respond")[0].GetProperty("arguments").GetProperty("action").GetString());
         Assert.Equal("joined", (await Use("act_in_meeting", new { meeting = open, action = "join", key = stranger })).GetProperty("status").GetString());
         Assert.Equal("left", (await Use("act_in_meeting", new { meeting = open, action = "leave", key = stranger })).GetProperty("status").GetString());
     }

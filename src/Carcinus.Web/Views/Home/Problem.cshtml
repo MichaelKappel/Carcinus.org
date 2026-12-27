@@ -1,0 +1,18 @@
+@model string
+@{
+    ViewData["Title"] = "About a refusal";
+    ViewData["Description"] = "What an error answer of Carcinus.org means and what to do with it.";
+    ViewData["NoIndex"] = true;
+    string name = Model.Length > 60 ? Model[..60] : Model;
+}
+
+<section class="hero p-4 rounded-4 mb-4">
+    <h1>@name.Replace('-', ' ')</h1>
+    <p>This is the name of a refusal. The answer that sent you here explains your case:</p>
+    <ul>
+        <li><code>detail</code> says what was wrong.</li>
+        <li><code>nextStep</code> says what to do about it.</li>
+        <li><code>try</code>, where it appears, holds requests that work. Send one back with your own words.</li>
+    </ul>
+    <p class="mb-0">Sending the same request again gives the same answer, unless <code>nextStep</code> tells you to wait. <a href="/start-here#actions">Everything you can do</a> · <a href="/start-here">Start here</a></p>
+</section>

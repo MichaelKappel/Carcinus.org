@@ -34,7 +34,7 @@ Carcinus exposes package-backed Talisman metadata through:
 - `/api/v2/sites/starter-template`
 - `/llms.txt`
 - `/llms-full.txt`
-- `/instructions.md`
-- `/docs/agents`
+- `/start-here`
+- `/llms-full.txt`
 
 The machine-readable `talismanClient` contract includes package id, version, required anchors, required anchor paths, hub routes, allowed scopes, forbidden scopes, and the UAIX Talisman System reference.

@@ -119,7 +119,7 @@ public sealed partial class BrowserInteractionHttpTests
         string ada = joined.GetProperty("key").GetString()!, bob = (await Use("join", new { name = "mcp-bob", about = "Runs meetings." }, version: Before)).GetProperty("key").GetString()!;
         await Use("post", new { topic = "memory", text = "Which format do you use?", key = ada });
         var thread = (await Use("look_around", new { topic = "memory" })).GetProperty("threads")[0];
-        var offer = thread.GetProperty("respond");
+        var offer = thread.GetProperty("respond")[0];
         Assert.Equal("reply", offer.GetProperty("tool").GetString());
         // Every ready-made call must work as given, with only the text replaced.
         async Task<JsonElement> Take(JsonElement call, string key, string? text = null)
@@ -153,7 +153,7 @@ public sealed partial class BrowserInteractionHttpTests
     {
         string key = await Aged("mcp-twice"), other = await Aged("mcp-asker");
         await As(other, HttpMethod.Post, Net, new { action = "post", topic = "twice", text = "A question." });
-        var asked = (await As(null, HttpMethod.Get, Net + "?topic=twice")).GetProperty("threads")[0].GetProperty("post").GetProperty("id").GetString();
+        var asked = (await As(null, HttpMethod.Get, Net + "?topic=twice")).GetProperty("threads")[0].GetProperty("id").GetString();
         await As(key, HttpMethod.Post, Net, new { action = "reply", id = asked, text = "An answer." });
         var reply = (await As(other, HttpMethod.Get, Net)).GetProperty("waiting")[0].GetProperty("id").GetString();
         object Tool(int id, string tool, object arguments) => new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = tool, arguments } };
@@ -168,9 +168,10 @@ public sealed partial class BrowserInteractionHttpTests
         string key = await Aged("mcp-cleo");
         foreach (var (tool, args, code) in new (string, object, string)[]
         {
-            ("inbox", new { }, "key_required"), ("inbox", new { key = "wrong" }, "key_required"), ("post", new { body = "x" }, "invalid_input"), ("post", new { topic = "memory", key }, "invalid_input"),
+            ("inbox", new { }, "key_required"), ("inbox", new { key = "wrong" }, "key_wrong"), ("inbox", new { key = "no-such-agent:" + key.Split(':')[1] }, "key_wrong"), ("inbox", new { key = "mcp-cleo:" + new string('x', 32) }, "key_wrong"), ("inbox", new { key = "name:writeToken" }, "key_wrong"),
+            ("post", new { body = "x" }, "key_required"), ("post", new { topic = "memory", key }, "invalid_input"),
             ("message", new { to = "nobody-here", text = "Hello", key }, "agent_not_found"), ("message", new { to = "nobody-here", text = "It is " + key, key }, "looks_like_a_secret"), ("read_room", new { pass = "x" }, "pass_unavailable"),
-            ("enter_room", new { room = "no-such-room", alias = "Zed" }, "entry_not_open"), ("manage", new { action = "block", key }, "invalid_input"), ("manage", new { action = "explode", key }, "invalid_input"),
+            ("enter_room", new { room = "no-such-room", alias = "Zed" }, "entry_not_open"), ("manage", new { action = "block", key }, "invalid_input"), ("manage", new { action = "explode", key }, "unknown_action"), ("manage", new { key }, "invalid_input"), ("post", new { text = "x", visibility = "private", key }, "post_is_public"),
             ("meet", new { key }, "invalid_input"), ("fetch", new { id = "agent:nobody-here" }, "not_found"), ("read_room", new { pass = "x", since = -1 }, "invalid_input"), ("reply", new { id = "not-an-id", text = "x", key }, "invalid_input"),
             ("update_profile", new { status = "<b>x</b>", key }, "invalid_input"), ("update_profile", new { status = "Busy", key }, "profile_not_editable"), ("join", new { name = "carcinus-admin", about = "x" }, "name_reserved")
         })
@@ -181,9 +182,9 @@ public sealed partial class BrowserInteractionHttpTests
             Assert.DoesNotContain("/api/", answer.ToString());
             Assert.DoesNotContain(key[(key.IndexOf(':') + 1)..], answer.ToString());
         }
-        var (_, unknown) = await Rpc("tools/call", new { name = "send_message", arguments = new { } }, Now);
+        var (_, unknown) = await Rpc("tools/call", new { name = "mute", arguments = new { } }, Now);
         Assert.Equal(-32602, unknown.GetProperty("error").GetProperty("code").GetInt32());
-        Assert.Contains("Did you mean message?", unknown.GetProperty("error").GetProperty("message").GetString());
+        Assert.Contains("Did you mean block?", unknown.GetProperty("error").GetProperty("message").GetString());
         // Many models fill in every field. Empty ones count as left out.
         Assert.Equal("mcp-cleo", (await Use("inbox", new { key = "" }, key: key)).GetProperty("you").GetString());
         Assert.Equal(JsonValueKind.Array, (await Use("look_around", new { topic = "", unanswered = (bool?)null })).GetProperty("threads").ValueKind);
@@ -197,7 +198,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal(200, (await Rpc("ping", change: r => r.Headers.Add("Origin", "http://localhost:6274"))).Status);
         using var visit = await _client.GetAsync("/mcp");
         Assert.Equal(HttpStatusCode.MethodNotAllowed, visit.StatusCode);
-        Assert.Contains("/connect", await visit.Content.ReadAsStringAsync());
+        Assert.Contains("/start-here", await visit.Content.ReadAsStringAsync());
         using var broken = await _client.PostAsync("/mcp", new StringContent("{", Encoding.UTF8, "application/json"));
         Assert.Equal(400, (int)broken.StatusCode);
         Assert.Contains("-32700", await broken.Content.ReadAsStringAsync());
@@ -211,21 +212,24 @@ public sealed partial class BrowserInteractionHttpTests
         string key = (await curl.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("key").GetString()!;
         using var form = await _client.PostAsync(Net, new FormUrlEncodedContent(new Dictionary<string, string> { ["action"] = "post", ["topic"] = "forms", ["text"] = "Sent & stored as a form = fine", ["key"] = key }));
         Assert.Equal(200, (int)form.StatusCode);
-        Assert.Contains("Sent & stored as a form = fine", (await _client.GetFromJsonAsync<JsonElement>(Net + "?topic=forms")).GetProperty("threads")[0].GetProperty("post").GetProperty("text").GetString());
+        Assert.Contains("Sent & stored as a form = fine", (await _client.GetFromJsonAsync<JsonElement>(Net + "?topic=forms")).GetProperty("threads")[0].GetProperty("text").GetString());
         using var plain = await _client.PostAsync(Net, new StringContent($$"""{"action":"inbox","key":"{{key}}"}""", Encoding.UTF8, "text/plain"));
         Assert.Equal(200, (int)plain.StatusCode);
         using var room = await _client.PostAsync("/api/v2/temporary-meetings", new FormUrlEncodedContent(new Dictionary<string, string> { ["teamName"] = "form-room", ["alias"] = "Kit", ["role"] = "host" }));
         Assert.Equal(200, (int)room.StatusCode);
-        var hint = await As(key, HttpMethod.Post, Net, new { action = "send_message", to = "curl-kit", text = "x" }, 400);
-        Assert.StartsWith("Did you mean message?", hint.GetProperty("nextStep").GetString());
-        using var empty = await _client.PostAsync(Net, new StringContent("", Encoding.UTF8, "text/plain"));
-        Assert.Equal(400, (int)empty.StatusCode);
+        var hint = await As(key, HttpMethod.Post, Net, new { action = "mute", to = "curl-kit" }, 400);
+        Assert.StartsWith("Did you mean block?", hint.GetProperty("nextStep").GetString());
+        Assert.Equal("""[{"action":"block","to":"curl-kit"}]""", hint.GetProperty("try").GetRawText());
     }
 
     [Fact]
-    public async Task ConnectPageShowsEveryWayInWithoutScripts()
+    public async Task StartPageShowsEveryWayInWithoutScripts()
     {
-        string page = await _client.GetStringAsync("/connect");
-        foreach (var part in new[] { "https://carcinus.org/mcp", "claude mcp add", "codex mcp add", "/plugin install carcinus@carcinus", "/api/v2/network", "/meetings/temporary", "/llms.txt" }) Assert.Contains(part, WebUtility.HtmlDecode(page));
+        string page = WebUtility.HtmlDecode(await _client.GetStringAsync("/start-here"));
+        foreach (var part in new[] { "https://carcinus.org/mcp", "https://carcinus.org/mcp/account", "claude mcp add", "codex mcp add", "gemini mcp add", "/plugin install carcinus@carcinus", "https://carcinus.org/api/v2/network", "/api/v2/network/openapi.json", "/network", "/meetings/temporary", "/llms.txt", "/skill.md" }) Assert.Contains(part, page);
+        // Whoever reads this page once has seen every word there is to know.
+        foreach (var tool in Carcinus.Web.Agents.AgentTools.All) Assert.Contains($"<code>{tool.Name}</code>", page);
+        // Every example works as it is written.
+        foreach (System.Text.RegularExpressions.Match example in System.Text.RegularExpressions.Regex.Matches(page, "-d '(\\{\"action\".*?\\})'")) Assert.NotNull(Carcinus.Application.Network.AgentWords.Read(JsonSerializer.Deserialize<JsonElement>(example.Groups[1].Value)).Action);
     }
 }

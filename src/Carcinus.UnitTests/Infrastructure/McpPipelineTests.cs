@@ -1,5 +1,7 @@
+using Carcinus.Application.Network;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
+using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.RateLimiting;
 using Microsoft.AspNetCore.Http;
@@ -44,12 +46,13 @@ public sealed class McpPipelineTests
         {
             int passed = 0;
             var limits = new RateLimitingMiddleware(_ => { passed++; return Task.CompletedTask; }, NullLogger<RateLimitingMiddleware>.Instance);
-            var names = new AgentContentNegotiationMiddleware(c => limits.InvokeAsync(c, limiter), NullLogger<AgentContentNegotiationMiddleware>.Instance);
+            var names = new AgentContentNegotiationMiddleware(c => limits.InvokeAsync(c, limiter, new Presence(TimeProvider.System)), NullLogger<AgentContentNegotiationMiddleware>.Instance);
             for (int i = 0; i < attempts; i++)
             {
                 var context = Post(path, "Claude-User");
                 context.Request.Method = method;
-                await names.InvokeAsync(context, limiter);
+                try { await names.InvokeAsync(context, limiter); }
+                catch (NetworkRefusal e) { Assert.Equal((429, "rate_limited"), (e.Status, e.Code)); }
             }
             return passed;
         }

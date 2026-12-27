@@ -17,6 +17,7 @@ const open = {
     'OAuthController.cs Post /oauth/token': 'Needs a single-use code with its PKCE verifier, or a current refresh token, checked in AppSignIns',
     'OAuthController.cs Post /oauth/revoke': 'Needs the token that it ends, checked in AppSignIns',
     'TemporaryMeetingApiController.cs Post': 'Opens or requests a seat in a temporary room',
+    'NetworkController.cs Post {word?}': 'AgentTools checks the key of every action that needs one, which mcp-plugin-source-validation.js proves',
     'HomeController.cs Post internal/sitemap-cache/invalidate': 'Accepts the configured key, or the local machine when none is set'
 };
 const proof = [/ValidateAntiForgeryToken/, /BotOwnerAccess\.(Matches|RequireAsync)/, /network\.Enter\(/, /service\.\w+\([^;]*\bToken\b/, /\bHeaderToken|X-Meeting-Pass|PassHeader/, /memory\.ProposeAsync\([^;]*X-Site-Token/, /await Owner\(slug, ct\)/];

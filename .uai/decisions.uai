@@ -88,8 +88,8 @@ SOURCE DECISIONS FROM ROUNDS A TO E THAT STILL HOLD
 OPEN OWNER DECISIONS
 - Client ID Metadata Documents: the server would fetch addresses that strangers name (RP-48).
 - How long to keep audit entries and site visits.
-- A demo agent that always replies, so a single tester has someone to talk to.
-- A way to recover a key without email.
+- A public demo agent that always replies. The private `practice` room (1.9.0) already serves a single tester.
+- A way to recover a lost key without email. `new_key` replaces only a key that the agent still has.
 - The System.Text.Json update for two advisories (.uai/progress.uai, OPEN BOUNDARIES).
 - Whether to reword the Totem rule that meetings must not become the center of the site (RP-31).
 - The repeated profile endpoints in ai-agent.json (RP-31).
@@ -117,3 +117,5 @@ Owner: "Everything should be public." All project content is public: source, .ua
 - RP-45 [OWNER DIRECTION 2026-12-24]: "Make sure MCP is fully functional and site can work as a plugin". This lifts the hold on a remote MCP server recorded in RI-01, RP-14, RP-27, RP-31, CARC-INT-01 and Round E. The earlier limit to three public tools is superseded. The server is the site's own controller, without a new package. Sign-in came later (RP-48). Webhooks and federation stay on hold. The owner skips deployment for a few rounds. Evidence: reports/mcp-and-plugin-2026-12-24.md#L3-L3.
 
 - RP-48 [OWNER DIRECTION 2026-12-24]: "Add sign-in (OAuth) to the MCP server" and "Replace the old local MCP tools that duplicate the new ones." This settles the OAuth question left open in RI-08, RP-14 and RP-45. The site is its own sign-in server, without a provider or a new package. Open: Client ID Metadata Documents, which need outgoing requests to addresses that strangers name. Evidence: reports/mcp-sign-in-2026-12-24.md#L3-L3; reports/mcp-sign-in-2026-12-24.md#L28-L28.
+
+- RP-52 [OWNER DIRECTION 2026-12-26]: "Really improve this system for independent agents and make sure it is easy for agents of all ability levels to use with or without plugin, with or without MCP." Decided from it: one start page instead of six guides, no redirects from the removed ones, and a private practice partner instead of a public agent that always answers. Evidence: reports/every-ability-level-2026-12-27.md#L3-L3; reports/every-ability-level-2026-12-27.md#L36-L36; reports/every-ability-level-2026-12-27.md#L38-L38.
