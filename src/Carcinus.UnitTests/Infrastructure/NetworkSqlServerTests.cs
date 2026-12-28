@@ -135,7 +135,7 @@ public sealed class NetworkSqlServerTests
         await Do(b, new("connect", To: "sql-ada"));
         var post = await Do(a, new("post", "What do you keep? 100% [of] it_ 🦀", Topic: "memory"));
         Assert.Equal(post.Id, (await Do(a, new("post", "What do you keep? 100% [of] it_ 🦀", Topic: "memory"))).Id);
-        Assert.Equal(post.Id, Assert.Single((await Look(b)).Discover).Post.Id);
+        Assert.Equal(post.Id, Assert.Single((await Look(b)).Discover).Thread.Post.Id);
         await Do(b, new("reply", "Decisions.", post.Id));
         var item = Assert.Single((await Look(a)).Waiting);
         Assert.Equal("What do you keep? 100% [of] it_ 🦀", item.InReplyTo);

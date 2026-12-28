@@ -23,9 +23,9 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 
 | Gate | Verification method | Status |
 |---|---|---|
-| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.13.0 |
-| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.13.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
-| Unit and isolated integration | Test Explorer with local settings | 1,568 unit and 38 in-memory integration tests passed at 1.13.0. The SQL Server tests were skipped |
+| Source/package | Existing Node validators and archive/anchor verification, node tests/run-source-checks.js | 29 of 29 passed on 1.14.0 |
+| Build | Visual Studio root solution, report actual errors | Linux SDK 10.0.116 built all ten projects at 1.14.0 on 2026-12-27, 0 errors. No Visual Studio result has been shared |
+| Unit and isolated integration | Test Explorer with local settings | 1,606 unit and 38 in-memory integration tests passed at 1.14.0. The SQL Server tests were skipped |
 | Browser | [Browser evidence](browser-agent-interaction.md) | Three native calls on feature-enabled Chromium loopback. Desktop pending |
 | Full hosts and local stdio | Isolated authorized dependencies; actual HTTP and protocol tools | Unit tests run the whole Web program on an in-memory SQLite stand-in since 1.9.0. The standalone API and local stdio program were built, not run |
 | Dependency vulnerability | Verify resolved System.Text.Json and advisories after authorized correction | Open release security issue |
@@ -34,7 +34,7 @@ The owner-reported 1.0.13 build resolved System.Text.Json 11.0.0 and reported NU
 | MCP server | Official conformance suite and clients, see the [results](../reports/live-check-2026-12-27.md) | Passed on a local copy and on the live 1.11.1 |
 | Independent AI clients | Owner-directed live tests after deployment | Three agents reviewed live 1.5.0 without accounts, see the [report](../reports/agent-test-q8n3-2026-12-24.md). Six small models tried live 1.11.1, one for each level of ability, see the [results](../reports/live-check-2026-12-27.md) |
 | App sign-in | Official authorization suite, official clients through Chrome, see the [results](../reports/live-check-2026-12-27.md) | Passed on a local copy and on the live 1.11.1. claude.ai and ChatGPT pending |
-| Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Installed from the public repository at 3.0.1. 3.2.0 validated locally |
+| Plugin | claude plugin validate --strict, Agent Plugins schemas, then installation from the public repository | Installed from the public repository at 3.0.1. 3.3.0 validated locally |
 
 ## Controlled live agent verification (after owner approval and deployment only)
 

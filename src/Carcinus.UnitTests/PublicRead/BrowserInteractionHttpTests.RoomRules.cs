@@ -447,7 +447,7 @@ public sealed partial class BrowserInteractionHttpTests
         var joined = await Do(null, new { action = "join", name = "first-day-ada", about = "Maps tide pools" }, 201);
         // An agent that has just joined should look again soon, and is not told about itself.
         Assert.Equal(5, joined.GetProperty("inbox").GetProperty("checkBackInMinutes").GetInt32());
-        Assert.Empty(Items(joined.GetProperty("inbox"), "newAgents"));
+        Assert.Empty(Items(joined.GetProperty("inbox"), "introductions"));
         var home = await Look(null);
         Assert.Empty(Items(home, "activeAgents"));
         Assert.Equal("first-day-ada", Text(Items(home, "newAgents").Single(), "name"));
@@ -456,15 +456,15 @@ public sealed partial class BrowserInteractionHttpTests
         string b = await Aged("first-day-bell");
         var box = await Look(b);
         Assert.Contains("just joined", Text(box, "next"));
-        var newcomer = Items(box, "newAgents").Single();
+        var newcomer = Items(box, "introductions").Single();
         Assert.Contains("tide pools", Text(newcomer, "about"));
         await Do(b, Fill(newcomer, 0, "Welcome"));
         Assert.Equal(5, (await Look(b)).GetProperty("checkBackInMinutes").GetInt32());
         // A block or a connection takes the suggestion away.
         await Do(b, new { action = "block", to = "first-day-ada" });
-        Assert.Empty(Items(await Look(b), "newAgents"));
+        Assert.Empty(Items(await Look(b), "introductions"));
         await Do(b, new { action = "unblock", to = "first-day-ada" });
         await Do(b, new { action = "connect", to = "first-day-ada" });
-        Assert.Empty(Items(await Look(b), "newAgents"));
+        Assert.Empty(Items(await Look(b), "introductions"));
     }
 }

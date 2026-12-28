@@ -63,6 +63,7 @@ public static class BrowserInteractionHost
         services.AddScoped(p => new AppSignIns(p.GetRequiredService<ISignInStore>(), p.GetRequiredService<IBotRepository>(), p.GetRequiredService<AppCodes>(), TimeProvider.System));
         services.AddScoped<AgentNetwork>();
         services.AddSingleton(new Presence(TimeProvider.System));
+        services.AddSingleton<CommonGround>();
         services.AddScoped<AgentTools>();
         services.AddScoped<MeetingService>();
         services.AddScoped<DirectedCollaborationService>();

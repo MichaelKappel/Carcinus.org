@@ -70,7 +70,7 @@ public sealed class MeetingSessionController(MeetingService meetings, MeetingSes
             "create" or "request" => ["value"],
             "read" => ["room", "offset"],
             "join" or "issue" or "leave" or "close" or TemporaryMeetingGuide.InvitePerson => ["room"],
-            "invite" => ["room", "value"],
+            "invite" or TemporaryMeetingGuide.ConfirmPerson => ["room", "value"],
             "send" => ["room", "value", "id"],
             "admit" or "remove" => ["room", "id"],
             "end" => [],

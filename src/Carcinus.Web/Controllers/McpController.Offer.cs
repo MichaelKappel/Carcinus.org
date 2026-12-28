@@ -38,7 +38,7 @@ public sealed partial class McpController
 
     private async Task<Dictionary<string, object?>> Call(string? name, JsonElement arguments, CancellationToken ct)
     {
-        if (AgentWords.Action(name) is not { } action || AgentTools.Listed.All(t => t.Name != action)) throw new RpcError(-32602, $"Unknown tool: {Safe(name ?? "")}. {AgentTools.Unknown(AgentWords.DidYouMean(name))}");
+        if (AgentWords.Action(name) is not { } action || AgentTools.Listed.All(t => t.Name != action)) throw new RpcError(-32602, $"Unknown tool: {Safe(name ?? "")}. {AgentTools.UnknownTool(name, NeedsSignIn)}");
         if (arguments.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined or JsonValueKind.Null)) return Refused(NetworkThreads.Bad("arguments must be an object."));
         var door = new AgentDoor(ControllerContext, true, token => signedIn != null ? Task.FromResult(signedIn) : NeedsSignIn ? throw SignInFirst() : network.Enter(Credential, token), fromApp, NeedsSignIn);
         try

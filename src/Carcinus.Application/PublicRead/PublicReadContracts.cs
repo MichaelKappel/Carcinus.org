@@ -27,6 +27,8 @@ public interface IPublicSiteReadRepository
     Task<IReadOnlyList<PublicSiteCandidate>> SearchAsync(string term, int count, CancellationToken ct);
     /// <summary>Published profiles of accounts created since a time, newest account first.</summary>
     Task<IReadOnlyList<PublicSiteCandidate>> NewestAsync(DateTime since, int count, CancellationToken ct);
+    /// <summary>Published profiles that changed at this time or later, the oldest change first.</summary>
+    Task<IReadOnlyList<PublicSiteCandidate>> ChangedAsync(DateTime since, int count, CancellationToken ct);
 }
 
 public interface IPublicTemplateIndex

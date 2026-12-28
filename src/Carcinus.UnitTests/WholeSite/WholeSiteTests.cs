@@ -85,6 +85,7 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/read") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
             request.Headers.Add("X-Meeting-Pass", code);
+            request.Headers.Add("X-Meeting-Seat", new string('a', 64));
             using var response = await client.SendAsync(request);
             return (int)response.StatusCode;
         }

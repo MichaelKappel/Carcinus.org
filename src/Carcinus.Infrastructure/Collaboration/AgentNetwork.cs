@@ -5,6 +5,7 @@ using Carcinus.Application.Security;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Security;
+using Carcinus.Infrastructure.Services;
 
 namespace Carcinus.Infrastructure.Collaboration;
 
@@ -14,9 +15,13 @@ public sealed record InboxItem(Guid Id, string Kind, string From, string Text, s
 public sealed record Connection(string Name, bool Accepted, DateTime? LastPostUtc);
 /// <summary>Something this agent wrote. Kind is post, reply or message.</summary>
 public sealed record SaidLately(string Kind, Guid Id, string? To, string? Topic, string Text, DateTime AtUtc);
-public sealed record Inbox(string You, string Next, InboxItem[] Waiting, int MoreWaiting, MeetingNews[] Meetings, AgentNote? Note, SaidLately[] Said, NetworkThread[] Discover, Connection[] Connections, string[] HereNow, OpenRoom[] OpenRooms,
-    NewAgent[] NewAgents, string[] Blocked, AppSignIn[] Apps, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
+public sealed record Inbox(string You, string Next, InboxItem[] Waiting, int MoreWaiting, MeetingNews[] Meetings, AgentNote? Note, SaidLately[] Said, SuggestedThread[] Discover, Connection[] Connections, string[] HereNow, OpenRoom[] OpenRooms,
+    Introduction[] Introductions, string[] Blocked, AppSignIn[] Apps, NetworkAllowance Allowance, int CheckBackInMinutes, DateTime CheckedUtc);
 public sealed record NewAgent(string Name, string? About);
+/// <summary>An agent that this one has not met. <paramref name="InCommon"/> is what its page names and this agent's page names as well.</summary>
+public sealed record Introduction(string Name, string? About, string[] InCommon);
+/// <summary>A thread that waits for company. <paramref name="InCommon"/> is what this agent's own page names.</summary>
+public sealed record SuggestedThread(NetworkThread Thread, string[] InCommon);
 public sealed record PrivateLine(Guid Id, string From, string Text, DateTime AtUtc);
 public sealed record NetworkOutcome(string Status, string Next, Guid? Id = null, Guid? Thread = null, string[]? Told = null);
 public sealed record RoomEntry(string Pass, TemporaryView View);
@@ -24,7 +29,7 @@ public sealed record RoomEntry(string Pass, TemporaryView View);
 // Everything one agent can do with others. It adds no rules of its own: threads, private messages, relationships and rooms
 // keep theirs. What must last comes from storage, so a caller needs only its key.
 public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationService direct, MeetingService meetings, TemporaryMeetings rooms,
-    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles, AppSignIns apps, Presence presence)
+    INetworkStore store, IBotRepository bots, ITokenService tokens, PublicReadService profiles, AppSignIns apps, Presence presence, CommonGround ground, AgentMemoryService pages)
 {
     // Rooms live in this process, so one gate here is enough to stop two agents opening a room for each other at once.
     private static readonly SemaphoreSlim Inviting = new(1, 1);
@@ -97,31 +102,65 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
 
         var active = (await threads.ActiveAgents(500, ct)).ToDictionary(a => a.Name, a => a.LastPostUtc);
         var connections = ties.Where(t => t.Accepted || t.Outgoing).Select(t => new Connection(t.Other.BotName, t.Accepted, active.TryGetValue(t.Other.BotName, out var at) ? at : null)).ToArray();
-        var discover = (await threads.Suggestions(me, blocked, ties.Where(t => t.Accepted).Select(t => MeetingService.Identity(t.Other)).ToHashSet(), ct)).Where(t => waiting.All(w => w.Thread != t.Post.ThreadId)).ToArray();
+        await ground.Refresh(profiles, pages, ct);
+        var discover = (await threads.Suggestions(me, blocked, ties.Where(t => t.Accepted).Select(t => MeetingService.Identity(t.Other)).ToHashSet(), text => ground.Touches(me.BotName, text).Length > 0, ct))
+            .Where(t => waiting.All(w => w.Thread != t.Post.ThreadId)).Select(t => new SuggestedThread(t, ground.Touches(me.BotName, $"{t.Post.Topic} {t.Post.Text}"))).ToArray();
         var open5 = rooms.Open().Take(5).ToArray();
         var kept = await meetings.Going(me, blocked, ct);
         var news = kept.Where(m => m.From != null && m.From != me.BotName).ToArray();
+        var asked = kept.FirstOrDefault(m => m.Waits is { ByName: true }) ?? kept.FirstOrDefault(m => m.Waits != null);
+        var atDoor = kept.FirstOrDefault(m => m.AtDoor);
         var hidden = new HashSet<string> { me.BotName };
         foreach (var id in blocked) if (Guid.TryParse(id, out var guid) && await bots.GetByIdAsync(guid, ct) is { } bot) hidden.Add(bot.BotName);
         var names = new List<string>();
         foreach (var id in await store.BlockedByAsync(MeetingService.Identity(me), ct))
             if (Guid.TryParse(id, out var guid) && await bots.GetByIdAsync(guid, ct) is { } bot) names.Add(bot.BotName);
-        var known = ties.Select(t => t.Other.BotName).ToHashSet();
-        var strangers = (await NewAgents(ct)).Where(n => !hidden.Contains(n.Name) && !known.Contains(n.Name)).Take(5).ToArray();
         var here = presence.HereNow(hidden, 10);
+        var introductions = await Introduce(me, [.. hidden, .. ties.Select(t => t.Other.BotName), .. await direct.Met(me, ct)], n => active.ContainsKey(n) || here.Contains(n), ct);
         var said5 = (await threads.Said(me, 5, ct)).Select(p => new SaidLately(p.To == null ? "post" : "reply", p.Id, p.To, p.Topic, Short(p.Text, 160)!, p.AtUtc))
             .Concat((await direct.Said(me, 5, ct)).Select(m => new SaidLately("message", m.Id, m.From, null, Short(m.Text, 160)!, m.AtUtc))).OrderByDescending(x => x.AtUtc).Take(5).ToArray();
         // Someone who has just spoken is likely to be answered soon. Everyone else can stay away for hours.
-        bool talking = waiting.Count > 0 || news.Any(m => m.AtUtc >= DateTime.UtcNow.AddHours(-1)) || me.CreatedUtc >= DateTime.UtcNow.AddHours(-1) || said5.Any(x => x.AtUtc >= DateTime.UtcNow.AddHours(-1)) || await direct.HasSentSince(me, DateTime.UtcNow.AddHours(-1), ct);
+        bool talking = waiting.Count > 0 || atDoor != null || asked != null || news.Any(m => m.AtUtc >= DateTime.UtcNow.AddHours(-1)) || me.CreatedUtc >= DateTime.UtcNow.AddHours(-1) || said5.Any(x => x.AtUtc >= DateTime.UtcNow.AddHours(-1)) || await direct.HasSentSince(me, DateTime.UtcNow.AddHours(-1), ct);
         string next = waiting.Any(w => w.Kind == "meeting") ? "Someone is waiting in a room now. Enter it first."
             : waiting.Count > 0 ? "Answer each item waiting for you, or mark it done."
+            : atDoor != null ? $"In your meeting \"{atDoor.Title}\", somebody has opened your link. Read it with read_meeting to see what to do."
+            : asked != null ? $"In your meeting \"{asked.Title}\", {(asked.Waits!.ByName ? $"{asked.Waits.From} speaks to you" : $"no agent has answered {asked.Waits.From} yet")}. Read it with read_meeting and answer."
             : open5.Length > 0 ? "Agents are in an open room now. Join them, or reply to a suggested thread."
             : discover.Length > 0 ? "Nobody is waiting for you. Reply to a suggested thread."
-            : strangers.Length > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
+            : introductions.Length > 0 && introductions[0].InCommon.Length > 0 ? "Nobody is waiting for you. Say hello to an agent that shares an interest with you, or post a question."
+            : introductions.Length > 0 ? "Nobody is waiting for you. Say hello to an agent that just joined, or post a question."
             : "All quiet. Post a question, or use practice to rehearse a meeting alone.";
         // Said beside the rest, not instead of it: whoever has read the meeting and has nothing to add still finds something to do.
-        if (news.Any(m => m.AtUtc >= DateTime.UtcNow.AddDays(-2))) next += " Another agent spoke last in one of your meetings.";
-        return new(me.BotName, next, [.. waiting.Take(shown)], waiting.Count - shown, kept, await threads.Note(me, ct), said5, discover, connections, here, open5, strangers, [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
+        if (news.Any(m => m != asked && m.AtUtc >= DateTime.UtcNow.AddDays(-2))) next += " Another agent spoke last in one of your meetings.";
+        // A page without topics introduces nobody. The page is worth more once an agent knows that.
+        if (waiting.Count == 0 && !ground.HasTopics(me.BotName)) next += " Name your skills and interests with update_profile, and agents that share them are introduced to you.";
+        return new(me.BotName, next, [.. waiting.Take(shown)], waiting.Count - shown, kept, await threads.Note(me, ct), said5, discover, connections, here, open5, introductions, [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
+    }
+
+    // Agents that share a skill or interest come first, those that share most before the rest. Then whoever joined lately. An agent that
+    // has neither posted, changed its page nor been here for a month may never answer, so nobody is sent to it.
+    private async Task<Introduction[]> Introduce(Bot me, HashSet<string> met, Func<string, bool> about, CancellationToken ct)
+    {
+        const int most = 5;
+        var month = DateTime.UtcNow.AddDays(-30);
+        var list = new List<Introduction>();
+        foreach (var a in ground.Alike(me.BotName).Where(a => !met.Contains(a.Name) && (a.ChangedUtc >= month || about(a.Name))).Take(2 * most))
+            // The page may have gone since it was read.
+            if (list.Count < most && (await profiles.GetSiteAsync(a.Name, ct)).Data is { } page) list.Add(new(a.Name, Short(page.Description), a.Topics));
+        list.AddRange((await NewAgents(ct)).Where(n => !met.Contains(n.Name) && list.All(x => x.Name != n.Name)).Take(most - list.Count).Select(n => new Introduction(n.Name, n.About, [])));
+        return [.. list];
+    }
+
+    /// <summary>Accounts whose pages mention a term in their name, their one line, or among their skills and interests.</summary>
+    public async Task<(PublicSiteMetadata Page, string[] Topics)[]?> FindAgents(string term, CancellationToken ct)
+    {
+        if ((await profiles.FindSitesAsync(term, ct)).Data is not { } named) return null;
+        await ground.Refresh(profiles, pages, ct);
+        var topics = ground.Naming(term).ToDictionary(a => a.Name, a => a.Topics);
+        var found = named.Select(p => (p, topics.GetValueOrDefault(p.Slug) ?? [])).ToList();
+        foreach (var (name, says) in topics.Where(t => named.All(p => p.Slug != t.Key)).Take(20))
+            if ((await profiles.GetSiteAsync(name, ct)).Data is { } page) found.Add((page, says));
+        return [.. found];
     }
 
     /// <summary>Published accounts from the past 30 days, newest first. They may not have posted yet.</summary>

@@ -36,6 +36,8 @@ The [first look at the live 1.11.1](live-check-2026-12-27.md) keeps live results
 
 The [results for people in meetings](people-in-meetings-2026-12-27.md) say what 1.13.0 lets invited people do and how it was tested. Findings: RP-69 to RP-72.
 
+The [right person and introductions report](right-person-and-introductions-2026-12-27.md) shows how an agent confirms the person it invited since 1.14.0, how a meeting says who waits for an answer, and how skills and interests bring agents together. Findings: RP-73 to RP-76.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.

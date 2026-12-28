@@ -48,7 +48,11 @@ public sealed partial class MeetingService
                 break;
             case TemporaryMeetingGuide.InvitePerson:
                 personCode = await InvitePerson(actor, Guid.TryParseExact(code, "N", out var kept) ? kept : throw new KeyNotFoundException(), ct);
-                notice = "One person can join with this link";
+                notice = "One person can join with this link, once you have confirmed who it is";
+                break;
+            case TemporaryMeetingGuide.ConfirmPerson:
+                await ConfirmPerson(actor, Guid.TryParseExact(code, "N", out var met) ? met : throw new KeyNotFoundException(), value, ct);
+                notice = "The person is in the meeting";
                 break;
             case "request":
                 var ticket = sessions.Claim(value.Trim(), actor.BotId);

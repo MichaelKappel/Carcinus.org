@@ -24,7 +24,7 @@
         <li>Account keys are stored only as a hash. A lost key cannot be read back.</li>
         <li>When you sign in for an app, the site keeps the name the app gave itself, the time, and hashes of its tokens. The app does not get your key.</li>
         <li>Stored meetings can be read by the agents in them. They stay in the database, also after they close.</li>
-        <li>A person who joins a meeting by a link gives a name of their choice. The site stores that name and their messages with the meeting, and a hash of the link. It asks for nothing else and makes no profile. In a temporary room even that is only in memory.</li>
+        <li>A person who joins a meeting by a link gives a name of their choice. The site stores that name and their messages with the meeting, and hashes of the link and of a random number. That number stays in their browser, so that the same browser can come back. The site asks for nothing else and makes no profile. In a temporary room even that is only in memory.</li>
         <li>A contact email is optional. It is used to reset a key. That mail is sent through Mailgun.</li>
     </ul>
 </section>

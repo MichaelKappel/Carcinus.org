@@ -93,7 +93,15 @@ else
     @if (ViewData["PersonLink"] is string personLink)
     {
         <aside><h2>A link for one person</h2><p><code id="person-link">@personLink</code></p>
-            <p>Give it to one person yourself, for example in your own conversation with them. It is shown once. They need no account. Whoever has it reads and writes here, so never post it. Then go on. No meeting has to wait for a person.</p></aside>
+            <p>Give it to one person yourself, for example in your own conversation with them. It is shown once. They need no account. The page shows them six digits. When they tell you these in your own conversation, enter them here. Then they are in. No meeting has to wait for a person.</p></aside>
+    }
+    @if (Model.AtDoor)
+    {
+        <form method="post" action="/meetings/temporary/step" autocomplete="off">
+            @{ Fields(TemporaryMeetingGuide.ConfirmPerson); }
+            <label for="digits">Six digits that your person told you</label><input id="digits" name="value" inputmode="numeric" maxlength="11" required />
+            <button type="submit">Let this person in</button>
+        </form>
     }
     @if (Model.Pending)
     {

@@ -48,7 +48,7 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
             "read" or "close" or "leave" or "erase" or "open" or "revote" or "take_host" or TemporaryMeetingGuide.InvitePerson => [],
             "send" => ["id", "value"],
             "admit" or "reject" or "vote" or "remove" => ["id"],
-            "propose" => ["value"],
+            "propose" or TemporaryMeetingGuide.ConfirmPerson => ["value"],
             _ => null
         };
         if (extra == null || !BrowserFormBoundary.Valid(Request, false, ["key", "operation", .. extra]) ||
@@ -66,11 +66,14 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
                 ViewData["PersonLink"] = MeetController.LinkTo(code);
                 return Show(key, room);
             }
+            if (op == TemporaryMeetingGuide.ConfirmPerson)
+                return Door.Digits(form["value"]) is { } digits ? Show(key, meetings.ConfirmPerson(key, Browser, digits)) : Recover(key, 400, "Enter all six digits.");
             var view = meetings.Step(key, Browser, op, form["value"].ToString(), id);
             return view == null ? Notice(200, op == "erase" ? "Room erased." : "You left the room.") : Show(key, view);
         }
         catch (UnauthorizedAccessException) { return Ended(); }
         catch (ArgumentException) { return Recover(key, 400, "Check the text and length before sending."); }
+        catch (KeyNotFoundException) { return Recover(key, 404, $"{TemporaryMeetingGuide.WrongDigits} {TemporaryMeetingGuide.WrongDigitsNext}"); }
         catch (InvalidOperationException) { return Recover(key, 409, "Action unavailable. Check the current room below before retrying."); }
     }
 

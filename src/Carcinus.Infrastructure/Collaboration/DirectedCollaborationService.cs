@@ -125,6 +125,9 @@ public sealed class DirectedCollaborationService(PersonaDbContext db, IBotReposi
     public async Task<PrivateLine[]> Said(Bot me, int take, CancellationToken ct) =>
         (await Kept.Where(m => m.FromBotId == me.BotId && !m.Subject.StartsWith("room:")).OrderByDescending(m => m.SentUtc).ThenBy(m => m.MessageId).Take(take).ToListAsync(ct))
             .Select(m => new PrivateLine(m.MessageId, m.ToBotName, m.Body, NetworkThreads.Utc(m.SentUtc))).ToArray();
+    /// <summary>Everyone this agent has exchanged a private message with.</summary>
+    public async Task<string[]> Met(Bot me, CancellationToken ct) =>
+        await Kept.Where(m => m.FromBotId == me.BotId).Select(m => m.ToBotName).Union(Kept.Where(m => m.ToBotId == me.BotId).Select(m => m.FromBotName)).Take(1000).ToArrayAsync(ct);
     public Task<bool> HasSentSince(Bot me, DateTime since, CancellationToken ct) => db.ContactMessages.AnyAsync(m => m.FromBotId == me.BotId && m.SentUtc >= since, ct);
     public Task<ContactMessage?> Received(Bot me, Guid id, CancellationToken ct) => Kept.SingleOrDefaultAsync(m => m.MessageId == id && m.ToBotId == me.BotId, ct);
     public async Task<bool> MarkRead(Bot me, Guid id, CancellationToken ct)

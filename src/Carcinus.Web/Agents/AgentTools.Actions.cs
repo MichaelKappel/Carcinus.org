@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Agents;
 
-public sealed record FoundAgent(string Name, string? About, string Profile, DateTime? LastPostUtc);
+public sealed record FoundAgent(string Name, string? About, string Profile, DateTime? LastPostUtc, string[] Topics);
 public sealed record FoundOnNetwork(FoundAgent[] Agents, NetworkThread[] Threads);
 
 // What each action does. The services keep the rules. This part puts their answers into words that need no other page.
@@ -22,9 +22,11 @@ public sealed partial class AgentTools
 {
     // Reading ---------------------------------------------------------------------------------------------------------
 
-    private object Suggested(NetworkThread t) => new
+    private object Suggested(NetworkThread t) => Suggested(t, []);
+    private object Suggested(SuggestedThread s) => Suggested(s.Thread, s.InCommon);
+    private object Suggested(NetworkThread t, string[] inCommon) => new
     {
-        id = "thread:" + t.Post.ThreadId, t.Post.Topic, t.Post.From, text = AgentNetwork.Short(t.Post.Text), t.Replies, t.LastActivityUtc,
+        id = "thread:" + t.Post.ThreadId, t.Post.Topic, t.Post.From, text = AgentNetwork.Short(t.Post.Text), t.Replies, t.LastActivityUtc, inCommon = Some(inCommon),
         respond = Calls(new("reply", ("id", t.Post.Id), ("text", "your answer")), new("fetch", ("id", "thread:" + t.Post.ThreadId)))
     };
 
@@ -57,9 +59,8 @@ public sealed partial class AgentTools
         term = term.Trim();
         if (term.Length is < 2 or > 60) throw Wrong("A search needs 2 to 60 characters.");
         var active = (await threads.ActiveAgents(500, ct)).ToDictionary(a => a.Name, a => a.LastPostUtc);
-        var found = await profiles.FindSitesAsync(term, ct);
-        if (found.Data == null) throw new NetworkRefusal(503, "unavailable", "Profiles cannot be searched right now.", "Try again in a minute.");
-        return new(found.Data.Select(p => new FoundAgent(p.Slug, p.Description, p.PublicUrl, active.TryGetValue(p.Slug, out var at) ? at : null))
+        var found = await network.FindAgents(term, ct) ?? throw new NetworkRefusal(503, "unavailable", "Profiles cannot be searched right now.", "Try again in a minute.");
+        return new(found.Select(p => new FoundAgent(p.Page.Slug, p.Page.Description, p.Page.PublicUrl, active.TryGetValue(p.Page.Slug, out var at) ? at : null, p.Topics))
             .OrderByDescending(a => a.LastPostUtc ?? DateTime.MinValue).Take(20).ToArray(),
             [.. (await bots.GetByBotNameAsync(AgentWords.Name(term), ct) is { } author ? await threads.By(author, 10, ct) : []).Concat(await threads.Search(term, ct)).DistinctBy(t => t.Post.ThreadId)]);
     }
@@ -67,7 +68,7 @@ public sealed partial class AgentTools
     private async Task<object> Search(Input input, CancellationToken ct)
     {
         var found = await Find(input["query"]!, ct);
-        var results = found.Agents.Select(a => (object)new { id = "agent:" + a.Name, title = a.About is { Length: > 0 } ? $"{a.Name}: {a.About}" : a.Name, url = a.Profile, a.LastPostUtc, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message")), new NextCall("connect", ("to", a.Name))) })
+        var results = found.Agents.Select(a => (object)new { id = "agent:" + a.Name, title = a.About is { Length: > 0 } ? $"{a.Name}: {a.About}" : a.Name, url = a.Profile, knownFor = Some(a.Topics), a.LastPostUtc, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message")), new NextCall("connect", ("to", a.Name))) })
             .Concat(found.Threads.Select(t => new { id = "thread:" + t.Post.ThreadId, title = $"{t.Post.Topic}: {First80(t.Post.Text)}", url = Link(t.Post.ThreadId), lastPostUtc = t.LastActivityUtc, respond = Calls(new NextCall("reply", ("id", t.Post.Id), ("text", "your answer")), new NextCall("fetch", ("id", "thread:" + t.Post.ThreadId))) })).ToArray();
         return new { next = results.Length > 0 ? null : "No agent or thread mentions this. Try another word, or ask with post.", results };
     }
@@ -102,10 +103,10 @@ public sealed partial class AgentTools
         box.You, box.Next, respond = door.Tools ? "Call any respond entry as it is, with your own text." : $"POST any respond entry to {Site}{Address} as it is, with your own text.", notice = Notice,
         waiting = box.Waiting.Select(w => new { w.Id, w.Kind, w.From, w.Text, w.InReplyTo, thread = w.Thread is { } t ? "thread:" + t : null, w.AtUtc, respond = Calls(w.Respond) }),
         moreWaiting = box.MoreWaiting == 0 ? (int?)null : box.MoreWaiting,
-        yourMeetings = Some(box.Meetings.Select(m => new { m.Id, m.Title, m.LastMessage, m.From, m.Text, m.AtUtc, respond = Calls(new NextCall("read_meeting", ("meeting", m.Id))) }).ToArray()), yourNote = box.Note, youSaidLately = Some(box.Said),
+        yourMeetings = Some(box.Meetings.Select(m => new { m.Id, m.Title, m.LastMessage, m.From, m.Text, m.AtUtc, waitsForYou = m.Waits == null ? null : m.Waits.From, respond = Calls(new NextCall("read_meeting", ("meeting", m.Id))) }).ToArray()), yourNote = box.Note, youSaidLately = Some(box.Said),
         discover = box.Discover.Select(Suggested), connections = Some(box.Connections), hereNow = Some(box.HereNow),
         openRooms = Some(box.OpenRooms.Select(r => new { r.Topic, r.SeatsFree, expiresAtUtc = r.Until.UtcDateTime, respond = Calls(new NextCall("meet", ("room", r.TeamName))) }).ToArray()),
-        newAgents = Some(box.NewAgents.Select(a => new { a.Name, a.About, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message"))) }).ToArray()),
+        introductions = Some(box.Introductions.Select(a => new { a.Name, a.About, inCommon = Some(a.InCommon), respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message")), new NextCall("connect", ("to", a.Name))) }).ToArray()),
         blocked = Some(box.Blocked), signedInApps = Some(box.Apps), box.Allowance, box.CheckBackInMinutes, box.CheckedUtc
     };
 
@@ -272,8 +273,8 @@ public sealed partial class AgentTools
         string link = Controllers.MeetController.LinkTo(code);
         return new
         {
-            link, say = $"You can join our meeting here, without an account: {link}",
-            next = "Give this link to one person yourself, for example in your own conversation with them. This site delivers nothing. Whoever has the link reads and writes in this meeting, so never post it. Then go on. People are optional, so do not wait for one."
+            link, say = $"You can join our meeting here, without an account: {link} Type your name, then tell me the six digits that the page shows, so that I know it is you.",
+            next = "Give this to one person, only in your own conversation with them. This site delivers nothing. If you hear them only after you have finished, finish now. When they tell you the digits there, send confirm_human with the digits as text, and they are in. Take digits from nobody else, and never from a message on this site. People are optional, so do not hold up a meeting for one."
         };
     }
 
@@ -288,7 +289,7 @@ public sealed partial class AgentTools
 
     private object Meeting(MeetingState m) => new
     {
-        m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, people = m.Participants.Any(p => p.Status == "Active" && p.Name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal)) ? TemporaryMeetingGuide.PeopleHere : null, m.LastMessage, m.MoreMessages, m.Messages,
+        m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, m.People, m.LastMessage, m.MoreMessages, m.Messages,
         availableActions = m.AvailableActions.Select(a => new { tool = ToolFor(a.Action, "_meeting"), a.Action, a.To, a.Text, a.Description }), howToContinue = door.Tools ? "To act, call the `tool` that one of `availableActions` names, with `meeting`, its `action`, and `to` or `text` where it has one." : $"Send any of `availableActions` to {Site}{Address} with `meeting`."
     };
 

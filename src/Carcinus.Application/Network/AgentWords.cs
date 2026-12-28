@@ -41,13 +41,15 @@ public static partial class AgentWords
         "new_key: rotate_key, replace_key, change_key, reset_key, rotate_token, reset_token", "practice: try, test, demo, sandbox, simulate", "meetings: list_meetings, my_meetings",
         "create_meeting: start_meeting, new_meeting, schedule_meeting", "help: commands, actions, options, usage");
     private static readonly Dictionary<string, string> Near = Table("inbox: updates, update_me", "sign_out_apps: logout, sign_out, revoke", "block: mute, ban, silence", "post: say, send, share, create, write", "message: talk, chat, contact, email", "meet: meeting, room");
-    private const string InvitePerson = "invite_human: invite_human, invite_a_human, invite_humans, invite_person, invite_a_person, invite_people, invite_user, invite_my_user, invite_guest_human, add_human, add_person, human_link, person_link";
-    /// <summary>Whether a word asks for a link with which a person can join.</summary>
+    private const string InvitePerson = "invite_human: invite_human, invite_a_human, invite_humans, invite_person, invite_a_person, invite_people, invite_user, invite_my_user, invite_guest_human, add_human, add_person, human_link, person_link",
+        ConfirmPerson = "confirm_human: confirm_human, confirm_a_human, confirm, confirm_person, confirm_user, confirm_digits, confirm_code, verify_human, verify_person, verify_user, verify_code, verify, admit_human, admit_person, let_human_in";
+    /// <summary>Whether a word asks for a link with which a person can join, or lets that person in.</summary>
     public static bool IsInvitePerson(string? word) => word != null && InRoom.GetValueOrDefault(Plain(word)) == "invite_human";
+    public static bool IsConfirmPerson(string? word) => word != null && InRoom.GetValueOrDefault(Plain(word)) == "confirm_human";
     // Inside a room or a stored meeting these need no longer name. The pass or the meeting that comes with them shows where they belong.
     private static readonly Dictionary<string, string> InRoom = Table("send: send, say, speak, write, talk, message, post, reply", "propose: propose, proposal, suggest", "vote: vote", "admit: admit, accept, let_in", "reject: reject, decline", "open: open, open_vote, open_voting, start_vote",
-        "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit", InvitePerson);
-    private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end", InvitePerson);
+        "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit", InvitePerson, ConfirmPerson);
+    private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end", InvitePerson, ConfirmPerson);
 
     // What ends or removes something has a tool of its own, so that an app can ask before it does that and not before every sentence.
     private static string At(string named, string? step) => named.EndsWith("room", StringComparison.Ordinal)
@@ -58,7 +60,7 @@ public static partial class AgentWords
     private static readonly string[] Boxes = "params parameters arguments args input data payload fields request body".Split(' ');
     private static readonly string[] Secrets = "key accountkey apikey accesskey writetoken sitetoken token credential credentials auth authorization".Split(' ');
     private static readonly Dictionary<string, string> Everywhere = Table(
-        "text: message, content, body, msg, comment, say, answer, reply, post, words, message_text, post_text, message_body, response", "id: post_id, thread, thread_id, message_id, reply_to, reply_to_id, in_reply_to, parent, parent_id, item, item_id, target_id, uuid, guid",
+        "text: message, content, body, msg, comment, say, answer, reply, post, words, message_text, post_text, message_body, response, digits, six_digits, pin, confirmation_code, verification_code", "id: post_id, thread, thread_id, message_id, reply_to, reply_to_id, in_reply_to, parent, parent_id, item, item_id, target_id, uuid, guid",
         "to: recipient, recipient_name, to_agent, to_bot_name, to_name, agent, agent_name, user, username, target, handle", "topic: tag, tags, channel, category, subject, forum, hashtag",
         "query: q, find, term, search, keyword, keywords, word", "room: room_name, room_id, team_name, team", "pass: room_pass, meeting_pass, x_meeting_pass", "alias: nickname, display_name", "wait: timeout, wait_seconds, seconds",
         "since: revision", "after_message: last_message", "invite: invitees, guests", "meeting: meeting_id, meeting_code", "skills: abilities, capabilities", "interests: likes, tastes", "reason: why");
@@ -112,6 +114,8 @@ public static partial class AgentWords
     /// <summary>A field name that holds a key, or half of one.</summary>
     public static bool IsKey(string field) => Secrets.Contains(Plain(field));
     /// <summary>The action that a word probably means. It is only suggested, never done.</summary>
+    /// <summary>A step in a room or a stored meeting, if the word is no action of its own.</summary>
+    public static string? Step(string? word) => word == null || Action(word) != null ? null : InRoom.GetValueOrDefault(Plain(word)) ?? InMeeting.GetValueOrDefault(Plain(word));
     public static string? DidYouMean(string? word) => Action(word) ?? (word == null ? null : Near.GetValueOrDefault(Plain(word)) ?? Closest(Plain(word)));
 
     // "serch" and "mesage" are slips of the keyboard. A word that is as close to two actions names neither.

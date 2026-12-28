@@ -126,6 +126,7 @@ public sealed class UaiEndpointTests
         public Task<IReadOnlyList<PublicSiteCandidate>> ListAsync(int offset, int count, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<PublicSiteCandidate>> FindAsync(string slug, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<PublicSiteCandidate>> SearchAsync(string term, int count, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<PublicSiteCandidate>> ChangedAsync(DateTime since, int count, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<PublicSiteCandidate>> NewestAsync(DateTime since, int count, CancellationToken ct) => throw new NotSupportedException();
     }
 }

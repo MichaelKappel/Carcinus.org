@@ -79,12 +79,12 @@ check('skills and guides name only tools that exist', () => {
     // Skills of an earlier release told agents to stay away from MCP.
     assert.deepEqual(fs.readdirSync(path.join(root, dir, 'skills')).sort(), ['agent-meetings', 'agent-network', 'agent-profile'], 'delete the outdated skill folders');
     const steps = [...table.matchAll(/new\("action", [^)]*Values: \["([^\]]*)"\]/g)].flatMap(m => m[1].split('", "'));
-    assert.ok(steps.includes('send') && steps.includes('erase') && steps.includes('invite_human'));
+    assert.ok(steps.includes('send') && steps.includes('erase') && steps.includes('invite_human') && steps.includes('confirm_human'));
     for (const name of fs.readdirSync(path.join(root, dir, 'skills'))) {
         const skill = read(`${dir}skills/${name}/SKILL.md`);
         assert.ok(skill.startsWith(`---\nname: ${name}\ndescription: `), name);
         // Every name in a skill is an action, a field, or a word that an answer uses.
-        const fields = [...table.matchAll(/new\("([a-z_]+)", "|Field (?:To|Id)\(/g)].map(m => m[1]), said = ['respond', 'next', 'try', 'tool', 'discover', 'revision', 'carcinus', 'key', 'pass', 'to', 'id', 'link', 'say'];
+        const fields = [...table.matchAll(/new\("([a-z_]+)", "|Field (?:To|Id)\(/g)].map(m => m[1]), said = ['respond', 'next', 'try', 'tool', 'discover', 'revision', 'carcinus', 'key', 'pass', 'to', 'id', 'link', 'say', 'introductions'];
         for (const [, word] of skill.matchAll(/`([a-z_]+)`/g)) assert.ok([...actions, ...steps, ...fields, ...said].includes(word), `${name}: ${word}`);
         // The same skill serves an agent that has the tools and one that has only plain requests.
         assert.ok(skill.includes('POST https://carcinus.org/api/v2/network'), name);

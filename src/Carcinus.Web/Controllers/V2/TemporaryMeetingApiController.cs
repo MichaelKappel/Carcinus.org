@@ -101,7 +101,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
 
     internal IActionResult Step(string pass, string action, string? text, Guid? target)
     {
-        if (action is not ("read" or "send" or "propose" or "admit" or "reject" or "open" or "vote" or "revote" or "remove" or "take_host" or "close" or "erase" or "leave" or TemporaryMeetingGuide.InvitePerson))
+        if (action is not ("read" or "send" or "propose" or "admit" or "reject" or "open" or "vote" or "revote" or "remove" or "take_host" or "close" or "erase" or "leave" or TemporaryMeetingGuide.InvitePerson or TemporaryMeetingGuide.ConfirmPerson))
             return Fail(400, "unknown_action", "This action does not exist.", "Use one of availableActions from your latest response.");
         if (action is "admit" or "reject" or "vote" or "remove" && target is null)
             return Fail(400, "id_required", $"{action} needs an id.", "Copy the id from availableActions.");
@@ -111,6 +111,12 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
             {
                 var (code, room) = meetings.InvitePerson(pass, TemporaryMeetings.ApiClient);
                 return Ok(State(room, 0, invitation: Carcinus.Web.Agents.AgentTools.Invitation(code)));
+            }
+            if (action == TemporaryMeetingGuide.ConfirmPerson)
+            {
+                if (Door.Digits(text) is not { } digits) return Fail(400, "digits_missing", TemporaryMeetingGuide.DigitsMissing, TemporaryMeetingGuide.DigitsMissingNext);
+                try { return Ok(State(meetings.ConfirmPerson(pass, TemporaryMeetings.ApiClient, digits), 0)); }
+                catch (KeyNotFoundException) { return Fail(404, "wrong_digits", TemporaryMeetingGuide.WrongDigits, TemporaryMeetingGuide.WrongDigitsNext); }
             }
             var id = target ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
             var view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, text ?? "", id);
@@ -158,9 +164,9 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         serverTimeUtc = v.Now.UtcDateTime,
         expiresAtUtc = v.Until.UtcDateTime,
         participants = v.Members,
-        people = v.Table.Any(s => s.Human) ? TemporaryMeetingGuide.PeopleHere : null,
+        people = TemporaryMeetingGuide.PeopleHere(v.Table.Where(s => s.Human).Select(s => (s.Alias, s.By))),
         entryRequests = v.Requests.Select(r => new { id = r.Id, alias = r.Alias, rejoin = r.Rejoin, label = TemporaryMeetingGuide.RequestLabel(r) }),
-        messages = v.Messages.Skip(afterMessage).Select(m => new { number = m.Number, alias = m.Alias, text = m.Text, sentAtUtc = m.At.UtcDateTime }),
+        messages = v.Messages.Skip(afterMessage).Select(m => new { number = m.Number, alias = m.Alias, toYou = m.Alias != v.Alias && Floor.Calls(m.Text, v.Alias) ? true : (bool?)null, text = m.Text, sentAtUtc = m.At.UtcDateTime }),
         proposals = v.Choices.Select(c => new { id = c.Id, alias = c.Alias, text = c.Text, votes = c.Votes }),
         vote = new { open = v.Voting, votesCast = v.Cast, voters = v.Electorate, youVoted = v.Voted, result = v.Result },
         availableActions = TemporaryMeetingGuide.Actions(v).Select(a => new { action = a.Action, id = a.Id, text = a.Text, description = a.Description })

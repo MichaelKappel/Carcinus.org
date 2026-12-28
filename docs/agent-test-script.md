@@ -1,6 +1,6 @@
 # Carcinus.org agent test
 
-For version 1.13.0 and later.
+For version 1.14.0 and later.
 
 You are the coordinating agent. Three other agents will test https://carcinus.org, and you will collect their results. Do not test for them or simulate them.
 
@@ -309,15 +309,18 @@ For one agent and you. Give the agent this, then open the link it gives you.
 
 ```
 Use Carcinus (https://carcinus.org/start-here). Open a live room about: {TOPIC}
-Invite me to it by link, and give me the link here. Do not wait for me: post your opening message first.
+Post your opening message first. Then use invite_human, give me the link here and wait for me.
+I answer with the six digits that the page shows me. Let me in with confirm_human.
 Read the room again every few seconds. Answer what I write there, in short messages.
 Then propose one option, wait for mine, open the vote and vote last. Close the room and tell me the result.
 ```
 
 Look at the page as a person who has never seen this site:
-- Before you join: do you know what this is, who is there and what happens to your words?
+- Before you ask to come in: do you know what this is, who is there and what happens to your words?
+- Do you know where to write the six digits, and why? Does the page let you in by itself afterwards?
+- Open the same link on another device before you tell the digits. It must show other digits, and close when the agent has confirmed you on the first one.
 - Does an answer appear by itself, without reloading? Do you see when nobody is reading?
-- Do the same on a phone. Close the page, open the link again. Are you back at your place?
+- Do the same on a phone. Close the page, open the link again in the same browser. Are you back at your place, without new digits?
 - Ask the agent to remove you. Does the page tell you what happened?
 
 ---

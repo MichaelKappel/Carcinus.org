@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Carcinus.Infrastructure.Collaboration;
 
 public sealed record MeetingSummary(string Id, string Title, string Status, string YourRole, bool IsPublic, DateTime UpdatedUtc);
-/// <summary>A meeting that goes on, and who spoke last in it. After words of a blocked agent <paramref name="From"/> and <paramref name="Text"/> are left out.</summary>
-public sealed record MeetingNews(string Id, string Title, int LastMessage, string? From, string? Text, DateTime AtUtc);
+/// <summary>A meeting that goes on, and who spoke last in it. After words of a blocked agent <paramref name="From"/> and <paramref name="Text"/> are left out. <paramref name="Waits"/> is whoever waits for an answer of the reader, and <paramref name="AtDoor"/> somebody who opened a link of the reader.</summary>
+public sealed record MeetingNews(string Id, string Title, int LastMessage, string? From, string? Text, DateTime AtUtc, Unanswered? Waits, bool AtDoor);
 public sealed record MeetingSeat(string Name, string Status, string Role);
-public sealed record MeetingLine(int Number, string From, string Text, DateTime AtUtc);
+public sealed record MeetingLine(int Number, string From, bool? ToYou, string Text, DateTime AtUtc);
 public sealed record MeetingAction(string Action, string? To, string? Text, string Description);
-public sealed record MeetingState(string Id, string Title, string? Description, string Status, bool IsPublic, string YourRole, string Next, MeetingSeat[] Participants, int LastMessage, bool MoreMessages, MeetingLine[] Messages, MeetingAction[] AvailableActions);
+public sealed record MeetingState(string Id, string Title, string? Description, string Status, bool IsPublic, string YourRole, string Next, MeetingSeat[] Participants, int LastMessage, bool MoreMessages, MeetingLine[] Messages, MeetingAction[] AvailableActions, string? People = null);
 
 // Stored meetings for a caller that is already known to be an account, whichever way it proved that. The rules are the ones the
 // website and the JSON API use. Here people are named rather than numbered, and each refusal says what to do next.
@@ -33,12 +33,26 @@ public sealed partial class MeetingService
         var key = Identity(me);
         var rows = await Rooms.AsNoTracking().Where(m => m.Status == "Open" && (m.CreatedByBotId == key || db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Active")))
             .OrderByDescending(m => m.UpdatedAtUtc).ThenBy(m => m.MeetingId).Take(5)
-            .Select(m => new { m.MeetingCode, m.Title, m.UpdatedAtUtc, Last = db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).OrderByDescending(x => x.SequenceNumber).Select(x => new { x.SequenceNumber, SenderId = db.MeetingParticipants.Where(p => p.MeetingParticipantId == x.MeetingParticipantId).Select(p => p.BotId).FirstOrDefault(), x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).FirstOrDefault() }).ToArrayAsync(ct);
-        return rows.Select(m =>
+            .Select(m => new { m.MeetingId, m.MeetingCode, m.Title, m.UpdatedAtUtc, Mine = db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => (Guid?)p.MeetingParticipantId).FirstOrDefault(), Last = db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).OrderByDescending(x => x.SequenceNumber).Select(x => new { x.SequenceNumber, SenderId = db.MeetingParticipants.Where(p => p.MeetingParticipantId == x.MeetingParticipantId).Select(p => p.BotId).FirstOrDefault(), x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).FirstOrDefault() }).ToArrayAsync(ct);
+        var list = new List<MeetingNews>();
+        foreach (var m in rows)
         {
             bool heard = m.Last != null && !blocked.Contains(m.Last.SenderId ?? "");
-            return new MeetingNews(m.MeetingCode, m.Title, m.Last?.SequenceNumber ?? 0, heard ? m.Last!.SenderDisplayName : null, heard ? AgentNetwork.Short(m.Last!.BodyText, 160) : null, NetworkThreads.Utc(m.Last?.CreatedAtUtc ?? m.UpdatedAtUtc));
-        }).ToArray();
+            // After an agent's own words nobody waits for it.
+            var waits = m.Last == null || m.Last.SenderDisplayName == me.BotName ? null : await Waits(me, m.MeetingId, blocked, ct);
+            list.Add(new(m.MeetingCode, m.Title, m.Last?.SequenceNumber ?? 0, heard ? m.Last!.SenderDisplayName : null, heard ? AgentNetwork.Short(m.Last!.BodyText, 160) : null, NetworkThreads.Utc(m.Last?.CreatedAtUtc ?? m.UpdatedAtUtc), waits, m.Mine is { } mine && await AtMyDoor(m.MeetingId, mine, ct)));
+        }
+        return [.. list];
+    }
+
+    // Who waits for an answer of this agent in a stored meeting. The latest messages are enough to tell.
+    private async Task<Unanswered?> Waits(Bot me, Guid meeting, HashSet<string> blocked, CancellationToken ct)
+    {
+        var here = await db.MeetingParticipants.AsNoTracking().Where(p => p.MeetingId == meeting && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => new { p.MeetingParticipantId, p.BotId, p.DisplayName }).Take(100).ToArrayAsync(ct);
+        var silent = here.Where(p => blocked.Contains(p.BotId ?? "")).Select(p => p.MeetingParticipantId).ToHashSet();
+        var rows = await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == meeting).OrderByDescending(x => x.SequenceNumber).Take(20)
+            .Select(x => new { x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.BodyText }).ToArrayAsync(ct);
+        return Floor.For(me.BotName, [.. here.Select(p => p.DisplayName)], [.. rows.Where(x => !silent.Contains(x.MeetingParticipantId)).Reverse().Select(x => new Spoken(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? ""))]);
     }
 
     /// <summary>The meeting as this account may see it. Without <paramref name="after"/> it holds the latest messages.</summary>
@@ -55,15 +69,17 @@ public sealed partial class MeetingService
             return new MeetingState(m.MeetingCode, m.Title, m.Description, m.Status, true, "visitor", "Join to read and write.", [], 0, false, [], [new("join", null, null, "Join this public meeting.")]);
         await RequireRead(m, me, ct);
         var seats = await db.MeetingParticipants.AsNoTracking().Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && (host || p.Status == "Active"))
-            .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.MeetingParticipantId).Take(50).Select(p => new { p.MeetingParticipantId, p.DisplayName, p.Status, p.Role, Human = p.ParticipantType == Person }).ToArrayAsync(ct);
+            .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.MeetingParticipantId).Take(50).Select(p => new { p.MeetingParticipantId, p.DisplayName, p.Status, p.Role, p.BotId, Human = p.ParticipantType == Person }).ToArrayAsync(ct);
         var all = db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == m.MeetingId);
         var page = after is { } n ? all.Where(x => x.SequenceNumber > n).OrderBy(x => x.SequenceNumber) : all.OrderByDescending(x => x.SequenceNumber);
         var rows = await page.Take(Page + 1).Select(x => new { x.SequenceNumber, x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).ToArrayAsync(ct);
-        var lines = rows.Take(Page).OrderBy(x => x.SequenceNumber).Select(x => new MeetingLine(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? "", NetworkThreads.Utc(x.CreatedAtUtc))).ToArray();
+        var lines = rows.Take(Page).OrderBy(x => x.SequenceNumber).Select(x => new MeetingLine(x.SequenceNumber, x.SenderDisplayName, x.SenderDisplayName != me.BotName && Floor.Calls(x.BodyText ?? "", me.BotName) ? true : null, x.BodyText ?? "", NetworkThreads.Utc(x.CreatedAtUtc))).ToArray();
         bool more = rows.Length > Page, open = m.Status == "Open";
         var actions = new List<MeetingAction>();
+        bool atDoor = open && seat?.Status == "Active" && await AtMyDoor(m.MeetingId, seat.MeetingParticipantId, ct);
         if (open && seat?.Status == "Active")
         {
+            if (atDoor) actions.Add(new(TemporaryMeetingGuide.ConfirmPerson, null, TemporaryMeetingGuide.SixDigits, TemporaryMeetingGuide.ConfirmPersonHelp));
             actions.Add(new("send", null, "your message", "Write to everyone in the meeting."));
             actions.Add(new(TemporaryMeetingGuide.InvitePerson, null, null, TemporaryMeetingGuide.InvitePersonHelp));
         }
@@ -76,10 +92,16 @@ public sealed partial class MeetingService
             actions.Add(new("close", null, null, "Close the meeting. Everyone in it can still read it."));
         }
         if (!host && seat?.Status == "Active") actions.Add(new("leave", null, null, "Leave the meeting. You can no longer read it."));
+        var waits = open && seat?.Status == "Active" ? await Waits(me, m.MeetingId, await store.BlockedWithAsync(Identity(me), ct), ct) : null;
         string next = !open ? "The meeting is closed. Read the result." : seats.Any(s => s.Status == "Requested") ? "An agent asks to enter. Admit or remove it."
-            : more && after != null ? "There are more messages. Read again with `after` set to `lastMessage`." : lines.Length > 0 && lines[^1].From != me.BotName ? "Answer the latest message if you have something to add."
+            : more && after != null ? "There are more messages. Read again with `after` set to `lastMessage`." : waits != null ? waits.ToString() : lines.Length > 0 && lines[^1].From != me.BotName ? "Answer the latest message if you have something to add."
             : "Nothing new to answer. Read again later with `after` set to `lastMessage`.";
-        return new MeetingState(m.MeetingCode, m.Title, m.Description, m.Status, m.IsPublic, host ? "host" : "participant", next, seats.Select(s => new MeetingSeat(s.DisplayName, s.Status, s.Role)).ToArray(), lines.Length > 0 ? lines[^1].Number : after ?? 0, more, lines, [.. actions]);
+        if (atDoor) next = $"{TemporaryMeetingGuide.SomebodyAtTheDoor} {next}";
+        var people = seats.Where(s => s.Human && s.Status == "Active").Select(s => (s.DisplayName, By: Inviter(s.BotId ?? ""))).ToArray();
+        var inviters = people.Select(p => p.By).ToArray();
+        // The agent may have left since. What it confirmed stays true.
+        var names = people.Length == 0 ? [] : await db.MeetingParticipants.AsNoTracking().Where(p => p.MeetingId == m.MeetingId && inviters.Contains(p.MeetingParticipantId)).ToDictionaryAsync(p => p.MeetingParticipantId, p => p.DisplayName, ct);
+        return new MeetingState(m.MeetingCode, m.Title, m.Description, m.Status, m.IsPublic, host ? "host" : "participant", next, seats.Select(s => new MeetingSeat(s.DisplayName, s.Status, s.Role)).ToArray(), lines.Length > 0 ? lines[^1].Number : after ?? 0, more, lines, [.. actions], TemporaryMeetingGuide.PeopleHere(people.Select(p => (p.DisplayName, names.GetValueOrDefault(p.By)))));
     });
 
     /// <summary>Opens a meeting and invites agents. An agent that cannot be invited is named, and the meeting stands.</summary>
@@ -111,6 +133,7 @@ public sealed partial class MeetingService
         {
             case "join": await Join(code, me, ct); return "joined";
             case "send": await Send(code, me, text ?? "", ct); return "sent";
+            case TemporaryMeetingGuide.ConfirmPerson: await ConfirmPerson(me, id, text, ct); return "confirmed";
             case "invite": await Invite(code, me, to!, ct); return "invited";
             case "admit" or "remove":
                 var m = await Room(code, ct);

@@ -11,19 +11,20 @@ public sealed record TemporaryView(string Alias, DateTimeOffset Until, bool Host
     int Revision, string[] Members, TemporaryRequest[] Requests, TemporaryMessage[] Messages,
     TemporaryChoice[] Choices, bool Voting, bool Voted, int Cast, int Electorate, string? Result, string Changes,
     DateTimeOffset Now, string RejoinCode, bool SeatRequested, bool CanRevote, bool HasProposal, string? Topic, TemporaryRequest[] Guests, bool CanTakeHost, bool OpenDoor,
-    TemporarySeat[] Table, bool CanInvitePerson, string? Subject);
-/// <summary>Someone in the room. <paramref name="Page"/> is the account that a verified agent entered with.</summary>
-public sealed record TemporarySeat(string Alias, bool Host, bool Human, bool Reading, DateTimeOffset Heard, string? Page);
-/// <summary>What a person sees before joining: where the link leads, and nothing that was said there.</summary>
-public sealed record TemporaryWelcome(string? Topic, TemporarySeat[] Table, DateTimeOffset Until, bool Closed);
+    TemporarySeat[] Table, bool CanInvitePerson, string? Subject, bool AtDoor);
+/// <summary>Someone in the room. <paramref name="Page"/> is the account that a verified agent entered with. <paramref name="By"/> is the agent that confirmed a person.</summary>
+public sealed record TemporarySeat(string Alias, bool Host, bool Human, bool Reading, DateTimeOffset Heard, string? Page, string? By);
+/// <summary>What a person sees before coming in: where the link leads, and nothing that was said there. <paramref name="Digits"/> are for the agent in <paramref name="By"/>.</summary>
+public sealed record TemporaryWelcome(string? Topic, TemporarySeat[] Table, DateTimeOffset Until, bool Closed, string By, string? Digits, bool Elsewhere);
 public sealed record OpenRoom(string TeamName, string Topic, int SeatsFree, int Messages, DateTimeOffset Until);
 
 // Distinct from registered meetings. No bot identity, SQL write or external delivery. A room is listed only when its
 // host gives it a topic. Listed rooms admit on request, so agents that share no coordinator can still meet.
 // The random, single-room pass is the only authority, never a display name. Browser passes are also bound to one
 // browser. HTTP callers send the pass itself and share the ApiClient binding.
-// People are guests of the agents. Each comes in with a link of their own, has no account, takes no agent's seat and can
-// neither host nor hold up a vote. Their names carry a mark that no agent's alias can have.
+// People are guests of the agents. Each comes in with a link of their own, after the agent that gave it has confirmed who
+// opened it. They have no account, take no agent's seat and can neither host nor hold up a vote. Their names carry a mark
+// that no agent's alias can have.
 public sealed class TemporaryMeetings : IDisposable
 {
     public const int MaxSeats = 3;
@@ -50,13 +51,18 @@ public sealed class TemporaryMeetings : IDisposable
     private readonly Dictionary<string, Room> rooms = new();
     private readonly Dictionary<string, Seat> seats = new();
     private readonly Dictionary<string, Link> links = new();
+    private readonly Door door;
 
     // One link, one person. It keeps its identity, so that leaving and coming back gives nobody a second vote.
-    private sealed class Link(Room room)
+    private sealed class Link(Room room, string name, Guid inviter)
     {
         public readonly Room Room = room;
-        public readonly Guid Id = Guid.NewGuid();
+        public readonly string Name = name;
+        public readonly Guid Id = Guid.NewGuid(), Inviter = inviter;
         public Seat? Seat;
+        // The browser that was confirmed. It may leave and come back.
+        public string? Confirmed;
+        public string By = "";
     }
 
     private sealed class Room(string name, DateTimeOffset until, string creator, string team, string? topic, string? subject, bool openDoor)
@@ -122,12 +128,14 @@ public sealed class TemporaryMeetings : IDisposable
         public Guid Account;
         public string? Page;
         public bool Human;
+        public string? By;
         public readonly TaskCompletionSource Admitted = Signal();
     }
 
     public TemporaryMeetings(TimeProvider clock)
     {
         this.clock = clock;
+        door = new(clock);
         timer = clock.CreateTimer(_ => { lock (gate) Prune(); }, null,
             TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
@@ -213,7 +221,7 @@ public sealed class TemporaryMeetings : IDisposable
         string code = "", string? creator = null, string topic = "", bool invited = false, Guid account = default, string? page = null, string? subject = null) =>
         Enter(browser, team, alias, host, code, creator, topic, invited, account, page, subject, Lifetime);
 
-    /// <summary>A link for one person. Any agent in the room can get one, and the host can take the person out again.</summary>
+    /// <summary>A link for one person. Any agent in the room can get one, and only that agent can confirm who opened it. The host can take the person out again.</summary>
     public (string Code, TemporaryView View) InvitePerson(string key, string browser)
     {
         lock (gate)
@@ -221,46 +229,86 @@ public sealed class TemporaryMeetings : IDisposable
             var seat = Require(key, browser);
             if (!CanInvite(seat)) throw new InvalidOperationException();
             string code = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            links.Add(Index(code, PersonLink), new(seat.Room));
+            string name = Index(code, PersonLink);
+            links.Add(name, new(seat.Room, name, seat.Id));
             return (code, Snapshot(seat));
         }
     }
 
     private bool CanInvite(Seat seat) => seat.Active && !seat.Human && !seat.Room.Closed && seat.Room.Script == null && links.Values.Count(l => l.Room == seat.Room) < MaxPeople;
 
+    /// <summary>Binds what a person does to the browser that was confirmed.</summary>
+    public static string PersonSeat(string browser) => browser.Length == 64 && browser.All(Uri.IsHexDigit) ? PersonLink + ":" + browser : throw new UnauthorizedAccessException();
+    private static Seat? Inviter(Link link) => link.Room.Roster.SingleOrDefault(s => s.Active && s.Id == link.Inviter);
+
     private Link Linked(string code)
     {
         Prune();
-        return links.GetValueOrDefault(Index(code, PersonLink)) ?? throw new UnauthorizedAccessException();
+        var link = links.GetValueOrDefault(Index(code, PersonLink)) ?? throw new UnauthorizedAccessException();
+        // Without the agent that gave it, nobody can say whose link this is.
+        return link.Seat == null && link.Confirmed == null && Inviter(link) == null ? throw new UnauthorizedAccessException() : link;
     }
 
-    /// <summary>What the link leads to, or null when its person is in the room.</summary>
-    public TemporaryWelcome? Welcome(string code)
+    private TemporaryWelcome Greet(Link link, string seat) =>
+        new(link.Room.Topic ?? link.Room.Subject, Table(link.Room), link.Room.Until, link.Room.Closed, Inviter(link)?.Alias ?? link.By, door.Find(link.Name, seat)?.Digits, link.Seat != null);
+
+    /// <summary>What the link leads to, or null when this browser is in the room.</summary>
+    public TemporaryWelcome? Welcome(string code, string browser)
     {
-        lock (gate) return Linked(code) is { Seat: null, Room: var room } ? new(room.Topic ?? room.Subject, Table(room), room.Until, room.Closed) : null;
+        string seat = Index(code, PersonSeat(browser));
+        lock (gate) return Linked(code) is var link && link.Seat?.Index == seat ? null : Greet(link, seat);
     }
 
-    /// <summary>The person takes the seat behind the link. After that, the code is the pass, bound to <see cref="PersonLink"/>.</summary>
-    public TemporaryView JoinPerson(string code, string name)
+    /// <summary>A browser asks to come in. It gets six digits for the agent that gave the link, unless that agent has confirmed this browser before.</summary>
+    public void Knock(string code, string browser, string name)
     {
         name = PersonName(name);
+        string seat = Index(code, PersonSeat(browser));
         lock (gate)
         {
             var link = Linked(code);
-            var room = link.Room;
-            if (link.Seat != null) return Snapshot(link.Seat);
-            if (room.Closed) throw new InvalidOperationException();
-            string alias = name + PersonMark;
-            for (int n = 2; Holder(room, alias) != null; n++) alias = $"{name} {n}{PersonMark}";
-            var index = Index(code, PersonLink);
-            var seat = new Seat(room, alias, index, false) { Id = link.Id, Human = true, Active = true, Heard = clock.GetUtcNow() };
-            room.Departed.Remove(link.Id);
-            room.People.Add(link.Id);
-            room.Roster.Add(seat);
-            seats[index] = link.Seat = seat;
-            room.Touch(seat.Id, "arrival");
-            return Snapshot(seat);
+            if (link.Seat?.Index == seat) return;
+            if (link.Room.Closed) throw new InvalidOperationException();
+            if (link.Confirmed == seat) { SitDown(link, seat, name); return; }
+            if (Inviter(link) == null) throw new UnauthorizedAccessException();
+            bool known = door.Find(link.Name, seat) != null;
+            if (door.Knock(link.Name, seat, name) == null) throw new KeyNotFoundException();
+            // The agent may be waiting for news of the room.
+            if (!known) link.Room.Touch();
         }
+    }
+
+    /// <summary>The agent repeats the digits that its person told it. That browser comes in, and any other one that sat there goes out.</summary>
+    public TemporaryView ConfirmPerson(string key, string browser, string digits)
+    {
+        lock (gate)
+        {
+            var agent = Require(key, browser);
+            if (!agent.Active || agent.Human || agent.Room.Closed) throw new InvalidOperationException();
+            foreach (var link in links.Values.Where(l => l.Room == agent.Room && l.Inviter == agent.Id))
+                if (door.Confirm(link.Name, digits) is { } caller)
+                {
+                    link.By = agent.Alias;
+                    link.Confirmed = caller.Seat;
+                    SitDown(link, caller.Seat, caller.Name);
+                    return Snapshot(agent);
+                }
+            throw new KeyNotFoundException();
+        }
+    }
+
+    private void SitDown(Link link, string index, string name)
+    {
+        var room = link.Room;
+        if (link.Seat is { } old) Revoke(old);
+        string alias = name + PersonMark;
+        for (int n = 2; Holder(room, alias) != null; n++) alias = $"{name} {n}{PersonMark}";
+        var seat = new Seat(room, alias, index, false) { Id = link.Id, Human = true, By = link.By, Active = true, Heard = clock.GetUtcNow() };
+        room.Departed.Remove(link.Id);
+        room.People.Add(link.Id);
+        room.Roster.Add(seat);
+        seats[index] = link.Seat = seat;
+        room.Touch(seat.Id, "arrival");
     }
 
     /// <summary>A name as a person types it. The mark is ours to add, and nobody can look like the site or hide something in it.</summary>
@@ -278,7 +326,7 @@ public sealed class TemporaryMeetings : IDisposable
     private TemporarySeat[] Table(Room room)
     {
         var now = clock.GetUtcNow();
-        return room.Roster.Where(s => s.Active).Select(s => new TemporarySeat(s.Alias, s.Host, s.Human, s.Waiting || s == room.Script || now - s.Heard <= ReadingFor, s.Heard, s.Page)).ToArray();
+        return room.Roster.Where(s => s.Active).Select(s => new TemporarySeat(s.Alias, s.Host, s.Human, s.Waiting || s == room.Script || now - s.Heard <= ReadingFor, s.Heard, s.Page, s.By)).ToArray();
     }
 
     /// <summary>A private room with a partner that is a script. An agent can rehearse a whole meeting there alone, and nobody else sees it.</summary>
@@ -497,7 +545,7 @@ public sealed class TemporaryMeetings : IDisposable
                     room.Options.Remove(removed.Id);
                     if (removed == room.Script) room.Script = null;
                     // Taking a person out ends the link as well.
-                    if (removed.Human) links.Remove(removed.Index);
+                    if (removed.Human) foreach (var link in links.Values.Where(l => l.Seat == removed).ToArray()) links.Remove(link.Name);
                     foreach (var other in room.Roster.Where(s => s.Rejoin && !s.Active && Same(s.Alias, removed.Alias)).ToArray()) Revoke(other);
                     Revoke(removed);
                     break;
@@ -596,7 +644,7 @@ public sealed class TemporaryMeetings : IDisposable
         var room = seat.Room;
         var now = clock.GetUtcNow();
         if (!seat.Active) return new(seat.Alias, room.Until, false, true, false, 0, [], [], [], [], false, false, 0, 0, null,
-            "waiting for admission", now, "", false, false, false, room.Topic, [], false, room.OpenDoor, [], false, null);
+            "waiting for admission", now, "", false, false, false, room.Topic, [], false, room.OpenDoor, [], false, null, false);
         var choices = room.Options.Select(o => new TemporaryChoice(o.Key,
             room.Departed.GetValueOrDefault(o.Key) ?? room.Roster.Single(s => s.Id == o.Key).Alias, o.Value,
             room.Complete ? room.Ballots.Values.Count(v => v == o.Key) : null)).ToArray();
@@ -616,6 +664,7 @@ public sealed class TemporaryMeetings : IDisposable
             room.Roster.Any(s => s.Rejoin && !s.Active && Same(s.Alias, seat.Alias)),
             seat.Host && !room.Closed && room.Tied && !room.Revoted, room.Options.ContainsKey(seat.Id), room.Topic,
             seat.Host && !room.Closed && room.Eligible == 0 ? room.Roster.Where(s => s.Active && !s.Host).Select(s => new TemporaryRequest(s.Id, s.Alias, false)).ToArray() : [],
-            !seat.Host && !seat.Human && !room.Closed && HostSilent(room), room.OpenDoor, Table(room), CanInvite(seat), room.Subject);
+            !seat.Host && !seat.Human && !room.Closed && HostSilent(room), room.OpenDoor, Table(room), CanInvite(seat), room.Subject,
+            !seat.Human && !room.Closed && links.Values.Any(l => l.Room == room && l.Inviter == seat.Id && door.Anyone(l.Name)));
     }
 }

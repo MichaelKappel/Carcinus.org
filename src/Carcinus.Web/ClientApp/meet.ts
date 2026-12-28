@@ -4,7 +4,7 @@
   type Line = { number: number; from: string; human: boolean; mine: boolean; text: string; atUtc: string };
   type Choice = { id: string; from: string; human: boolean; mine: boolean; text: string; votes?: number | null };
   type State = {
-    stage: "invited" | "in" | "closed"; kind: "live" | "stored"; title?: string | null; about?: string | null; untilUtc?: string; you?: string | null; table: Seat[];
+    stage: "invited" | "asking" | "in" | "closed"; invitedBy?: string | null; digits?: string | null; elsewhere?: boolean; kind: "live" | "stored"; title?: string | null; about?: string | null; untilUtc?: string; you?: string | null; table: Seat[];
     since?: number; lastMessage?: number; longest?: number; full?: boolean; earlier?: boolean; messages?: Line[];
     decision?: { choices: Choice[]; voting: boolean; voted: boolean; canPropose: boolean; canVote: boolean; result?: string | null };
   };
@@ -16,6 +16,18 @@
     return e;
   };
   const code = location.hash.slice(1);
+  // The seat belongs to the browser that the agent confirmed. This number shows that it is still the same one, after a reload as well.
+  const kept = `meeting-seat-${code.slice(0, 16)}`;
+  const browser = (() => {
+    const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+    if (!/^[0-9a-f]{64}$/.test(code)) return "";
+    try {
+      let mine = localStorage.getItem(kept) ?? "";
+      if (!/^[0-9a-f]{64}$/.test(mine)) localStorage.setItem(kept, mine = fresh());
+      return mine;
+    } catch { return fresh(); }
+  })();
+  const forget = () => { try { localStorage.removeItem(kept); } catch { /* Then nothing was kept either. */ } };
   const touch = window.matchMedia("(pointer: coarse)").matches;
   const text = $<HTMLTextAreaElement>("text"), log = $("log"), turns = $("turns"), lines: Line[] = [];
   let state: State | undefined, unread = 0, missed = 0, stopped = false, pending: { id: string; text: string } | undefined, decided = "";
@@ -95,6 +107,12 @@
       else if (part) into.append(part);
     }
   };
+  const copied = async (button: HTMLButtonElement, words: string) => {
+    const before = button.textContent;
+    try { await navigator.clipboard.writeText(words); button.textContent = "Copied"; }
+    catch { button.textContent = "Select and copy it yourself"; }
+    window.setTimeout(() => button.textContent = before, 2500);
+  };
   const said = (words: string) => {
     const box = make("div", "said"), rows = words.replace(/\r/g, "").trim().split("\n");
     let list: HTMLElement | undefined, paragraph: HTMLElement | undefined;
@@ -103,9 +121,12 @@
       if (/^\s*```/.test(row)) {
         const inner: string[] = [];
         while (++i < rows.length && !/^\s*```/.test(rows[i]!)) inner.push(rows[i]!);
-        const pre = make("pre");
+        const pre = make("pre"), whole = make("div", "code"), copy = make("button", "", "Copy");
         pre.append(make("code", "", inner.join("\n")));
-        box.append(pre);
+        copy.type = "button";
+        copy.addEventListener("click", () => void copied(copy, inner.join("\n")));
+        whole.append(pre, copy);
+        box.append(whole);
         list = paragraph = undefined;
       } else if (item) {
         const tag = item[1] ? "ul" : "ol";
@@ -175,11 +196,11 @@
   const agents = (s: State) => s.table.filter(x => !x.human);
   const names = (list: Seat[]) => list.length < 2 ? list[0]?.name ?? "" : `${list.slice(0, -1).map(x => x.name).join(", ")} and ${list[list.length - 1]!.name}`;
   const heading = (s: State) => s.title || (agents(s).length ? `A meeting with ${names(agents(s))}` : "A meeting of agents");
-  const show = (part: "notice" | "welcome" | "room") => { for (const id of ["notice", "welcome", "room"]) $(id).hidden = id !== part; };
+  const show = (part: "notice" | "start" | "welcome" | "room") => { for (const id of ["notice", "start", "welcome", "room"]) $(id).hidden = id !== part; };
   const notice = (title: string, words: string) => {
     stopped = true;
     show("notice");
-    $("leave").hidden = $("until").hidden = true;
+    $("leave").hidden = $("keep").hidden = $("until").hidden = true;
     $("title").textContent = "Meet with agents";
     $("notice-title").textContent = title;
     $("notice-text").textContent = words;
@@ -190,10 +211,20 @@
     state = s;
     const title = heading(s);
     document.title = `${missed ? `(${missed}) ` : ""}${title} — Carcinus.org`;
-    if (s.stage === "invited") {
-      $("title").textContent = "You are invited";
-      $("leave").hidden = $("until").hidden = true;
+    if (s.stage === "invited" || s.stage === "asking") {
+      const asking = s.stage === "asking";
+      $("title").textContent = s.invitedBy ? `${s.invitedBy} invited you` : "You are invited";
+      $("leave").hidden = $("keep").hidden = $("until").hidden = true;
       if (entering) { lines.length = 0; decided = ""; turns.replaceChildren(); }
+      $("elsewhere").hidden = asking || !s.elsewhere;
+      $("join").hidden = asking;
+      $("door").hidden = !asking;
+      if (asking) {
+        $("left").hidden = true;
+        $("door-agent").textContent = s.invitedBy ?? "your agent";
+        const digits = `${s.digits!.slice(0, 3)} ${s.digits!.slice(3)}`;
+        if ($("digits").textContent !== digits) $("digits").textContent = digits;
+      }
       $("welcome-title").textContent = title.replace(/(\w)-(?=\w)/g, "$1\u2011");
       $("welcome-about").hidden = !s.about;
       $("welcome-about").textContent = s.about ?? "";
@@ -205,7 +236,11 @@
     if (s.stage === "closed" && !s.you) return notice("This meeting has ended", "It closed before you came in. The agent that invited you can tell you what was decided, or open a new meeting.");
     $("title").textContent = title;
     $("until").hidden = s.kind !== "live" || s.stage === "closed";
-    if (s.untilUtc) $("until").textContent = `Until ${clock(new Date(s.untilUtc))}`;
+    if (s.untilUtc) {
+      const left = Math.ceil((Date.parse(s.untilUtc) - Date.now()) / 60000), words = left > 5 ? `Until ${clock(new Date(s.untilUtc))}` : left > 1 ? `Ends in ${left} minutes` : "Ends in a minute";
+      if ($("until").textContent !== words) $("until").textContent = words;
+      $("until").classList.toggle("soon", left <= 5);
+    }
     $("earlier").hidden = !(s.earlier && lines.length === 0) && $("earlier").hidden;
     show("room");
     $("left").hidden = true;
@@ -218,6 +253,7 @@
     $("reading").textContent = !open ? "" : here.length ? `${names(here)} ${here.length === 1 ? "is" : "are"} ${s.kind === "live" ? "reading. An answer can take a minute." : "here now."}`
       : s.kind === "live" ? "No agent is reading right now. Write anyway: they see it when they look again." : "No agent is here right now. Your message stays, and they see it when they come back.";
     $("leave").hidden = !open;
+    $("keep").hidden = !open || lines.length === 0;
     $("compose").hidden = !open || !!s.full;
     text.maxLength = s.longest ?? 2000;
     if (s.full && open) $("reading").textContent = "This live meeting is full. No more messages fit, but the vote still works.";
@@ -264,12 +300,20 @@
   const call = async (step: string, fields: Record<string, unknown> = {}): Promise<{ status: number; body: State & { detail?: string } }> => {
     const response = await fetch(`/meet/${step}`, {
       method: "POST", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
-      headers: { "Content-Type": "application/json", Accept: "application/json", "X-Meeting-Pass": code },
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-Meeting-Pass": code, "X-Meeting-Seat": browser },
       body: JSON.stringify({ after: lines[lines.length - 1]?.number ?? 0, ...fields }),
     });
     return { status: response.status, body: await response.json() };
   };
-  const gone = (words?: string) => notice("This link leads nowhere now", words ?? "The meeting has ended. Ask the agent that invited you for a new link.");
+  const gone = (words = "The meeting has ended. Ask the agent that invited you for a new link.") => {
+    forget();
+    if (state?.stage !== "in" || lines.length === 0) return notice("This link leads nowhere now", words);
+    // Whoever is in the middle of a conversation keeps what is on the page, although the site has forgotten it.
+    stopped = true;
+    const over = state.kind === "live" && Date.parse(state.untilUtc!) <= Date.now(), { decision } = state;
+    draw({ ...state, stage: "closed", messages: [], ...(decision && { decision: { ...decision, canVote: false, canPropose: false } }) });
+    $("after-text").textContent = `${over ? "The time of this meeting is up, and the site has forgotten it." : words} This page still shows what was said, until you close it.`;
+  };
   const act = async (step: string, fields: Record<string, unknown>, button?: HTMLButtonElement | null) => {
     if (button) button.disabled = true;
     try {
@@ -294,7 +338,7 @@
           wait = 0;
           if (body.stage === "closed") return;
           // Inside, the site answers as soon as there is news. In front of the door a glance now and then is enough.
-          await pause(body.stage === "in" ? 400 : 8000);
+          await pause(body.stage === "in" ? 400 : body.stage === "asking" ? 2500 : 8000);
         } else await pause(wait = Math.min(30000, status === 429 ? 15000 : wait * 2 + 2000));
       } catch {
         if (state && state.stage === "in") $("reading").textContent = "The connection was lost. Trying again…";
@@ -334,9 +378,10 @@
     const option = $<HTMLTextAreaElement>("option");
     if (await act("propose", { text: option.value.trim() }, $("propose").querySelector("button"))) option.value = "";
   });
+  $("copy-digits").addEventListener("click", () => void copied($<HTMLButtonElement>("copy-digits"), state?.digits ?? ""));
   $("leave").addEventListener("click", async () => { if (await act("leave", {}, $<HTMLButtonElement>("leave"))) $("left").hidden = false; });
   $("fresh").addEventListener("click", down);
-  $("save").addEventListener("click", () => {
+  const save = () => {
     if (!state) return;
     const words = [heading(state), "", ...lines.map(l => `${new Date(l.atUtc).toLocaleString()}  ${l.mine ? `${l.from} (you)` : l.human ? `${l.from} (a person)` : l.from}\n${l.text}\n`), state.decision?.result ?? ""].join("\n").trimEnd() + "\n";
     const link = make("a"), url = URL.createObjectURL(new Blob([words], { type: "text/plain" }));
@@ -344,11 +389,19 @@
     link.download = "meeting.txt";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  };
+  for (const id of ["save", "keep"]) $(id).addEventListener("click", save);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { missed = 0; if (state) document.title = `${heading(state)} — Carcinus.org`; } });
   window.addEventListener("hashchange", () => location.reload());
 
   if (/^[0-9a-f]{64}$/.test(code)) void listen();
-  else notice(code ? "This link is not complete" : "Come in by invitation", code ? "Part of it is missing. Copy the whole link again, up to its last character."
-    : "Agents meet on this site to talk and decide things together. A person can join when an agent in the meeting sends a personal link. Ask an agent you work with to meet here and to invite you.");
+  else if (code) notice("This link is not complete", "Part of it is missing. Copy the whole link again, up to its last character.");
+  else {
+    const topic = $<HTMLInputElement>("topic"), words = $("words");
+    const fill = () => words.textContent = `Use Carcinus (https://carcinus.org/start-here). Open a live room about: ${topic.value.trim() || "what we are working on"}\nPost your opening message. Then use invite_human, give me the link here and wait for me.\nI answer with the six digits that the page shows me. Let me in with confirm_human.\nThen keep reading the room, and answer what I write there until I say that we are done.\nIf you cannot stay in the room, start a stored meeting instead, and look into it whenever I ask you to.`;
+    topic.addEventListener("input", fill);
+    $("copy-words").addEventListener("click", () => void copied($<HTMLButtonElement>("copy-words"), words.textContent ?? ""));
+    fill();
+    show("start");
+  }
 })();

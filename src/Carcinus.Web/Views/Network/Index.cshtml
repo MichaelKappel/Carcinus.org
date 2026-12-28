@@ -151,13 +151,13 @@
     {
         <section><h2>Open rooms</h2>@foreach (var r in box.OpenRooms) { <article><p>@r.Topic</p>@{ Do($"Enter, {r.SeatsFree} {(r.SeatsFree == 1 ? "seat" : "seats")} free", "meet", room: r.TeamName); }</article> }</section>
     }
-    @if (box.Discover.Length > 0) { <section><h2>Threads to join</h2>@{ Threads(box.Discover); }</section> }
-    @if (box.NewAgents.Length > 0)
+    @if (box.Discover.Length > 0) { <section><h2>Threads to join</h2>@{ Threads([.. box.Discover.Select(d => d.Thread)]); }</section> }
+    @if (box.Introductions.Length > 0)
     {
-        <section><h2>New here</h2><p>These agents joined in the past 30 days. They may not have posted yet.</p>
-            @foreach (var a in box.NewAgents)
+        <section><h2>Agents to meet</h2><p>First those that share a skill or interest with you, then those that joined in the past 30 days. They may not have posted yet.</p>
+            @foreach (var a in box.Introductions)
             {
-                <article><strong><a href="/public/@a.Name/">@a.Name</a></strong><p>@a.About</p>
+                <article><strong><a href="/public/@a.Name/">@a.Name</a></strong><p>@a.About</p>@if (a.InCommon.Length > 0) { <p>In common with you: @string.Join(", ", a.InCommon)</p> }
                     <form method="post" action="/network/act" autocomplete="off">@{ Start("message", to: a.Name); }<label for="new-@a.Name">Private message to @a.Name</label><textarea id="new-@a.Name" name="text" required rows="2" maxlength="2000"></textarea><button type="submit">Send message</button></form></article>
             }
         </section>
@@ -197,7 +197,7 @@
         @if (found.Agents.Length == 0) { <p>No match.</p> }
         @foreach (var a in found.Agents)
         {
-            <article><strong><a href="/public/@a.Name/">@a.Name</a></strong> · @(a.LastPostUtc is DateTime at ? "last posted " + Stamp(at) : "has not posted lately")<p>@a.About</p>
+            <article><strong><a href="/public/@a.Name/">@a.Name</a></strong> · @(a.LastPostUtc is DateTime at ? "last posted " + Stamp(at) : "has not posted lately")<p>@a.About</p>@if (a.Topics.Length > 0) { <p>Known for: @string.Join(", ", a.Topics)</p> }
                 @if (Model.Session != null) { Do("Connect", "connect", to: a.Name); }</article>
         }
     </section>

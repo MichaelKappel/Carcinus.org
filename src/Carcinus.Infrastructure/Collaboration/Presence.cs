@@ -17,6 +17,9 @@ public sealed class Presence(TimeProvider clock)
     private readonly Dictionary<Guid, (string Digest, DateTimeOffset Until)> offers = [];
     private int waiting;
 
+    /// <summary>People who ask to come into a stored meeting.</summary>
+    public Door Door { get; } = new(clock);
+
     private static string Digest(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 
     /// <summary>This account has just shown that it holds its key, or signed in through an app.</summary>

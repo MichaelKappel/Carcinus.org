@@ -62,6 +62,13 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         catch (PublicReadUnavailableException) { return []; }
     }
 
+    /// <summary>Pages that changed at this time or later, the oldest change first. Empty during an outage, like the list above.</summary>
+    public async Task<PublicSiteMetadata[]> ChangedSitesAsync(DateTime since, int count, CancellationToken ct)
+    {
+        try { return (await sites.ChangedAsync(since, count, ct)).Where(IsPublic).Select(Project).ToArray(); }
+        catch (PublicReadUnavailableException) { return []; }
+    }
+
     public async Task<PublicReadResult<PublicSiteMetadata>> GetSiteAsync(string? slug, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

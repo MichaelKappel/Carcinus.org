@@ -8,16 +8,21 @@ namespace Carcinus.Infrastructure.Collaboration;
 
 public sealed record PersonSeat(string Name, bool Host, bool Human);
 public sealed record PersonLine(int Number, string From, bool Human, bool Mine, string Text, DateTime AtUtc);
-/// <summary>A stored meeting as an invited person sees it. Before joining it holds no messages and <paramref name="You"/> is null.</summary>
-public sealed record PersonMeeting(string Code, string Title, string? Description, string Host, bool Closed, string? You, PersonSeat[] Seats, int LastMessage, bool Earlier, PersonLine[] Messages);
+/// <summary>A stored meeting as an invited person sees it. Before coming in it holds no messages and <paramref name="You"/> is null. <paramref name="Digits"/> are for the agent in <paramref name="By"/>.</summary>
+public sealed record PersonMeeting(string Code, string Title, string? Description, bool Closed, string? You, string By, string? Digits, bool Elsewhere, PersonSeat[] Seats, int LastMessage, bool Earlier, PersonLine[] Messages);
 
-// People in stored meetings. A person has no account and no page: the link is the seat. The participant row holds only a
-// digest of it, in the column that otherwise names the account, so every rule about seats applies to people as well.
+// People in stored meetings. A person has no account and no page. The participant row says who may sit there, in the column that otherwise
+// names the account: a digest of the link, the seat of the agent that gave it, and a digest of the browser that this agent confirmed.
+// So every rule about seats applies to people as well, and the row lets nobody in who reads it.
 public sealed partial class MeetingService
 {
     public const int MaxPeople = 10;
     private const string PersonKey = "person:", Person = "Human";
-    private static string Holder(string code) => PersonKey + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+    private static string Digest(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    private static string LinkName(string code) => $"{PersonKey}{Digest(code)}:";
+    private static string Holder(string code, Guid inviter, string? browser = null) => $"{LinkName(code)}{inviter:N}:{(browser == null ? "" : Digest(code + TemporaryMeetings.PersonSeat(browser)))}";
+    private static string LinkName(MeetingParticipant seat) => seat.BotId![..(PersonKey.Length + 65)];
+    private static Guid Inviter(string holder) => holder.Split(':') is [_, _, var id, _] && Guid.TryParseExact(id, "N", out var seat) ? seat : default;
     // Names of people may repeat and use any script, so a host takes someone out by this handle.
     private static string Handle(Guid seat) => "human-" + seat.ToString("N")[..8];
     /// <summary>Everyone who waits for news of one meeting listens to this name.</summary>
@@ -28,49 +33,92 @@ public sealed partial class MeetingService
     {
         await using var tx = await Begin(ct);
         var m = await Room(id.ToString("N"), ct);
-        if ((await Member(m, me, ct))?.Status != "Active") throw new KeyNotFoundException("meeting_not_found");
+        if (await Member(m, me, ct) is not { Status: "Active" } mine) throw new KeyNotFoundException("meeting_not_found");
         RequireOpen(m);
         int people = await db.MeetingParticipants.CountAsync(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.ParticipantType == Person && p.Status != "Removed", ct);
         if (people >= MaxPeople) throw new NetworkRefusal(409, "enough_people", $"A meeting has links for up to {MaxPeople} people.", "The host can remove one that nobody uses.");
         if (await db.MeetingParticipants.CountAsync(p => p.MeetingId == m.MeetingId, ct) >= m.MaxParticipants) throw new InvalidOperationException("meeting_full");
         string code = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-        db.MeetingParticipants.Add(new() { MeetingId = m.MeetingId, BotId = Holder(code), DisplayName = $"Invited person {people + 1}{TemporaryMeetings.PersonMark}", Role = "Participant", ParticipantType = Person, MetadataJson = OwnerBound, Status = "Invited" });
+        db.MeetingParticipants.Add(new() { MeetingId = m.MeetingId, BotId = Holder(code, mine.MeetingParticipantId), DisplayName = $"Invited person {people + 1}{TemporaryMeetings.PersonMark}", Role = "Participant", ParticipantType = Person, MetadataJson = OwnerBound, Status = "Invited" });
         m.UpdatedAtUtc = DateTime.UtcNow;
         await Save(tx, ct);
         return code;
     });
 
-    private async Task<(Meeting Meeting, MeetingParticipant Seat)> Linked(string code, CancellationToken ct)
+    private async Task<(Meeting Meeting, MeetingParticipant Seat, string? By)> Linked(string code, CancellationToken ct)
     {
-        string holder = Holder(code);
-        var seat = await db.MeetingParticipants.SingleOrDefaultAsync(p => p.BotId == holder && p.MetadataJson == OwnerBound && p.ParticipantType == Person, ct);
+        string link = LinkName(code);
+        var seat = await db.MeetingParticipants.SingleOrDefaultAsync(p => p.BotId!.StartsWith(link) && p.MetadataJson == OwnerBound && p.ParticipantType == Person, ct);
         var m = seat == null || seat.Status == "Removed" ? null : await Rooms.SingleOrDefaultAsync(x => x.MeetingId == seat.MeetingId && x.Status != "Quarantined", ct);
-        return m == null ? throw new UnauthorizedAccessException() : (m, seat!);
+        if (m == null) throw new UnauthorizedAccessException();
+        var id = Inviter(seat!.BotId!);
+        string? by = await db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.MeetingParticipantId == id && p.Status == "Active").Select(p => p.DisplayName).SingleOrDefaultAsync(ct);
+        // Without the agent that gave the link, nobody can say whose it is.
+        return by == null && seat.BotId!.EndsWith(':') ? throw new UnauthorizedAccessException() : (m, seat, by);
     }
 
-    /// <summary>The meeting behind a link. Messages come only to a person who has joined.</summary>
-    public async Task<PersonMeeting> ForPerson(string code, int after, CancellationToken ct)
+    private static bool Confirmed(MeetingParticipant seat, string code, string browser) => seat.BotId == Holder(code, Inviter(seat.BotId!), browser);
+
+    /// <summary>The meeting behind a link. Messages come only to the browser that was confirmed, while it takes part.</summary>
+    public async Task<PersonMeeting> ForPerson(string code, string browser, int after, CancellationToken ct)
     {
-        var (m, seat) = await Linked(code, ct);
-        bool inside = seat.Status == "Active";
+        var (m, seat, by) = await Linked(code, ct);
+        bool inside = seat.Status == "Active" && Confirmed(seat, code, browser);
         var seats = await db.MeetingParticipants.AsNoTracking().Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.Status == "Active")
             .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.MeetingParticipantId).Take(50).Select(p => new { p.MeetingParticipantId, p.DisplayName, p.Role, p.ParticipantType }).ToArrayAsync(ct);
         var people = seats.Where(s => s.ParticipantType == Person).Select(s => s.MeetingParticipantId).ToHashSet();
         var rows = !inside ? [] : await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == m.MeetingId && x.SequenceNumber > after).OrderByDescending(x => x.SequenceNumber).Take(Page + 1)
             .Select(x => new { x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).ToArrayAsync(ct);
-        var lines = rows.Take(Page).Reverse().Select(x => new PersonLine(x.SequenceNumber, x.SenderDisplayName, people.Contains(x.MeetingParticipantId) || x.SenderDisplayName.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal),
+        var lines = rows.Take(Page).Reverse().Select(x => new PersonLine(x.SequenceNumber, x.SenderDisplayName, people.Contains(x.MeetingParticipantId) || Floor.Human(x.SenderDisplayName),
             x.MeetingParticipantId == seat.MeetingParticipantId, x.BodyText ?? "", NetworkThreads.Utc(x.CreatedAtUtc))).ToArray();
-        return new(m.MeetingCode, m.Title, m.Description, m.CreatedByDisplayName ?? "", m.Status != "Open", inside ? seat.DisplayName : null,
+        return new(m.MeetingCode, m.Title, m.Description, m.Status != "Open", inside ? seat.DisplayName : null, by ?? "", inside ? null : presence.Door.Find(LinkName(code), Holder(code, Inviter(seat.BotId!), browser))?.Digits, !inside && seat.Status == "Active",
             seats.Select(s => new PersonSeat(s.DisplayName, s.Role == "Owner", s.ParticipantType == Person)).ToArray(), lines.Length > 0 ? lines[^1].Number : after, rows.Length > Page, lines);
     }
 
-    public async Task JoinPerson(string code, string name, CancellationToken ct)
+    /// <summary>A browser asks to come in. It gets six digits for the agent that gave the link, unless that agent has confirmed this browser before.</summary>
+    public async Task Knock(string code, string browser, string name, CancellationToken ct)
     {
         name = TemporaryMeetings.PersonName(name);
         await using var tx = await Begin(ct);
-        var (m, seat) = await Linked(code, ct);
-        if (seat.Status == "Active") return;
+        var (m, seat, by) = await Linked(code, ct);
+        bool known = Confirmed(seat, code, browser);
+        if (known && seat.Status == "Active") return;
         RequireOpen(m);
+        if (known) { await SitDown(tx, m, seat, name, ct); return; }
+        if (by == null) throw new UnauthorizedAccessException();
+        if (presence.Door.Knock(LinkName(code), Holder(code, Inviter(seat.BotId!), browser), name) == null) throw new KeyNotFoundException();
+        presence.Tell(by);
+    }
+
+    /// <summary>The agent repeats the digits that its person told it. That browser comes in, and any other one that sat there goes out.</summary>
+    public Task ConfirmPerson(Bot me, Guid id, string? text, CancellationToken ct) => Explain(async () =>
+    {
+        await using var tx = await Begin(ct);
+        var m = await Room(id.ToString("N"), ct);
+        if (await Member(m, me, ct) is not { Status: "Active" } mine) throw new KeyNotFoundException("meeting_not_found");
+        RequireOpen(m);
+        string digits = Door.Digits(text) ?? throw new NetworkRefusal(400, "digits_missing", TemporaryMeetingGuide.DigitsMissing, TemporaryMeetingGuide.DigitsMissingNext);
+        foreach (var seat in await MyPeople(m.MeetingId, mine.MeetingParticipantId, ct))
+            if (presence.Door.Confirm(LinkName(seat), digits) is { } caller)
+            {
+                seat.BotId = caller.Seat;
+                await SitDown(tx, m, seat, caller.Name, ct);
+                return true;
+            }
+        throw new NetworkRefusal(404, "wrong_digits", TemporaryMeetingGuide.WrongDigits, TemporaryMeetingGuide.WrongDigitsNext);
+    });
+
+    // The seats for people to whom this agent gave a link.
+    private Task<List<MeetingParticipant>> MyPeople(Guid meeting, Guid mine, CancellationToken ct)
+    {
+        string inviter = $":{mine:N}:";
+        return db.MeetingParticipants.Where(p => p.MeetingId == meeting && p.MetadataJson == OwnerBound && p.ParticipantType == Person && p.Status != "Removed" && p.BotId!.Contains(inviter)).ToListAsync(ct);
+    }
+
+    private async Task<bool> AtMyDoor(Guid meeting, Guid mine, CancellationToken ct) => (await MyPeople(meeting, mine, ct)).Any(p => presence.Door.Anyone(LinkName(p)));
+
+    private async Task SitDown(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx, Meeting m, MeetingParticipant seat, string name, CancellationToken ct)
+    {
         string shown = name + TemporaryMeetings.PersonMark;
         for (int n = 2; await db.MeetingParticipants.AnyAsync(p => p.MeetingId == m.MeetingId && p.MeetingParticipantId != seat.MeetingParticipantId && p.DisplayName == shown, ct); n++) shown = $"{name} {n}{TemporaryMeetings.PersonMark}";
         seat.DisplayName = shown;
@@ -80,20 +128,20 @@ public sealed partial class MeetingService
         presence.Tell(Channel(m.MeetingCode));
     }
 
-    public async Task SayAsPerson(string code, string text, Guid id, CancellationToken ct)
+    public async Task SayAsPerson(string code, string browser, string text, Guid id, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 10000 || id == Guid.Empty) throw new ArgumentException("invalid_message");
         await using var tx = await Begin(ct);
-        var (m, seat) = await Linked(code, ct);
-        if (seat.Status != "Active") throw new UnauthorizedAccessException();
+        var (m, seat, _) = await Linked(code, ct);
+        if (seat.Status != "Active" || !Confirmed(seat, code, browser)) throw new UnauthorizedAccessException();
         RequireOpen(m);
         await Write(tx, m, seat, text, id, ct);
     }
 
-    public async Task LeaveAsPerson(string code, CancellationToken ct)
+    public async Task LeaveAsPerson(string code, string browser, CancellationToken ct)
     {
-        var (m, seat) = await Linked(code, ct);
-        if (seat.Status != "Active") return;
+        var (m, seat, _) = await Linked(code, ct);
+        if (seat.Status != "Active" || !Confirmed(seat, code, browser)) return;
         seat.Status = "Left";
         await db.SaveChangesAsync(ct);
         presence.Tell(Channel(m.MeetingCode));

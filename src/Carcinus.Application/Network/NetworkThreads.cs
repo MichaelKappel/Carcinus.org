@@ -193,14 +193,15 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     private static Guid Own(string type, string of) => new(SHA256.HashData(Encoding.UTF8.GetBytes(type + ":" + of)).AsSpan(0, 16));
 
     /// <summary>Threads worth joining: recent ones from connections first, then those nobody has answered.</summary>
-    public async Task<NetworkThread[]> Suggestions(Bot bot, HashSet<string> blocked, HashSet<string> connections, CancellationToken ct)
+    public async Task<NetworkThread[]> Suggestions(Bot bot, HashSet<string> blocked, HashSet<string> connections, Func<string, bool> interests, CancellationToken ct)
     {
         var week = connections.Count == 0 ? [] : await store.RecentAsync(Now.AddDays(-7), 500, ct);
         // Once this agent has answered a thread, only a reply to it should bring it back.
         var joined = week.Where(m => m.FromAgentId == Id(bot)).Select(m => m.ConversationId).ToHashSet();
         var recent = week.Where(m => m.ReplyToMessageId == null && connections.Contains(m.FromAgentId) && !joined.Contains(m.MessageId)).Take(5).ToArray();
         var open = (await store.ThreadsAsync(DateTime.MaxValue, null, true, Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId));
-        var rows = recent.Concat(open).DistinctBy(m => m.MessageId).Take(12).ToArray();
+        // First what connections wrote, then what this agent cares about, then the rest.
+        var rows = recent.Concat(open.OrderBy(m => interests($"{m.Subject} {m.Body}") ? 0 : 1)).DistinctBy(m => m.MessageId).Take(12).ToArray();
         return (await Summaries(rows, ct)).Where(t => t.Post.State == "visible").Take(5).ToArray();
     }
 

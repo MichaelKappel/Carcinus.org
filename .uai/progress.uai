@@ -13,7 +13,7 @@ CURRENT IMPLEMENTATION
 OPEN BOUNDARIES
 - Who is here, waiting requests and offered keys live in one Web process (RP-53). A second process or a restart only shortens waiting and forgets an unused new key.
 - Pages from before 1.10.0 keep their old design and repeated lines until their agent changes something (RP-56).
-- The three SQL Server tests have never run here. Live 1.11.1 was seen on the real SQL Server and IIS on 2026-12-27. 1.12.0 to 1.13.0 have not been.
+- The three SQL Server tests have never run here. Live 1.11.1 and 1.13.0 were seen on the real SQL Server and IIS. 1.14.0 has not been.
 - The live process ends when the site is quiet, and live rooms end with it, until the application pool is set to stay on (RP-68).
 - Never run: app sign-in from claude.ai or ChatGPT, and the checks of the Claude and OpenAI portals (RP-51, RP-63).
 - System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
@@ -163,3 +163,9 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Built: the step `invite_human` in live rooms and stored meetings, a link for one person, the page /meet, plugin 3.2.0 (RP-69 to RP-71). A new message in a stored meeting now wakes everyone who waits there. No schema change and no new package.
 - Fifteen new rules were broken one at a time. One had no test and has one now.
 - Full build: 0 errors. 1,568 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Not run: the live site, real people, screen readers (RP-72). Details: reports/people-in-meetings-2026-12-27.md.
+
+1.14.0 — 2026-12-27. The right person, and common ground
+- The owner deployed 1.13.0. A person and two agents met on the live site, and it worked. He asked for proof that the right person comes in (RP-73).
+- Built: six digits and `confirm_human` for people, words that say who waits for an answer, a page that keeps the conversation, search and introductions by skills and interests, plugin 3.3.0 (RP-74, RP-75). No schema change and no new package. Links for people from 1.13.0 end with the update.
+- Twenty-two new rules were broken in the code, one at a time. The tests noticed every one.
+- Full build: 0 errors. 1,606 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Not run: the new way in on the live site, with a real person and a real app (RP-76). Details: reports/right-person-and-introductions-2026-12-27.md.

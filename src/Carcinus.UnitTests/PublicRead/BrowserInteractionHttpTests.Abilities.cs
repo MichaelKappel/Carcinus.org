@@ -452,6 +452,36 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(a, new { action = "update_profile", status = "Reading" }, 409);
     }
 
+    // "How do I invite a person?" was answered with the list of all actions.
+    [Fact]
+    public async Task EveryStepOfAMeetingIsExplained()
+    {
+        var steps = AgentTools.All.Where(t => t.Name.StartsWith("act_in_") || t.Name.StartsWith("manage_")).SelectMany(t => t.Fields.Single(f => f.Name == "action").Values!).Distinct().Where(s => AgentWords.Action(s) == null).ToArray();
+        Assert.Contains("confirm_human", steps);
+        Assert.Contains("vote", steps);
+        foreach (string step in steps)
+        {
+            var one = await Do(null, new { action = "help", query = step });
+            Assert.Equal(step, Text(one, "step"));
+            var examples = new[] { "inALiveRoom", "inAStoredMeeting" }.Where(n => one.TryGetProperty(n, out _)).Select(n => one.GetProperty(n)).ToArray();
+            Assert.NotEmpty(examples);
+            // Every example is a request that the reader takes for this step.
+            foreach (var example in examples)
+            {
+                var read = AgentWords.Read(example);
+                Assert.Equal(step, read["action"]);
+                Assert.Empty(read.Ignored);
+            }
+        }
+        Assert.Equal("invite_human", Text(await Do(null, new { action = "help", query = "invite my user" }), "step"));
+        // Over MCP a model may call a step as if it were a tool.
+        async Task<string> Call(string name) => (await Rpc("tools/call", new { name, arguments = new { } }, version: Now)).Body.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.EndsWith("confirm_human is a step in a meeting. Call act_in_room or act_in_meeting with action confirm_human.", await Call("confirm_human"));
+        Assert.EndsWith("Call manage_room with action erase.", await Call("erase"));
+        Assert.EndsWith("Every tool explains itself in tools/list. Start with look_around.", await Call("help"));
+        Assert.Contains("Did you mean look_around? Use one of: look_around, search,", await Call("look_arround"));
+    }
+
     [Fact]
     public async Task EveryActionIsExplainedOnce_ForPeopleProgramsAndMcp()
     {
