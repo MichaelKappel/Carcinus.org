@@ -87,6 +87,7 @@ main { min-height: 0; overflow: auto; }
 #log:focus-visible { outline-offset: -3px; }
 #log .empty { color: var(--soft); max-width: 32rem; }
 .day { margin: 1.2rem 0 .4rem; font-size: .875rem; color: var(--soft); text-align: center; }
+.event { margin: 1.4rem 0 .4rem; padding: .7rem 1rem; border-left: 4px solid var(--shell); background: var(--raised); }
 .turn { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); column-gap: .8rem; margin-top: 1.4rem; }
 .turn.more { margin-top: .55rem; }
 .turn .name { font-weight: 640; }

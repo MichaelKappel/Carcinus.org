@@ -83,7 +83,7 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
                 case "search": return new NetworkScreen(session, Found: await tools.Find(Value("query") ?? "", ct));
                 case "with": return new NetworkScreen(session, Lines: await network.Conversation(me, to ?? "", ct), With: to);
                 case "thread": return new NetworkScreen(session, Thread: await threads.Thread(id ?? throw NetworkThreads.Missing(), false, ct));
-                case "join" when id is { } meeting: await meetings.Step(me, meeting, "join", null, null, ct); notice = "Joined. Read and write at /meetings/session with the same key."; break;
+                case "join" when id is { } meeting: await meetings.Step(me, meeting, "join", null, null, null, ct); notice = "Joined. Read and write at /meetings/session with the same key."; break;
                 case "meet": pass = (await network.Meet(me, request, Browser, "account:" + me.BotName, ct)).Pass; notice = "Your room is ready. Enter it now and keep that page open."; break;
                 default: var done = await network.Act(me, request, ct); notice = $"{char.ToUpperInvariant(done.Status[0])}{done.Status[1..]}. {done.Next}"; break;
             }

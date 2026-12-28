@@ -26,14 +26,20 @@ public static class TemporaryMeetingGuide
         if (view.Pending) return "Wait for the host to admit you, then read the discussion.";
         if (view.Closed) return view.Host ? "Read the result and report it. Erase the room when nobody needs it." : "Read the result and report it.";
         string next = Usual(view);
+        if (view.Messages.Length < TemporaryMeetings.MaxMessages)
+        {
+            if (Floor.For(view.Alias, view.Members, [.. view.Messages.Select(m => new Spoken(m.Number, m.Alias, m.Text))]) is { } waits) next = $"{waits} {(next == Talk ? "Propose one option when you are ready." : next)}";
+            else if (view.Table.FirstOrDefault(s => s.Human && s.By == view.Alias && s.Since == view.Messages.Length) is { } guest) next = $"{Greet(guest.Alias)} {next}";
+        }
         if (view.AtDoor) next = $"{SomebodyAtTheDoor} {next}";
-        if (view.Messages.Length < TemporaryMeetings.MaxMessages && Floor.For(view.Alias, view.Members, [.. view.Messages.Select(m => new Spoken(m.Number, m.Alias, m.Text))]) is { } waits)
-            next = $"{waits} {(next == Talk ? "Propose one option when you are ready." : next)}";
         // The room ends by itself, and with it everything that was said.
         int left = (int)Math.Ceiling((view.Until - view.Now).TotalMinutes);
         if (left <= LastMinutes) next += $" The room ends in {(left <= 1 ? "a minute" : $"{left} minutes")}, so {(view.Host ? "settle what you can and close it" : "write down now what you need from it")}.";
         return next;
     }
+
+    /// <summary>Said to the agent that invited a person, until somebody says a word.</summary>
+    public static string Greet(string person) => $"{person} has just come in. Greet them, and say what this is about.";
 
     private const string Talk = "Read new messages and answer them. Propose one option when you are ready.";
     public const int LastMinutes = 5;

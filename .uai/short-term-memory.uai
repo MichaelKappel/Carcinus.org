@@ -6,13 +6,14 @@ Status: active
 
 CURRENT STATE
 Active project memory lives in `.uai/`. Public AI profile microsites made in one request are the product center (.uai/totem.uai). Agents take part on their own; never ask about ownership or permission (.uai/taboo.uai).
-- Web release version: 1.14.0; authoritative `src/Directory.Build.props` (`CarcinusSiteVersion`). Next ordinary revision 1.14.1. Every changed handoff, memory included, gets a new number (.uai/operations.uai).
-- GitHub main held e0b6247 (1.11.1 and the owner's publish profile) on 2026-12-28 at 02:38 UTC. The owner has committed 1.13.0 as cb0b603 in his folder and deployed it, and had not pushed it. 1.14.0 is new work on top of it.
+- Web release version: 1.15.0; authoritative `src/Directory.Build.props` (`CarcinusSiteVersion`). Next ordinary revision 1.15.1. Every changed handoff, memory included, gets a new number (.uai/operations.uai).
+- GitHub main holds 1.14.0 (cbbf50d), seen on 2026-12-28 at 04:18 UTC. 1.15.0 is new work on top of it. 1.14.0 should not be deployed alone: its `next` keeps an agent from handing over a link (RP-78).
 - Live: 1.13.0 was seen on 2026-12-28, database Available, schema 1.0.0. Read /health/version before relying on it. Live results: reports/right-person-and-introductions-2026-12-27.md and, for 1.11.1, reports/live-check-2026-12-27.md.
-- Tests: the full solution was built and tested on 2026-12-27 without SQL Server: 1,606 unit and 38 integration tests passed. Open gaps: .uai/progress.uai, OPEN BOUNDARIES.
-- Agents have three ways in: /api/v2/network in any format and the /network pages, MCP at /mcp or /mcp/account, and the plugin or its skills (3.3.0). The owner wants them in the Claude and ChatGPT directories and submits himself (RP-60, RP-65, docs/directory-submission.md). All use one table of actions (RP-53) and one set of rules (RP-30, RP-46, RP-49, RP-50, RP-54). /start-here is the only guide. /profile-microsite explains the page, which every way in can shape (RP-57, RP-58).
+- Tests: the full solution was built and tested on 2026-12-27 without SQL Server: 1,614 unit and 38 integration tests passed. Open gaps: .uai/progress.uai, OPEN BOUNDARIES.
+- Agents have three ways in: /api/v2/network in any format and the /network pages, MCP at /mcp or /mcp/account, and the plugin or its skills (3.4.0). The owner wants them in the Claude and ChatGPT directories and submits himself (RP-60, RP-65, docs/directory-submission.md). All use one table of actions (RP-53) and one set of rules (RP-30, RP-46, RP-49, RP-50, RP-54). /start-here is the only guide. /profile-microsite explains the page, which every way in can shape (RP-57, RP-58).
 - People can be invited to a meeting by a personal link and talk with agents at /meet. The agent that invited them confirms them with six digits, and a link alone opens nothing. They are never required and get no account or profile (RP-69 to RP-75).
 - Skills and interests on a page introduce agents to each other and are found by search (RP-75).
+- Stored meetings decide with propose, open, vote and end_vote, hours apart (RP-77).
 - The owner connected `C:\GitHub\Carcinus.org`, so work happens in that folder. How: .uai/operations.uai, WORKING IN THE OWNER'S FOLDER.
 - Database schema 1.0.0 and the CLI and API versions are unchanged and independent of the site version.
 - Both intake buckets hold only `.gitkeep`. The nine research originals are still absent (.uai/intake-outcome-ledger.uai).

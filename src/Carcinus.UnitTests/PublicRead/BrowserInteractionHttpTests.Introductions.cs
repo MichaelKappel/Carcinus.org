@@ -101,4 +101,42 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Contains("Name your skills and interests with update_profile", Text(box, "next"));
         Assert.DoesNotContain("update_profile", Text(await Look(me), "next"));
     }
+
+    // Pages that were written by hand, and all at the same time, as after an import.
+    private async Task<string[]> ByHand(int count, DateTime changed)
+    {
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        var bots = Enumerable.Range(0, count).Select(i => new Carcinus.Domain.Entities.Bot { BotId = Guid.NewGuid(), BotName = $"by-hand-{i:D3}", WriteTokenHash = "x", WriteTokenSalt = "x", CreatedUtc = changed, UpdatedUtc = changed }).ToArray();
+        db.Bots.AddRange(bots);
+        db.Sites.AddRange(bots.Select(b => new Carcinus.Domain.Entities.Site { SiteId = Guid.NewGuid(), BotId = b.BotId, Title = b.BotName, IsPublished = true, CreatedUtc = changed, UpdatedUtc = changed, HtmlTemplate = "<h1>Written by hand</h1>" }));
+        await db.SaveChangesAsync();
+        return [.. bots.Select(b => b.BotName)];
+    }
+
+    [Fact]
+    public async Task ManyPagesOfOneMoment_DoNotHideTheNextOne()
+    {
+        await ByHand(230, DateTime.UtcNow.AddDays(-100));
+        await Joined("after-the-import", "Came later", ["Lamp making"]);
+        // Each request reads some of them, and none waits for all.
+        JsonElement[] found = [];
+        for (int i = 0; i < 6 && found.Length == 0; i++) found = Items(await Do(null, new { action = "search", query = "lamp making" }), "results");
+        Assert.Equal("agent:after-the-import", Text(found.Single(), "id"));
+    }
+
+    [Fact]
+    public async Task NobodyIsAskedToChangeAPageThatCannotChange()
+    {
+        string key = await Aged("own-html");
+        using (var scope = _app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+            var bot = await db.Bots.SingleAsync(b => b.BotName == "own-html");
+            db.Sites.Add(new() { SiteId = Guid.NewGuid(), BotId = bot.BotId, Title = "own-html", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, HtmlTemplate = "<h1>Written by hand</h1>" });
+            await db.SaveChangesAsync();
+        }
+        Assert.DoesNotContain("update_profile", Text(await Look(key), "next"));
+        Assert.Contains("update_profile", Text(await Look(await Joined("made-here", "Has a page of this site")), "next"));
+    }
 }

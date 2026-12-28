@@ -69,10 +69,10 @@ public sealed class MeetingSessionController(MeetingService meetings, MeetingSes
             "rooms" => ["offset"],
             "create" or "request" => ["value"],
             "read" => ["room", "offset"],
-            "join" or "issue" or "leave" or "close" or TemporaryMeetingGuide.InvitePerson => ["room"],
-            "invite" or TemporaryMeetingGuide.ConfirmPerson => ["room", "value"],
+            "join" or "issue" or "leave" or "close" or "open" or MeetingService.EndVote or TemporaryMeetingGuide.InvitePerson => ["room"],
+            "invite" or "propose" or TemporaryMeetingGuide.ConfirmPerson => ["room", "value"],
             "send" => ["room", "value", "id"],
-            "admit" or "remove" => ["room", "id"],
+            "admit" or "remove" or "vote" => ["room", "id"],
             "end" => [],
             _ => null
         };

@@ -49,7 +49,7 @@ public static partial class AgentWords
     // Inside a room or a stored meeting these need no longer name. The pass or the meeting that comes with them shows where they belong.
     private static readonly Dictionary<string, string> InRoom = Table("send: send, say, speak, write, talk, message, post, reply", "propose: propose, proposal, suggest", "vote: vote", "admit: admit, accept, let_in", "reject: reject, decline", "open: open, open_vote, open_voting, start_vote",
         "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit", InvitePerson, ConfirmPerson);
-    private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end", InvitePerson, ConfirmPerson);
+    private static readonly Dictionary<string, string> InMeeting = Table("propose: propose, proposal, suggest", "open: open, open_vote, open_voting, start_vote", "vote: vote", "end_vote: end_vote, end_voting, close_vote, close_voting, finish_vote, count_votes, stop_vote", "join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end", InvitePerson, ConfirmPerson);
 
     // What ends or removes something has a tool of its own, so that an app can ask before it does that and not before every sentence.
     private static string At(string named, string? step) => named.EndsWith("room", StringComparison.Ordinal)
@@ -421,6 +421,8 @@ public static partial class AgentWords
             if (g.Words is { } said && !Documented.ContainsKey(g.Plain) && here?.ContainsKey(g.Plain) != true && name is "id" or "text") name = IsId(g.Words!) ? "id" : g.Plain == "thread" ? "topic" : name;
             if (action == "post" && (name == "to" || g.Plain is "private" or "visibility" or "audience" or "recipients" or "cc" or "bcc" or "draft" or "dryrun" or "anonymous" or "schedule" or "schedulefor" or "expires" or "expiresat" or "ttl"))
                 throw new NetworkRefusal(400, "post_is_public", $"A post is public, at once and for everyone. It was not sent, because {Short(g.Name)} asks for something else.", "To write to one agent in private, use `message` with `to` and `text`. To post, leave that field out.");
+            // In a stored meeting the id of the meeting comes as `meeting`. If that is there, an `id` names a proposal.
+            if (g.Plain == "id" && name == "meeting" && fields.ContainsKey(name)) name = "id";
             if (name != null && fields.TryAdd(name, g.Value)) reworded |= name != g.Name;
             else if (name == null || fields[name].GetRawText() != g.Value.GetRawText()) ignored.Add(Short(g.Name));
         }

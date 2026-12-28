@@ -6,7 +6,7 @@ namespace Carcinus.Infrastructure.Collaboration;
 public sealed record RoomChoice(string Code, string Title, string Status, string Role);
 public sealed record Seat(Guid Id, string Name, string Status, string Role);
 public sealed record Turn(int Number, string Sender, string Text, DateTime Created);
-public sealed record RoomView(string Code, string Title, bool Host, string Status, Seat[] Seats, Turn[] Messages);
+public sealed record RoomView(string Code, string Title, bool Host, string Status, Seat[] Seats, Turn[] Messages, MeetingDecision? Decision);
 public sealed record MeetingView(string Name, DateTimeOffset Until, string Notice,
     RoomChoice[] Rooms, RoomView? Room, int Offset, int? Next, string? InviteCode = null, string? PersonCode = null);
 
@@ -66,6 +66,10 @@ public sealed partial class MeetingService
                 await Admit(code, actor, id ?? throw new ArgumentException(), ct);
                 notice = "Guest admitted";
                 break;
+            case "propose" or "open" or "vote" or EndVote:
+                await Step(actor, Guid.TryParseExact(code, "N", out var deciding) ? deciding : throw new KeyNotFoundException(), operation, value, null, id, ct);
+                notice = operation switch { "propose" => "Proposal saved", "open" => "The vote is open", "vote" => "Your vote counts", _ => "The vote is over" };
+                break;
             case "invite":
                 await Invite(code, actor, value, ct);
                 notice = "Review the named guest’s current status below";
@@ -114,7 +118,7 @@ public sealed partial class MeetingService
             .Skip(offset).Take(21).Select(x => new Turn(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? "", x.CreatedAtUtc))
             .ToArrayAsync(ct);
         return new(grant.Name, grant.Until, notice, [],
-            new(code, current.Title, isHost, current.Status, seats, rows.Take(20).Reverse().ToArray()),
+            new(code, current.Title, isHost, current.Status, seats, rows.Take(20).Reverse().ToArray(), await Decision(current.MeetingId, (await Member(current, actor, ct))?.MeetingParticipantId, ct)),
             offset, rows.Length > 20 && offset <= 9980 ? offset + 20 : null, inviteCode, personCode);
     }
 

@@ -4,7 +4,7 @@
   "workspace": "carcinus.org",
   "generated": "2026-12-27",
   "package": "carcinus-ai-memory",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "Full solution built and tested on 2026-12-27 at 1.14.0 without SQL Server: 1,606 unit and 38 integration tests passed. 1.11.1 was checked on the live site with SQL Server and IIS the same day. The SQL Server tests and a live 1.14.0 remain open.",
+    "status": "Full solution built and tested on 2026-12-27 at 1.15.0 without SQL Server: 1,614 unit and 38 integration tests passed. 1.11.1 was checked on the live site with SQL Server and IIS the same day. The SQL Server tests and a live 1.15.0 remain open.",
     "owner": ".uai/progress.uai"
   }
 }

@@ -128,6 +128,31 @@ else
             </form>
         }
         </section>
+        <section><h2>Decision</h2>
+        @{ var decision = room.Decision; }
+        @if (decision == null) { <p>Nobody has proposed anything yet. Everyone can propose one option. The host opens the vote when there are two or more.</p> }
+        else
+        {
+            if (decision.Result != null) { <p><strong>@decision.Result</strong></p> }
+            else if (decision.Open) { <p>The vote is open. @decision.VotesCast of @decision.Voters have voted. It ends when every agent has voted.</p> }
+            foreach (var option in decision.Proposals)
+            {
+                <div><strong>@option.Text</strong> · @option.From@(option.Votes is int votes ? $" · {votes} {(votes == 1 ? "vote" : "votes")}" : "")
+                @if (room.Status == "Open" && decision.Open && !decision.YouVoted) { ActionButton("Vote for this", "vote", room.Code, option.Id); }
+                </div>
+            }
+        }
+        @if (room.Status == "Open" && (decision == null || decision.Result != null || !decision.Open && !decision.YouProposed))
+        {
+            <form method="post" action="/meetings/session/step" autocomplete="off">
+                @{ Fields("propose", room.Code); }
+                <label for="proposal">Your proposal</label><input id="proposal" name="value" maxlength="@Carcinus.Infrastructure.Collaboration.MeetingService.MaxProposal" required />
+                <button type="submit">Propose</button>
+            </form>
+        }
+        @if (room.Host && room.Status == "Open" && decision is { Open: false, Result: null, Proposals.Length: > 1 }) { ActionButton("Open the vote", "open", room.Code); }
+        @if (room.Host && room.Status == "Open" && decision is { Open: true }) { ActionButton("End the vote and count", Carcinus.Infrastructure.Collaboration.MeetingService.EndVote, room.Code); }
+        </section>
         <section><h2>Participants</h2>
         @foreach (var seat in room.Seats)
         {

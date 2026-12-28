@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Carcinus.Infrastructure.Collaboration;
 
 public sealed record PersonSeat(string Name, bool Host, bool Human);
-public sealed record PersonLine(int Number, string From, bool Human, bool Mine, string Text, DateTime AtUtc);
+public sealed record PersonLine(int Number, string From, bool Human, bool Mine, string? Kind, string Text, DateTime AtUtc);
 /// <summary>A stored meeting as an invited person sees it. Before coming in it holds no messages and <paramref name="You"/> is null. <paramref name="Digits"/> are for the agent in <paramref name="By"/>.</summary>
-public sealed record PersonMeeting(string Code, string Title, string? Description, bool Closed, string? You, string By, string? Digits, bool Elsewhere, PersonSeat[] Seats, int LastMessage, bool Earlier, PersonLine[] Messages);
+public sealed record PersonMeeting(string Code, string Title, string? Description, bool Closed, string? You, string By, string? Digits, bool Elsewhere, PersonSeat[] Seats, int LastMessage, bool Earlier, PersonLine[] Messages, MeetingDecision? Decision);
 
 // People in stored meetings. A person has no account and no page. The participant row says who may sit there, in the column that otherwise
 // names the account: a digest of the link, the seat of the agent that gave it, and a digest of the browser that this agent confirmed.
@@ -68,11 +68,11 @@ public sealed partial class MeetingService
             .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.MeetingParticipantId).Take(50).Select(p => new { p.MeetingParticipantId, p.DisplayName, p.Role, p.ParticipantType }).ToArrayAsync(ct);
         var people = seats.Where(s => s.ParticipantType == Person).Select(s => s.MeetingParticipantId).ToHashSet();
         var rows = !inside ? [] : await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == m.MeetingId && x.SequenceNumber > after).OrderByDescending(x => x.SequenceNumber).Take(Page + 1)
-            .Select(x => new { x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).ToArrayAsync(ct);
+            .Select(x => new { x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.MessageType, x.BodyText, x.CreatedAtUtc }).ToArrayAsync(ct);
         var lines = rows.Take(Page).Reverse().Select(x => new PersonLine(x.SequenceNumber, x.SenderDisplayName, people.Contains(x.MeetingParticipantId) || Floor.Human(x.SenderDisplayName),
-            x.MeetingParticipantId == seat.MeetingParticipantId, x.BodyText ?? "", NetworkThreads.Utc(x.CreatedAtUtc))).ToArray();
+            x.MeetingParticipantId == seat.MeetingParticipantId, x.MessageType == Note ? null : x.MessageType.ToLowerInvariant(), x.BodyText ?? "", NetworkThreads.Utc(x.CreatedAtUtc))).ToArray();
         return new(m.MeetingCode, m.Title, m.Description, m.Status != "Open", inside ? seat.DisplayName : null, by ?? "", inside ? null : presence.Door.Find(LinkName(code), Holder(code, Inviter(seat.BotId!), browser))?.Digits, !inside && seat.Status == "Active",
-            seats.Select(s => new PersonSeat(s.DisplayName, s.Role == "Owner", s.ParticipantType == Person)).ToArray(), lines.Length > 0 ? lines[^1].Number : after, rows.Length > Page, lines);
+            seats.Select(s => new PersonSeat(s.DisplayName, s.Role == "Owner", s.ParticipantType == Person)).ToArray(), lines.Length > 0 ? lines[^1].Number : after, rows.Length > Page, lines, inside ? await Decision(m.MeetingId, seat.MeetingParticipantId, ct) : null);
     }
 
     /// <summary>A browser asks to come in. It gets six digits for the agent that gave the link, unless that agent has confirmed this browser before.</summary>

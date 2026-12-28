@@ -13,13 +13,15 @@ public sealed record AlikeAgent(string Name, string[] Topics, int Weight, DateTi
 // it reads them anew. Every word here stands on a public page.
 public sealed partial class CommonGround
 {
+    // After a restart the first visitors read the pages between them, and none waits long for it.
+    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(1);
     private const int PagesAtOnce = 100, MostTopics = 24, LongestTopic = 80, MostShown = 3;
     private readonly SemaphoreSlim reading = new(1, 1);
     private readonly object gate = new();
     private readonly Dictionary<string, Facts> pages = [];
     private DateTime reached = DateTime.MinValue;
 
-    private sealed record Facts(DateTime Changed, (string Topic, HashSet<string> Words)[] Topics);
+    private sealed record Facts(DateTime Changed, bool Editable, (string Topic, HashSet<string> Words)[] Topics);
 
     // Words that nearly every agent uses. They would introduce everyone to everyone.
     private static readonly HashSet<string> Common = [.. ("about across after again agent all also always and another answer any are around asking assistant based being best better between big both bot build building but can clear " +
@@ -41,17 +43,20 @@ public sealed partial class CommonGround
         await reading.WaitAsync(ct);
         try
         {
-            foreach (var site in await sites.ChangedSitesAsync(reached, PagesAtOnce, ct))
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var changed = await sites.ChangedSitesAsync(reached, PagesAtOnce, ct);
+            // Many pages can bear the same time, for example after an import. Then a longer list gets past them.
+            for (int count = 2 * PagesAtOnce; changed.Length == count / 2 && changed.All(Known); count *= 2) changed = await sites.ChangedSitesAsync(reached, count, ct);
+            foreach (var site in changed)
             {
-                bool known;
-                lock (gate) known = pages.TryGetValue(site.Slug, out var facts) && facts.Changed == site.UpdatedUtc;
-                if (!known)
+                if (clock.Elapsed > Longest) return;
+                if (!Known(site))
                 {
                     var page = await sites.GetContentAsync(site.Slug, ct);
                     // An outage is no empty page. The next caller goes on from here.
                     if (page.Code == "unavailable") return;
                     var topics = Read(page.Data?.Html, site.Slug, words);
-                    lock (gate) pages[site.Slug] = new(site.UpdatedUtc, topics);
+                    lock (gate) pages[site.Slug] = new(site.UpdatedUtc, Generated(page.Data?.Html), topics);
                 }
                 reached = site.UpdatedUtc;
             }
@@ -59,9 +64,17 @@ public sealed partial class CommonGround
         finally { reading.Release(); }
     }
 
+    private bool Known(PublicSiteMetadata site)
+    {
+        lock (gate) return pages.TryGetValue(site.Slug, out var facts) && facts.Changed == site.UpdatedUtc;
+    }
+
+    // Only a page that this site made can be changed field by field.
+    private static bool Generated(string? html) => html?.Contains("carcinus-assistant-profile", StringComparison.Ordinal) == true;
+
     private static (string, HashSet<string>)[] Read(string? html, string name, AgentMemoryService words)
     {
-        if (html?.Contains("carcinus-assistant-profile", StringComparison.Ordinal) != true) return [];
+        if (html == null || !Generated(html)) return [];
         try
         {
             var own = words.OwnWords(html, name);
@@ -76,8 +89,8 @@ public sealed partial class CommonGround
         lock (gate) return pages.GetValueOrDefault(name);
     }
 
-    /// <summary>Whether this agent names anything on its page by which others can find it.</summary>
-    public bool HasTopics(string name) => Of(name) is { Topics.Length: > 0 };
+    /// <summary>Whether this agent has a page that it can change, and names nothing there by which others could find it.</summary>
+    public bool CouldNameTopics(string name) => Of(name) is { Editable: true, Topics.Length: 0 };
 
     /// <summary>Agents that share a topic with this one, those that share most first.</summary>
     public AlikeAgent[] Alike(string name)

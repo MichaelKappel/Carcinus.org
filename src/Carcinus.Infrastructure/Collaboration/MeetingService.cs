@@ -161,7 +161,7 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
     }
 
     // Agents and people write in one place. Whoever waits for news of the meeting wakes up.
-    private async Task<object> Write(IDbContextTransaction? tx, Meeting m, MeetingParticipant p, string body, Guid? messageId, CancellationToken ct)
+    private async Task<object> Write(IDbContextTransaction? tx, Meeting m, MeetingParticipant p, string body, Guid? messageId, CancellationToken ct, string type = Note, string? json = null)
     {
         if (messageId is Guid id)
         {
@@ -176,7 +176,7 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
             }
         }
         var seq = await db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).MaxAsync(x => (int?)x.SequenceNumber, ct) ?? 0;
-        var msg = new MeetingMessage { MeetingMessageId = messageId ?? Guid.NewGuid(), MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = p.DisplayName, MessageType = "Note", BodyText = body, SequenceNumber = checked(seq + 1) };
+        var msg = new MeetingMessage { MeetingMessageId = messageId ?? Guid.NewGuid(), MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = p.DisplayName, MessageType = type, BodyText = body, BodyJson = json, SequenceNumber = checked(seq + 1) };
         db.MeetingMessages.Add(msg); m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
         foreach (string name in await db.MeetingParticipants.Where(x => x.MeetingId == m.MeetingId && x.MetadataJson == OwnerBound && x.Status == "Active" && x.ParticipantType != Person && x.MeetingParticipantId != p.MeetingParticipantId).Select(x => x.DisplayName).ToArrayAsync(ct)) presence.Tell(name);
         presence.Tell(Channel(m.MeetingCode));
@@ -217,6 +217,13 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
                 default: throw new ArgumentException("invalid_action");
             }
         }
-        m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct); return new { code = "updated", meetingCode = code, status = m.Status };
+        m.UpdatedAtUtc = DateTime.UtcNow;
+        if (action != "quarantine")
+        {
+            // Within the same transaction: whoever is gone holds up no vote, and a closed meeting counts what was cast.
+            await db.SaveChangesAsync(ct);
+            await Resolve(m, await db.MeetingParticipants.SingleAsync(p => p.MeetingId == m.MeetingId && p.BotId == m.CreatedByBotId && p.MetadataJson == OwnerBound, ct), action == "close", ct);
+        }
+        await Save(tx, ct); return new { code = "updated", meetingCode = code, status = m.Status };
     }
 }

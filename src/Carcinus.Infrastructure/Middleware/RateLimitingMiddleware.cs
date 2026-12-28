@@ -50,8 +50,8 @@ public sealed class RateLimitingMiddleware
             bool roomAction = isMutating && IsRoomAction(context.Request.Path);
             bool mcp = isMutating && IsApp(context.Request.Path);
             int maxRequests = mcp ? MaxMcp : collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
-            // A person in a meeting has a link and no account. People behind one address do not share a limit either.
-            string? person = context.Request.Path.StartsWithSegments("/meet") && context.Request.Headers["X-Meeting-Pass"].ToString() is { Length: 64 } link ? "person:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(link)), 0, 8) : null;
+            // A person in a meeting has a link and no account. People behind one address do not share a limit, and a stranger who got hold of a link does not use up that of the right person.
+            string? person = context.Request.Path.StartsWithSegments("/meet") && context.Request.Headers["X-Meeting-Pass"].ToString() is { Length: 64 } link ? "person:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{link}|{ip}")), 0, 8) : null;
             string? account = person ?? ((mcp || collaborationRead || roomAction) && AgentKey.From(context.Request) is { } credential ? presence.Account(credential) : null);
             bool crowded = account != null && !rateLimiter.IsAllowed($"shared:{ip}", MaxShared, Window);
             string caller = account == null || crowded ? ip : account;

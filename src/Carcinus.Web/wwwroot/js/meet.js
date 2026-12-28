@@ -178,7 +178,15 @@
         const at = new Date(line.atUtc), last = lines[lines.length - 1], before = last && new Date(last.atUtc);
         if (before ? before.toDateString() !== at.toDateString() : at.toDateString() !== new Date().toDateString())
             turns.append(make("li", "day", at.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })));
-        const more = !!last && last.from === line.from && last.human === line.human && at.getTime() - before.getTime() < 300000;
+        // The opening and the end of a vote belong to everyone. They stand between the words of the others.
+        if (line.kind === "vote" || line.kind === "result") {
+            const li = make("li", `event${arrived ? " arrived" : ""}`);
+            li.append(said(line.text));
+            turns.append(li);
+            lines.push(line);
+            return;
+        }
+        const more = !!last && !last.kind && last.from === line.from && last.human === line.human && at.getTime() - before.getTime() < 300000;
         const li = make("li", `turn ${line.mine ? "person me" : line.human ? "person" : "agent"}${more ? " more" : ""}${arrived ? " arrived" : ""}`), time = make("time", "", clock(at));
         time.dateTime = line.atUtc;
         time.title = at.toLocaleString();
@@ -348,6 +356,7 @@
             return li;
         }));
         $("propose").hidden = !d.canPropose || s.stage !== "in";
+        $("propose").querySelector("label").textContent = d.result ? "Propose something for the next vote" : "Your proposal";
         // On a phone the conversation needs the room. There it opens by itself only for a vote.
         if (d.canVote || first && window.matchMedia("(min-width: 52.01rem)").matches)
             box.open = true;

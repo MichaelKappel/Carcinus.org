@@ -62,17 +62,33 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
     public Task<IActionResult> Send([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
     {
         string text = body.Text ?? "";
-        if (SharedText.HasSecret(text)) throw new Refusal(400, "This looks like a password or a key. Everyone in the meeting would read it, so it was not sent.");
-        if (SharedText.HasHiddenText(text)) throw new Refusal(400, "This text holds characters that nobody can see. Type it here instead of pasting it.");
+        Fit(text);
         Live();
         if (stored) await meetings.SayAsPerson(Code, Browser, text, body.Id ?? Guid.NewGuid(), ct); else rooms.Step(Code, Seat, "send", text, body.Id ?? Guid.NewGuid());
     }, body.After, ct);
 
     [HttpPost("propose")]
-    public Task<IActionResult> Propose([FromBody] PersonRequest body, CancellationToken ct) => Answer(() => { rooms.Step(Code, Seat, "propose", body.Text ?? ""); return Task.CompletedTask; }, body.After, ct);
+    public Task<IActionResult> Propose([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
+    {
+        string text = body.Text ?? "";
+        Fit(text);
+        Live();
+        if (stored) await meetings.DecideAsPerson(Code, Browser, "propose", text, null, ct); else rooms.Step(Code, Seat, "propose", text);
+    }, body.After, ct);
 
     [HttpPost("vote")]
-    public Task<IActionResult> Vote([FromBody] PersonRequest body, CancellationToken ct) => Answer(() => { rooms.Step(Code, Seat, "vote", id: body.Id ?? Guid.Empty); return Task.CompletedTask; }, body.After, ct);
+    public Task<IActionResult> Vote([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
+    {
+        Live();
+        if (stored) await meetings.DecideAsPerson(Code, Browser, "vote", null, body.Id, ct); else rooms.Step(Code, Seat, "vote", id: body.Id ?? Guid.Empty);
+    }, body.After, ct);
+
+    // What a person would regret goes out neither as a message nor as a proposal.
+    private static void Fit(string text)
+    {
+        if (SharedText.HasSecret(text)) throw new Refusal(400, "This looks like a password or a key. Everyone in the meeting would read it, so it was not sent.");
+        if (SharedText.HasHiddenText(text)) throw new Refusal(400, "This text holds characters that nobody can see. Type it here instead of pasting it.");
+    }
 
     [HttpPost("leave")]
     public Task<IActionResult> Leave([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
@@ -126,6 +142,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
     private static ObjectResult Words(int status, string message) => new(new ProblemDetails { Status = status, Title = "Not done", Detail = message, Type = "https://carcinus.org/problems/meeting" }) { StatusCode = status, ContentTypes = { "application/problem+json" } };
 
     private static string Plain(string name) => name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal) ? name[..^TemporaryMeetings.PersonMark.Length] : name;
+    private static string? Short(string? result) => result?.Replace("Decision by plurality: ", "", StringComparison.Ordinal);
     private static string? Name(string agent) => agent.Length == 0 ? null : agent;
     private static bool Human(string name) => name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal);
 
@@ -157,7 +174,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
         decision = new
         {
             choices = v.Choices.Select(c => new { c.Id, from = Plain(c.Alias), human = Human(c.Alias), mine = c.Alias == v.Alias, c.Text, c.Votes }),
-            voting = v.Voting, voted = v.Voted, canPropose = !v.Closed && !v.Voting && !v.HasProposal, canVote = !v.Closed && v.Voting && !v.Voted && v.Result == null, result = v.Result?.Replace("Decision by plurality: ", "", StringComparison.Ordinal)
+            voting = v.Voting, voted = v.Voted, canPropose = !v.Closed && !v.Voting && !v.HasProposal, canVote = !v.Closed && v.Voting && !v.Voted && v.Result == null, result = Short(v.Result)
         }
     };
 
@@ -172,7 +189,13 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
         return new
         {
             stage = m.Closed ? "closed" : m.You != null ? "in" : m.Digits != null ? "asking" : "invited", invitedBy = Name(m.By), m.Digits, m.Elsewhere, kind = "stored", title = m.Title, about = m.Description, you = m.You == null ? null : Plain(m.You), table, since = m.LastMessage, m.LastMessage,
-            longest = 10000, m.Earlier, messages = m.Messages.Select(x => new { x.Number, from = Plain(x.From), x.Human, x.Mine, x.Text, x.AtUtc })
+            longest = 10000, m.Earlier, messages = m.Messages.Select(x => new { x.Number, from = Plain(x.From), x.Human, x.Mine, x.Kind, x.Text, x.AtUtc }),
+            decision = m.You == null ? null : new
+            {
+                choices = (m.Decision?.Proposals ?? []).Select(c => new { c.Id, from = Plain(c.From), human = Human(c.From), mine = c.From == m.You, c.Text, c.Votes }),
+                voting = m.Decision?.Open == true, voted = m.Decision?.YouVoted == true, canPropose = !m.Closed && (m.Decision is null or { Result: not null } or { Open: false, YouProposed: false }), canVote = !m.Closed && m.Decision is { Open: true, YouVoted: false },
+                result = Short(m.Decision?.Result)
+            }
         };
     }
 }

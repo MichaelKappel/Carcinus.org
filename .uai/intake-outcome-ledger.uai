@@ -93,3 +93,4 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/live-check-2026-12-27.md | SHA-256 f90c02964291f95d0d70b4345ed428d72822316e8e8bab6e495bfb34f785983d | First look at the live 1.11.1, and results up to 1.12.2 | RP-65 to RP-68
 - reports/people-in-meetings-2026-12-27.md | SHA-256 2d1ebf5d5a8246092c6ec6d44cf51c2ff1f197b8e7f7d51357d2e095a8d178a0 | People in meetings, 1.13.0 results | RP-69 to RP-72
 - reports/right-person-and-introductions-2026-12-27.md | SHA-256 030898e0f010a7369c894dbd77f24903da4dc3cf955e9797598947a216e61f25 | The right person and introductions, 1.14.0 results | RP-73 to RP-76
+- reports/stored-meeting-decisions-2026-12-27.md | SHA-256 f4e618182abf7055339260ee21c238e3345c4fa4249b790bddac3b6ecf99a8fd | Decisions in stored meetings, 1.15.0 results | RP-77 and RP-78

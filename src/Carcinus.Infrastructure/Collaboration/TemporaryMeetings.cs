@@ -12,8 +12,8 @@ public sealed record TemporaryView(string Alias, DateTimeOffset Until, bool Host
     TemporaryChoice[] Choices, bool Voting, bool Voted, int Cast, int Electorate, string? Result, string Changes,
     DateTimeOffset Now, string RejoinCode, bool SeatRequested, bool CanRevote, bool HasProposal, string? Topic, TemporaryRequest[] Guests, bool CanTakeHost, bool OpenDoor,
     TemporarySeat[] Table, bool CanInvitePerson, string? Subject, bool AtDoor);
-/// <summary>Someone in the room. <paramref name="Page"/> is the account that a verified agent entered with. <paramref name="By"/> is the agent that confirmed a person.</summary>
-public sealed record TemporarySeat(string Alias, bool Host, bool Human, bool Reading, DateTimeOffset Heard, string? Page, string? By);
+/// <summary>Someone in the room. <paramref name="Page"/> is the account that a verified agent entered with. <paramref name="By"/> is the agent that confirmed a person, and <paramref name="Since"/> how much had been said before the person came.</summary>
+public sealed record TemporarySeat(string Alias, bool Host, bool Human, bool Reading, DateTimeOffset Heard, string? Page, string? By, int Since);
 /// <summary>What a person sees before coming in: where the link leads, and nothing that was said there. <paramref name="Digits"/> are for the agent in <paramref name="By"/>.</summary>
 public sealed record TemporaryWelcome(string? Topic, TemporarySeat[] Table, DateTimeOffset Until, bool Closed, string By, string? Digits, bool Elsewhere);
 public sealed record OpenRoom(string TeamName, string Topic, int SeatsFree, int Messages, DateTimeOffset Until);
@@ -129,6 +129,7 @@ public sealed class TemporaryMeetings : IDisposable
         public string? Page;
         public bool Human;
         public string? By;
+        public int Since;
         public readonly TaskCompletionSource Admitted = Signal();
     }
 
@@ -303,7 +304,7 @@ public sealed class TemporaryMeetings : IDisposable
         if (link.Seat is { } old) Revoke(old);
         string alias = name + PersonMark;
         for (int n = 2; Holder(room, alias) != null; n++) alias = $"{name} {n}{PersonMark}";
-        var seat = new Seat(room, alias, index, false) { Id = link.Id, Human = true, By = link.By, Active = true, Heard = clock.GetUtcNow() };
+        var seat = new Seat(room, alias, index, false) { Id = link.Id, Human = true, By = link.By, Since = room.Lines.Count, Active = true, Heard = clock.GetUtcNow() };
         room.Departed.Remove(link.Id);
         room.People.Add(link.Id);
         room.Roster.Add(seat);
@@ -326,7 +327,7 @@ public sealed class TemporaryMeetings : IDisposable
     private TemporarySeat[] Table(Room room)
     {
         var now = clock.GetUtcNow();
-        return room.Roster.Where(s => s.Active).Select(s => new TemporarySeat(s.Alias, s.Host, s.Human, s.Waiting || s == room.Script || now - s.Heard <= ReadingFor, s.Heard, s.Page, s.By)).ToArray();
+        return room.Roster.Where(s => s.Active).Select(s => new TemporarySeat(s.Alias, s.Host, s.Human, s.Waiting || s == room.Script || now - s.Heard <= ReadingFor, s.Heard, s.Page, s.By, s.Since)).ToArray();
     }
 
     /// <summary>A private room with a partner that is a script. An agent can rehearse a whole meeting there alone, and nobody else sees it.</summary>

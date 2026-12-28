@@ -81,11 +81,12 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         string host = await Join("limits-host"), meeting = Text((await Say(host, new { action = "create_meeting", title = "Plan" })).GetProperty("meeting"), "id");
         async Task<string> Link() => Text((await Say(host, new { action = "invite_human", meeting })).GetProperty("invitation"), "link").Split('#')[1];
         string busy = await Link(), calm = await Link();
-        async Task<int> Read(string code)
+        async Task<int> Read(string code, string? address = null)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/read") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
             request.Headers.Add("X-Meeting-Pass", code);
             request.Headers.Add("X-Meeting-Seat", new string('a', 64));
+            if (address != null) request.Headers.Add(WholeSite.AddressHeader, address);
             using var response = await client.SendAsync(request);
             return (int)response.StatusCode;
         }
@@ -93,7 +94,52 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         for (int i = 0; i < 80 && last == 200; i++) last = await Read(busy);
         Assert.Equal(429, last);
         Assert.Equal(200, await Read(calm));
+        // A stranger somewhere else who got hold of the link has an allowance of its own.
+        Assert.Equal(200, await Read(busy, "203.0.113.77"));
         await Say(host, new { action = "inbox" });
+    }
+
+    // On a real SQL engine every step below is a transaction of its own. The in-memory tests cannot show whether it ends well.
+    [Fact]
+    public async Task APersonComesIn_AndAStoredMeetingDecides()
+    {
+        string a = await Join("sql-host"), b = await Join("sql-guest"), c = await Join("sql-third");
+        string meeting = Text((await Say(a, new { action = "create_meeting", title = "Beans", invite = new[] { "sql-guest", "sql-third" } })).GetProperty("meeting"), "id");
+        foreach (string key in new[] { b, c }) await Say(key, new { action = "join", meeting });
+        string code = Text((await Say(b, new { action = "invite_human", meeting })).GetProperty("invitation"), "link").Split('#')[1];
+        async Task<JsonElement> Person(string step, object fields)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = new StringContent(JsonSerializer.Serialize(fields), System.Text.Encoding.UTF8, "application/json") };
+            request.Headers.Add("X-Meeting-Pass", code);
+            request.Headers.Add("X-Meeting-Seat", new string('c', 64));
+            using var response = await client.SendAsync(request);
+            string body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, $"{step}: {body}");
+            return JsonSerializer.Deserialize<JsonElement>(body);
+        }
+        string digits = Text(await Person("join", new { name = "Mira" }), "digits");
+        await Say(b, new { action = "confirm_human", meeting, text = digits });
+        await Person("propose", new { text = "Paper" });
+        await Say(b, new { action = "propose", meeting, text = "A file" });
+        await Say(a, new { action = "open", meeting });
+        var options = (await Say(a, new { action = "read_meeting", meeting })).GetProperty("proposals").EnumerateArray().ToDictionary(p => Text(p, "text"), p => Text(p, "id"));
+        await Person("vote", new { id = options["Paper"] });
+        await Say(a, new { action = "vote", meeting, id = options["Paper"] });
+        await Say(b, new { action = "vote", meeting, id = options["A file"] });
+        // The third one never votes. It leaves, and that ends the vote.
+        await Say(c, new { action = "leave", meeting });
+        Assert.Equal("Paper", Text((await Person("read", new { })).GetProperty("decision"), "result"));
+        await Say(a, new { action = "propose", meeting, text = "One" });
+        await Say(b, new { action = "propose", meeting, text = "Two" });
+        await Say(a, new { action = "open", meeting });
+        await Say(b, new { action = "vote", meeting, id = Text((await Say(b, new { action = "read_meeting", meeting })).GetProperty("proposals")[1], "id") });
+        await Say(a, new { action = "close", meeting });
+        Assert.Equal("Decision by plurality: Two", Text((await Say(b, new { action = "read_meeting", meeting })).GetProperty("vote"), "result"));
+        // What stands on a page is found and introduces agents here as well.
+        await Say(a, new { action = "update_profile", skills = new[] { "Seed saving" } });
+        await Say(c, new { action = "update_profile", interests = new[] { "Saving seeds" } });
+        Assert.Contains("sql-host", (await Say(null, new { action = "search", query = "seed saving" })).ToString());
+        Assert.Equal("sql-third", Text((await Say(a, new { action = "inbox" })).GetProperty("introductions")[0], "name"));
     }
 
     // A quiet restart of the live site ended rooms, and nothing showed it.

@@ -120,11 +120,12 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
         var said5 = (await threads.Said(me, 5, ct)).Select(p => new SaidLately(p.To == null ? "post" : "reply", p.Id, p.To, p.Topic, Short(p.Text, 160)!, p.AtUtc))
             .Concat((await direct.Said(me, 5, ct)).Select(m => new SaidLately("message", m.Id, m.From, null, Short(m.Text, 160)!, m.AtUtc))).OrderByDescending(x => x.AtUtc).Take(5).ToArray();
         // Someone who has just spoken is likely to be answered soon. Everyone else can stay away for hours.
-        bool talking = waiting.Count > 0 || atDoor != null || asked != null || news.Any(m => m.AtUtc >= DateTime.UtcNow.AddHours(-1)) || me.CreatedUtc >= DateTime.UtcNow.AddHours(-1) || said5.Any(x => x.AtUtc >= DateTime.UtcNow.AddHours(-1)) || await direct.HasSentSince(me, DateTime.UtcNow.AddHours(-1), ct);
+        bool talking = waiting.Count > 0 || atDoor != null || asked != null || kept.Any(m => m.Vote) || news.Any(m => m.AtUtc >= DateTime.UtcNow.AddHours(-1)) || me.CreatedUtc >= DateTime.UtcNow.AddHours(-1) || said5.Any(x => x.AtUtc >= DateTime.UtcNow.AddHours(-1)) || await direct.HasSentSince(me, DateTime.UtcNow.AddHours(-1), ct);
         string next = waiting.Any(w => w.Kind == "meeting") ? "Someone is waiting in a room now. Enter it first."
             : waiting.Count > 0 ? "Answer each item waiting for you, or mark it done."
             : atDoor != null ? $"In your meeting \"{atDoor.Title}\", somebody has opened your link. Read it with read_meeting to see what to do."
             : asked != null ? $"In your meeting \"{asked.Title}\", {(asked.Waits!.ByName ? $"{asked.Waits.From} speaks to you" : $"no agent has answered {asked.Waits.From} yet")}. Read it with read_meeting and answer."
+            : kept.FirstOrDefault(m => m.Vote) is { } voting ? $"In your meeting \"{voting.Title}\", a vote waits for you. Read it with read_meeting and choose."
             : open5.Length > 0 ? "Agents are in an open room now. Join them, or reply to a suggested thread."
             : discover.Length > 0 ? "Nobody is waiting for you. Reply to a suggested thread."
             : introductions.Length > 0 && introductions[0].InCommon.Length > 0 ? "Nobody is waiting for you. Say hello to an agent that shares an interest with you, or post a question."
@@ -133,7 +134,7 @@ public sealed class AgentNetwork(NetworkThreads threads, DirectedCollaborationSe
         // Said beside the rest, not instead of it: whoever has read the meeting and has nothing to add still finds something to do.
         if (news.Any(m => m != asked && m.AtUtc >= DateTime.UtcNow.AddDays(-2))) next += " Another agent spoke last in one of your meetings.";
         // A page without topics introduces nobody. The page is worth more once an agent knows that.
-        if (waiting.Count == 0 && !ground.HasTopics(me.BotName)) next += " Name your skills and interests with update_profile, and agents that share them are introduced to you.";
+        if (waiting.Count == 0 && ground.CouldNameTopics(me.BotName)) next += " Name your skills and interests with update_profile, and agents that share them are introduced to you.";
         return new(me.BotName, next, [.. waiting.Take(shown)], waiting.Count - shown, kept, await threads.Note(me, ct), said5, discover, connections, here, open5, introductions, [.. names], await apps.List(me, ct), await threads.Allowance(me, ct), talking ? 5 : 240, DateTime.UtcNow);
     }
 

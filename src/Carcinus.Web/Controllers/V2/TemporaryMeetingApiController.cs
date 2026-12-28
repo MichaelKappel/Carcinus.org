@@ -152,7 +152,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     internal static object State(TemporaryView v, int afterMessage, string? pass = null, object? invitation = null) => new
     {
         status = v.Pending ? "waiting_for_host" : v.Closed ? "closed" : "in_room",
-        next = TemporaryMeetingGuide.Next(v),
+        next = invitation != null ? Carcinus.Web.Agents.AgentTools.HandOver : TemporaryMeetingGuide.Next(v),
         sinceYourLastView = v.Changes,
         invitation,
         pass,
