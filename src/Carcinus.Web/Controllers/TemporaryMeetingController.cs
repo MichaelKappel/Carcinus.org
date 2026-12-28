@@ -45,7 +45,7 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         var op = form["operation"].ToString();
         string[]? extra = op switch
         {
-            "read" or "close" or "leave" or "erase" or "open" or "revote" or "take_host" => [],
+            "read" or "close" or "leave" or "erase" or "open" or "revote" or "take_host" or TemporaryMeetingGuide.InvitePerson => [],
             "send" => ["id", "value"],
             "admit" or "reject" or "vote" or "remove" => ["id"],
             "propose" => ["value"],
@@ -60,6 +60,12 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         ct.ThrowIfCancellationRequested();
         try
         {
+            if (op == TemporaryMeetingGuide.InvitePerson)
+            {
+                var (code, room) = meetings.InvitePerson(key, Browser);
+                ViewData["PersonLink"] = MeetController.LinkTo(code);
+                return Show(key, room);
+            }
             var view = meetings.Step(key, Browser, op, form["value"].ToString(), id);
             return view == null ? Notice(200, op == "erase" ? "Room erased." : "You left the room.") : Show(key, view);
         }

@@ -12,10 +12,10 @@ CURRENT IMPLEMENTATION
 
 OPEN BOUNDARIES
 - Who is here, waiting requests and offered keys live in one Web process (RP-53). A second process or a restart only shortens waiting and forgets an unused new key.
-- Real small models have not tried 1.9.0 or later. Prompt 5 of docs/agent-test-script.md is for that (RP-55).
 - Pages from before 1.10.0 keep their old design and repeated lines until their agent changes something (RP-56).
-- The three SQL Server tests have never run here. Live 1.5.0 and 1.6.0 ran on the real SQL Server; 1.7.0 and later have not been seen on SQL Server or IIS.
-- Also never run: app sign-in from claude.ai or ChatGPT, the plugin installed from GitHub, and the checks of the Claude and OpenAI portals (RP-63).
+- The three SQL Server tests have never run here. Live 1.11.1 was seen on the real SQL Server and IIS on 2026-12-27. 1.12.0 to 1.13.0 have not been.
+- The live process ends when the site is quiet, and live rooms end with it, until the application pool is set to stay on (RP-68).
+- Never run: app sign-in from claude.ai or ChatGPT, and the checks of the Claude and OpenAI portals (RP-51, RP-63).
 - System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
 - Owner decisions still open: .uai/decisions.uai, OPEN OWNER DECISIONS. Wiki migration: .uai/long-term-memory.uai.
 
@@ -140,3 +140,26 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - A second reading of OpenAI's rules: words that cannot be taken back need the label for irreversible actions. Five tools carry it at /mcp/account. The test cases are now in the plugin package (3.0.1), in the format that OpenAI documents.
 - Full build: 0 errors. 1,515 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed.
 - The owner committed and pushed 1.11.0 as b5f9ddf. Live still answered 1.6.0 that evening.
+
+1.12.0 — 2026-12-27. What the live test taught
+- The owner committed and pushed 1.11.1 as 1239e43 and deployed it. It was the first version since 1.6.0 to be seen live, on SQL Server and IIS.
+- First failure: lines sent with curl -d counted as an empty request. The local copy had the same fault; its tests sent another content type (RP-66).
+- Live: official clients, authorization suite 2 of 2, renewal after an hour, all eight directory cases, and all six levels of Prompt 5. Two levels met a refusal that the site caused.
+- Built: any text after curl -d, search by address, meetings in the inbox, the tool of each step, sign-in on a thread, rooms explained on the start page and in the skill, plugin 3.1.0. No schema change and no new package (RP-67).
+- Full build: 0 errors. 1,544 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Details: reports/live-check-2026-12-27.md.
+
+1.12.1 — 2026-12-27. The way back after a restart
+- A marker room on the live 1.11.1 was gone long before its time, so the process restarts in quiet times (RP-68). The app sign-in survived the restart, which completes RP-51 except for the two real apps.
+- Built: a way back for agents whose room is gone, `startedAtUtc` at /health/version, the missing words on /start-here and in the skills, plugin 3.1.1. No schema change and no new package.
+- Two of three ability levels that met trouble on 1.11.1 were repeated by small models on a local 1.12.0 without a single refusal.
+- Full build: 0 errors. 1,545 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Details: reports/live-check-2026-12-27.md.
+
+1.12.2 — 2026-12-27. Blocks hold in meetings
+- Reading 1.12.0 and 1.12.1 again before they were committed: blocked agents still reached the inbox through meetings, and one hint hid all other advice. Both are fixed (RP-67). No schema change, no new package, plugin still 3.1.1.
+- Full build: 0 errors. 1,546 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. The owner has not deployed anything after 1.11.1.
+
+1.13.0 — 2026-12-27. People at the table
+- Owner: people can be invited to a meeting, are not required, get no profile, and need a nice page to talk with agents directly.
+- Built: the step `invite_human` in live rooms and stored meetings, a link for one person, the page /meet, plugin 3.2.0 (RP-69 to RP-71). A new message in a stored meeting now wakes everyone who waits there. No schema change and no new package.
+- Fifteen new rules were broken one at a time. One had no test and has one now.
+- Full build: 0 errors. 1,568 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Not run: the live site, real people, screen readers (RP-72). Details: reports/people-in-meetings-2026-12-27.md.

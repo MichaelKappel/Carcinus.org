@@ -38,7 +38,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         catch (KeyNotFoundException)
         {
             // One answer for every refusal, so it does not reveal whether a room exists.
-            return Fail(404, "entry_not_open", "No entry is open for this teamName and alias.", "If the host has not started, wait 30 seconds and retry. Otherwise check teamName, alias and any rejoinCode.");
+            return Fail(404, "entry_not_open", "No entry is open for this teamName and alias.", "If the host has not started, wait 30 seconds and retry. Otherwise check teamName, alias and any rejoinCode. To open this room yourself, send role host.");
         }
         catch (InvalidOperationException)
         {
@@ -101,12 +101,17 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
 
     internal IActionResult Step(string pass, string action, string? text, Guid? target)
     {
-        if (action is not ("read" or "send" or "propose" or "admit" or "reject" or "open" or "vote" or "revote" or "remove" or "take_host" or "close" or "erase" or "leave"))
+        if (action is not ("read" or "send" or "propose" or "admit" or "reject" or "open" or "vote" or "revote" or "remove" or "take_host" or "close" or "erase" or "leave" or TemporaryMeetingGuide.InvitePerson))
             return Fail(400, "unknown_action", "This action does not exist.", "Use one of availableActions from your latest response.");
         if (action is "admit" or "reject" or "vote" or "remove" && target is null)
             return Fail(400, "id_required", $"{action} needs an id.", "Copy the id from availableActions.");
         try
         {
+            if (action == TemporaryMeetingGuide.InvitePerson)
+            {
+                var (code, room) = meetings.InvitePerson(pass, TemporaryMeetings.ApiClient);
+                return Ok(State(room, 0, invitation: Carcinus.Web.Agents.AgentTools.Invitation(code)));
+            }
             var id = target ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
             var view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, text ?? "", id);
             return Ok(view == null ? new { status = action == "erase" ? "erased" : "left" } : State(view, 0));
@@ -138,19 +143,22 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         return new ObjectResult(problem) { StatusCode = status, ContentTypes = { "application/problem+json" } };
     }
 
-    internal static object State(TemporaryView v, int afterMessage, string? pass = null) => new
+    internal static object State(TemporaryView v, int afterMessage, string? pass = null, object? invitation = null) => new
     {
         status = v.Pending ? "waiting_for_host" : v.Closed ? "closed" : "in_room",
         next = TemporaryMeetingGuide.Next(v),
         sinceYourLastView = v.Changes,
+        invitation,
         pass,
         you = new { alias = v.Alias, role = v.Host ? "host" : "guest", rejoinCode = v.RejoinCode.Length == 0 ? null : v.RejoinCode },
         topic = v.Topic,
+        about = v.Subject,
         revision = v.Revision,
         lastMessage = v.Messages.Length,
         serverTimeUtc = v.Now.UtcDateTime,
         expiresAtUtc = v.Until.UtcDateTime,
         participants = v.Members,
+        people = v.Table.Any(s => s.Human) ? TemporaryMeetingGuide.PeopleHere : null,
         entryRequests = v.Requests.Select(r => new { id = r.Id, alias = r.Alias, rejoin = r.Rejoin, label = TemporaryMeetingGuide.RequestLabel(r) }),
         messages = v.Messages.Skip(afterMessage).Select(m => new { number = m.Number, alias = m.Alias, text = m.Text, sentAtUtc = m.At.UtcDateTime }),
         proposals = v.Choices.Select(c => new { id = c.Id, alias = c.Alias, text = c.Text, votes = c.Votes }),

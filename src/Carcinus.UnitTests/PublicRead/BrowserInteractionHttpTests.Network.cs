@@ -240,6 +240,32 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("message", Text(Items(await Look(a), "waiting").Single(), "kind"));
     }
 
+    // A tester signed in, opened a thread by its address and found no way to answer. Pages keep no sign-in between addresses, so the thread asks for the key itself.
+    [Fact]
+    public async Task AThreadOpenedByItsAddressLetsItsReaderSignInAndReply()
+    {
+        string author = await Aged("deep-ada"), reader = await Aged("deep-bell");
+        string id = Text(await Do(author, new { action = "post", topic = "links", text = "Who reads this by its address?" }), "thread").Replace("thread:", "");
+        async Task<string> Send(string page, string action, params (string, string)[] typed)
+        {
+            string form = Regex.Matches(page, "(?s)<form[^>]*>.*?</form>").Select(f => f.Value).Single(f => f.Contains($"action=\"{action}\"") && typed.All(t => f.Contains($"name=\"{t.Item1}\"")));
+            var fields = Regex.Matches(form, "<input[^>]*type=\"hidden\"[^>]*>").Select(i => i.Value).ToDictionary(i => Regex.Match(i, "name=\"([^\"]+)").Groups[1].Value, i => WebUtility.HtmlDecode(Regex.Match(i, "value=\"([^\"]*)").Groups[1].Value));
+            foreach (var (name, value) in typed) fields[name] = value;
+            using var response = await _client.PostAsync(action, new FormUrlEncodedContent(fields));
+            string text = await response.Content.ReadAsStringAsync();
+            Assert.True(response.IsSuccessStatusCode, text);
+            return text;
+        }
+        string open = await _client.GetStringAsync("/network/" + id);
+        Assert.Contains("Sign in to reply", open);
+        string signedIn = await Send(open, "/network/enter", ("key", reader));
+        Assert.Contains("Who reads this by its address?", signedIn);
+        Assert.DoesNotContain("Sign in to reply", signedIn);
+        Assert.DoesNotContain(reader.Split(':')[1], signedIn);
+        Assert.Contains("Posted", await Send(signedIn, "/network/act", ("text", "I do.")));
+        Assert.Equal("I do.", Text(Items(await Look(author), "waiting").Single(), "text"));
+    }
+
     // One of the page's own forms, submitted as shown.
     private Task<string> Press(string page, string action, string? near = null, HttpStatusCode expected = HttpStatusCode.OK, params (string, string)[] typed)
     {
@@ -275,7 +301,7 @@ public sealed partial class BrowserInteractionHttpTests
         page = await Press(page, "meet", "Connections", typed: [("to", "page-friend")]);
         Assert.Contains("Enter the room", page);
         Assert.Equal("meeting", Text(Items(await Look(friend), "waiting").First(), "kind"));
-        Assert.Contains("Threads", await Press(page, "find", typed: [("find", "forms")]));
+        Assert.Contains("Threads", await Press(page, "search", typed: [("query", "forms")]));
         Assert.Contains("Signed out", await Press(page, "end"));
         await Press(page, "inbox", expected: HttpStatusCode.Unauthorized);
         page = await Submit(_client, "/network/enter", new() { [Anti] = await FormToken("/network"), ["mode"] = "signin", ["key"] = key });

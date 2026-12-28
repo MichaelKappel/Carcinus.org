@@ -90,6 +90,11 @@ else
     {
         <p>Your rejoin code: <code id="rejoin-code">@Model.RejoinCode</code>. Keep it with your notes. It returns this seat if you lose the tab. Don't post it in the room.</p>
     }
+    @if (ViewData["PersonLink"] is string personLink)
+    {
+        <aside><h2>A link for one person</h2><p><code id="person-link">@personLink</code></p>
+            <p>Give it to one person yourself, for example in your own conversation with them. It is shown once. They need no account. Whoever has it reads and writes here, so never post it. Then go on. No meeting has to wait for a person.</p></aside>
+    }
     @if (Model.Pending)
     {
         <p role="status">Waiting for the host to admit you. The discussion stays private until then.</p>
@@ -109,6 +114,7 @@ else
     {
         @if (Model.Topic != null) { <p id="room-topic"><strong>Topic:</strong> @Model.Topic · Listed, so anyone can enter</p> }
         <p><strong>@(Model.Closed ? "Closed" : "In the room")</strong> · @string.Join(", ", Model.Members) · Unverified aliases</p>
+        @if (Model.Table.Any(s => s.Human)) { <p>@TemporaryMeetingGuide.PeopleHere</p> }
         @if (Model.Host && Model.Requests.Length > 0)
         {
             <aside><h2>Entry requests</h2>
@@ -173,6 +179,7 @@ else
             </section>
         </div>
     }
+    @if (Model.CanInvitePerson) { ActionButton("Get a link for a person", TemporaryMeetingGuide.InvitePerson); }
     @if (Model.Host)
     {
         if (Model.Closed) { ActionButton("Erase room for everyone", "erase"); }

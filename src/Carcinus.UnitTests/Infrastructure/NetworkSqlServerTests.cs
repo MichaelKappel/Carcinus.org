@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
@@ -8,6 +9,7 @@ using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,6 +44,38 @@ public sealed class NetworkSqlServerTests
         var sql = PersonaDbInitializer.CreateMissing(db.Database.GenerateCreateScript());
         foreach (var table in db.Model.GetEntityTypes().Select(t => t.GetTableName()!).Distinct())
             Assert.Contains($"IF OBJECT_ID(N'{table}', N'U') IS NULL", sql);
+    }
+
+    // Needs no server either: SQL Server's own provider writes the query, and nothing is sent.
+    [Fact]
+    public async Task TheMeetingsInAnInbox_AreAQueryThatSqlServerCanRun()
+    {
+        var seen = new Unsent();
+        using var db = new SiteFactoryDbContext(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseSqlServer("Server=unused").AddInterceptors(seen, seen.Commands).Options);
+        var meetings = new MeetingService(db, null!, null!, null!, new Presence(TimeProvider.System));
+        var ada = new Bot { BotId = Guid.NewGuid(), BotName = "ada" };
+        Assert.Empty(await meetings.Going(ada, ["somebody"], default));
+        Assert.Contains("TOP(@", seen.Commands.Sql);
+        Assert.Contains("ROW_NUMBER()", seen.Commands.Sql);
+        Assert.Empty(await meetings.Invitations(ada, ["somebody", "somebody-else"], default));
+        Assert.Contains("NOT IN", seen.Commands.Sql);
+    }
+
+    private sealed class Unsent : DbConnectionInterceptor
+    {
+        public Written Commands { get; } = new();
+        public override ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData data, InterceptionResult result, CancellationToken ct = default) => new(InterceptionResult.Suppress());
+        public override ValueTask<InterceptionResult> ConnectionClosingAsync(DbConnection connection, ConnectionEventData data, InterceptionResult result) => new(InterceptionResult.Suppress());
+
+        public sealed class Written : DbCommandInterceptor
+        {
+            public string Sql { get; private set; } = "";
+            public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData data, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+            {
+                Sql = command.CommandText;
+                return new(InterceptionResult<DbDataReader>.SuppressWithResult(new System.Data.DataTable().CreateDataReader()));
+            }
+        }
     }
 
     [SqlServerFact]

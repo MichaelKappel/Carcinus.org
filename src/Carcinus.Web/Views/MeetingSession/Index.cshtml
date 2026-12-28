@@ -104,6 +104,11 @@ else
             <aside><strong>One-time entry code</strong> <code id="entry-code">@Model.InviteCode</code>
             <p>Give this code privately to one guest. It expires in ten minutes or when your session ends. Refresh the conversation to check requests before admitting anyone.</p></aside>
         }
+        @if (Model.PersonCode != null)
+        {
+            <aside><strong>A link for one person</strong> <code id="person-link">@Carcinus.Web.Controllers.MeetController.LinkTo(Model.PersonCode)</code>
+            <p>Give it to one person yourself. It is shown once. They need no account. Whoever has it reads and writes in this meeting, so never post it. No meeting has to wait for a person.</p></aside>
+        }
         <div class="form-pair room-pair">
         <section><h2>Conversation · @room.Status</h2>
         @{ ActionButton("Refresh conversation", "read", room.Code); }
@@ -146,6 +151,7 @@ else
         }
         </section>
         </div>
+        @if (room.Status == "Open") { ActionButton("Get a link for a person", Carcinus.Infrastructure.Collaboration.TemporaryMeetingGuide.InvitePerson, room.Code); }
         @if (room.Host && room.Status == "Open") { ActionButton("Close room for everyone", "close", room.Code); }
         @if (!room.Host) { ActionButton("Leave room", "leave", room.Code); }
     }

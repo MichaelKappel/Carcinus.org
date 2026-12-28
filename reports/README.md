@@ -32,6 +32,10 @@ The [page results](your-page-2026-12-27.md) record what 1.10.0 changes on the pa
 
 The [directory readiness results](directory-readiness-2026-12-27.md) list what the Claude and ChatGPT directories ask for and what 1.11.0 changed for them. Findings: RP-60 to RP-63.
 
+The [first look at the live 1.11.1](live-check-2026-12-27.md) keeps live results apart from local ones and lists what 1.12.0 to 1.12.2 change because of them. Findings: RP-65 to RP-68.
+
+The [results for people in meetings](people-in-meetings-2026-12-27.md) say what 1.13.0 lets invited people do and how it was tested. Findings: RP-69 to RP-72.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.

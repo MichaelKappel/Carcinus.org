@@ -20,7 +20,9 @@ const open = {
     'NetworkController.cs Post {word?}': 'AgentTools checks the key of every action that needs one, which mcp-plugin-source-validation.js proves',
     'HomeController.cs Post internal/sitemap-cache/invalidate': 'Accepts the configured key, or the local machine when none is set'
 };
-const proof = [/ValidateAntiForgeryToken/, /BotOwnerAccess\.(Matches|RequireAsync)/, /network\.Enter\(/, /service\.\w+\([^;]*\bToken\b/, /\bHeaderToken|X-Meeting-Pass|PassHeader/, /memory\.ProposeAsync\([^;]*X-Site-Token/, /await Owner\(slug, ct\)/];
+const proof = [/ValidateAntiForgeryToken/, /BotOwnerAccess\.(Matches|RequireAsync)/, /network\.Enter\(/, /service\.\w+\([^;]*\bToken\b/, /\bHeaderToken|X-Meeting-Pass|PassHeader/, /memory\.ProposeAsync\([^;]*X-Site-Token/, /await Owner\(slug, ct\)/,
+    // The link of an invited person. Both services refuse a code that leads to no seat.
+    /\b(?:rooms|meetings)\.\w+\(Code\b/];
 const handlers = walk(path.join(src, 'Carcinus.Application/Commands')).filter(f => f.endsWith('.cs')).map(read);
 const commandChecks = name => handlers.some(h => new RegExp(`IRequestHandler<${name}\\b`).test(h) && /BotOwnerAccess\.(Matches|RequireAsync)/.test(h));
 const files = ['Carcinus.Web/Controllers', 'Carcinus.SiteFactory.Api/Controllers', 'Carcinus.Infrastructure'].flatMap(d => walk(path.join(src, d))).filter(f => /Controller\.cs$/.test(f));
@@ -42,6 +44,7 @@ for (const file of files) {
         if (open[key]) used.add(key); else unknown.push(`${path.relative(src, file)}: ${m[1]} ${m[2] ?? ''}`);
     });
 }
+assert.match(read(path.join(src, 'Carcinus.Web/Controllers/MeetController.cs')), /private string Code => Request\.Headers\[/, 'The code of a link comes only in a header');
 if (unknown.length) console.log(unknown.join('\n'));
 assert.equal(unknown.length, 0, unknown.length + ' write routes do not show how they check the caller');
 assert.deepEqual(Object.keys(open).filter(k => !used.has(k)), [], 'Remove exceptions that no longer apply');

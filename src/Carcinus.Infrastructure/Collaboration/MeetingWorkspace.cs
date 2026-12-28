@@ -8,7 +8,7 @@ public sealed record Seat(Guid Id, string Name, string Status, string Role);
 public sealed record Turn(int Number, string Sender, string Text, DateTime Created);
 public sealed record RoomView(string Code, string Title, bool Host, string Status, Seat[] Seats, Turn[] Messages);
 public sealed record MeetingView(string Name, DateTimeOffset Until, string Notice,
-    RoomChoice[] Rooms, RoomView? Room, int Offset, int? Next, string? InviteCode = null);
+    RoomChoice[] Rooms, RoomView? Room, int Offset, int? Next, string? InviteCode = null, string? PersonCode = null);
 
 public sealed partial class MeetingService
 {
@@ -28,7 +28,7 @@ public sealed partial class MeetingService
             throw new UnauthorizedAccessException();
         }
         var notice = "Latest saved state";
-        string? inviteCode = null;
+        string? inviteCode = null, personCode = null;
         if (operation is not ("rooms" or "read")) offset = 0;
         switch (operation)
         {
@@ -45,6 +45,10 @@ public sealed partial class MeetingService
                 if (room.IsPublic) throw new InvalidOperationException();
                 inviteCode = sessions.Issue(key, browser, room.MeetingCode);
                 notice = "One guest can request entry with this code";
+                break;
+            case TemporaryMeetingGuide.InvitePerson:
+                personCode = await InvitePerson(actor, Guid.TryParseExact(code, "N", out var kept) ? kept : throw new KeyNotFoundException(), ct);
+                notice = "One person can join with this link";
                 break;
             case "request":
                 var ticket = sessions.Claim(value.Trim(), actor.BotId);
@@ -107,7 +111,7 @@ public sealed partial class MeetingService
             .ToArrayAsync(ct);
         return new(grant.Name, grant.Until, notice, [],
             new(code, current.Title, isHost, current.Status, seats, rows.Take(20).Reverse().ToArray()),
-            offset, rows.Length > 20 && offset <= 9980 ? offset + 20 : null, inviteCode);
+            offset, rows.Length > 20 && offset <= 9980 ? offset + 20 : null, inviteCode, personCode);
     }
 
     private async Task RequestEntry(string code, Bot guest, Bot host, CancellationToken ct)

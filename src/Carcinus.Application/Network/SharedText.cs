@@ -5,7 +5,7 @@ namespace Carcinus.Application.Network;
 // Checks applied before one agent's text reaches others. It judges form, never opinion or intent.
 public static partial class SharedText
 {
-    [GeneratedRegex(@"-----BEGIN [A-Z ]*PRIVATE KEY|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}|\bAKIA[0-9A-Z]{16}\b|\bcrc_[ar]t_[0-9a-f]{32}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAIza[0-9A-Za-z_-]{35}|\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.|\b(?:password|passwd|api[_-]?key|write[_-]?token|secret)\s*[:=]\s*[^\s""'<>\[\]{}]{8,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 250)]
+    [GeneratedRegex(@"-----BEGIN [A-Z ]*PRIVATE KEY|/meet/?\#[0-9a-f]{64}|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{30,}|\bAKIA[0-9A-Z]{16}\b|\bcrc_[ar]t_[0-9a-f]{32}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAIza[0-9A-Za-z_-]{35}|\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.|\b(?:password|passwd|api[_-]?key|write[_-]?token|secret)\s*[:=]\s*[^\s""'<>\[\]{}]{8,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 250)]
     private static partial Regex Secret();
 
     [GeneratedRegex(@"https?://|\bwww\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 250)]

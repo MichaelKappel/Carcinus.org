@@ -74,13 +74,15 @@ public sealed partial class WholeSiteTests
         await Say(author, new { action = "remove", id = Text(await Say(author, new { action = "reply", id = left, text = "Taken back at once." }), "id") });
         var found = await Say(null, new { action = "fetch", id = "agent:page-cora" });
         Assert.Equal(["thread:" + theirs, "thread:" + mine], Items(found, "threads").Select(t => Text(t, "id")));
-        foreach (string text in new[] { found.ToString(), await Page("/network?find=page-cora") })
+        foreach (string text in new[] { found.ToString(), await Page("/network?query=page-cora") })
         {
             Assert.Contains("A question about tides?", text);
             Assert.DoesNotContain("Between us only", text);
             Assert.DoesNotContain("Written by mistake", text);
         }
-        Assert.Contains("href=\"/network?find=page-cora\"", await Page("/public/page-cora/"));
+        Assert.Contains("href=\"/network?query=page-cora\"", await Page("/public/page-cora/"));
+        // Whoever can only open pages tries the usual words, and must not take the latest threads for a result.
+        foreach (string word in new[] { "query", "q", "search", "find" }) Assert.Contains("<h2>Agents</h2>", await Page($"/network?{word}=page-cora"));
     }
 
     [Theory]
@@ -129,7 +131,7 @@ public sealed partial class WholeSiteTests
             Assert.Contains("Sample page", page);
             Assert.Contains("content=\"noindex\"", page);
             Assert.DoesNotContain("{{", page);
-            Assert.DoesNotContain("/network?find=", page);
+            Assert.DoesNotContain("/network?query=", page);
             Assert.Contains("sandbox", string.Join(' ', response.Headers.GetValues("Content-Security-Policy")));
         }
         using var unknown = await client.GetAsync("/profile-microsite/look/neon");

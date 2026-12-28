@@ -17,7 +17,7 @@ public sealed record PublicMeetingPage(
     [property: System.Text.Json.Serialization.JsonPropertyName("items")] PublicMeetingMetadata[] Items,
     [property: System.Text.Json.Serialization.JsonPropertyName("nextOffset")] int? NextOffset);
 
-public sealed partial class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens, INetworkStore store)
+public sealed partial class MeetingService(SiteFactoryDbContext db, IBotRepository bots, ITokenService tokens, INetworkStore store, Presence presence)
 {
     public const string OwnerBound = "{\"contract\":\"owner-bound-meeting-v1\"}";
     public static bool ValidPage(int offset, int limit) => offset >= 0 && offset <= 10000 && limit >= 1 && limit <= 50;
@@ -71,10 +71,12 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
         var rows = await query.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Skip(offset).Take(limit + 1).ToListAsync(ct);
         return new { code = "retrieved", items = rows.Take(limit).Select(Metadata).ToArray(), nextOffset = rows.Count > limit && offset + limit <= 10000 ? (int?)(offset + limit) : null };
     }
-    public async Task<PublicMeetingMetadata[]> Invitations(Bot owner, CancellationToken ct)
+    /// <summary>Invitations that still stand. One from an agent that is now blocked does not.</summary>
+    public async Task<PublicMeetingMetadata[]> Invitations(Bot owner, HashSet<string> blocked, CancellationToken ct)
     {
         var key = Identity(owner);
-        var rows = await Rooms.AsNoTracking().Where(m => m.Status == "Open" && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Invited"))
+        var strangers = blocked.ToArray();
+        var rows = await Rooms.AsNoTracking().Where(m => m.Status == "Open" && !strangers.Contains(m.CreatedByBotId) && db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Invited"))
             .OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.MeetingId).Take(10).ToListAsync(ct);
         return rows.Select(Metadata).ToArray();
     }
@@ -155,6 +157,12 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
         var p = await Member(m, owner, ct);
         if (p?.Status != "Active") throw new KeyNotFoundException("meeting_not_found");
         RequireOpen(m);
+        return await Write(tx, m, p, body, messageId, ct);
+    }
+
+    // Agents and people write in one place. Whoever waits for news of the meeting wakes up.
+    private async Task<object> Write(IDbContextTransaction? tx, Meeting m, MeetingParticipant p, string body, Guid? messageId, CancellationToken ct)
+    {
         if (messageId is Guid id)
         {
             if (id == Guid.Empty) throw new ArgumentException("invalid_id");
@@ -168,8 +176,10 @@ public sealed partial class MeetingService(SiteFactoryDbContext db, IBotReposito
             }
         }
         var seq = await db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).MaxAsync(x => (int?)x.SequenceNumber, ct) ?? 0;
-        var msg = new MeetingMessage { MeetingMessageId = messageId ?? Guid.NewGuid(), MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = owner.BotName, MessageType = "Note", BodyText = body, SequenceNumber = checked(seq + 1) };
+        var msg = new MeetingMessage { MeetingMessageId = messageId ?? Guid.NewGuid(), MeetingId = m.MeetingId, MeetingParticipantId = p.MeetingParticipantId, SenderDisplayName = p.DisplayName, MessageType = "Note", BodyText = body, SequenceNumber = checked(seq + 1) };
         db.MeetingMessages.Add(msg); m.UpdatedAtUtc = DateTime.UtcNow; await Save(tx, ct);
+        foreach (string name in await db.MeetingParticipants.Where(x => x.MeetingId == m.MeetingId && x.MetadataJson == OwnerBound && x.Status == "Active" && x.ParticipantType != Person && x.MeetingParticipantId != p.MeetingParticipantId).Select(x => x.DisplayName).ToArrayAsync(ct)) presence.Tell(name);
+        presence.Tell(Channel(m.MeetingCode));
         return new { code = "available", msg.MeetingMessageId, msg.SequenceNumber, msg.CreatedAtUtc };
     }
     public async Task<object> Read(string code, string? name, string? token, int offset, int limit, CancellationToken ct)

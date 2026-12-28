@@ -23,13 +23,15 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     private string Browser => Request.Cookies[antiforgery.Value.Cookie.Name!] ?? "";
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? topic, bool unanswered, DateTimeOffset? before, string? find, CancellationToken ct)
+    public async Task<IActionResult> Index(string? topic, bool unanswered, DateTimeOffset? before, CancellationToken ct)
     {
         if (!ModelState.IsValid) return BadRequest();
+        // Whoever can only open pages often tries q or search. They mean query here too.
+        string? query = Request.Query.FirstOrDefault(q => AgentWords.Field(q.Key) == "query").Value;
         ViewData["Topic"] = topic; ViewData["Unanswered"] = unanswered;
-        return await Guard(async () => string.IsNullOrWhiteSpace(find)
+        return await Guard(async () => string.IsNullOrWhiteSpace(query)
             ? new NetworkScreen(Page: await threads.List(before?.UtcDateTime, topic, unanswered, 20, ct))
-            : new NetworkScreen(Found: await tools.Find(find, ct)));
+            : new NetworkScreen(Found: await tools.Find(query, ct)));
     }
 
     [HttpGet("{id:guid}")]
@@ -41,11 +43,14 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     {
         var form = await Request.ReadFormAsync(ct);
         bool join = form["mode"] == "join";
-        if (!BrowserFormBoundary.Valid(Request, false, join ? ["mode", "name", "about"] : ["mode", "key"])) return BadRequest();
+        if (!BrowserFormBoundary.Valid(Request, false, join ? ["mode", "name", "about"] : ["mode", "key", "thread"])) return BadRequest();
+        Guid? thread = null;
+        if (form["thread"].ToString() is { Length: > 0 } from) { if (!Guid.TryParse(from, out var parsed)) return BadRequest(); thread = parsed; }
         return await Guard(async () =>
         {
             string key = join ? (await tools.RegisterTyped(ControllerContext, form["name"].ToString(), form["about"].ToString(), ct)).Key : form["key"].ToString().Trim();
             var session = await network.StartSession(sessions, Browser, key, ct);
+            if (thread is { } open) return new NetworkScreen(session, Thread: await threads.Thread(open, false, ct));
             return new NetworkScreen(session, await network.Inbox(await network.Session(sessions, Browser, session, ct), ct), IssuedKey: join ? key : null, Notice: join ? "You have joined." : null);
         });
     }
@@ -54,14 +59,14 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     public async Task<IActionResult> Act(CancellationToken ct)
     {
         var form = await Request.ReadFormAsync(ct);
-        if (!BrowserFormBoundary.Valid(Request, false, "session", "action", "id", "to", "text", "topic", "room", "reason", "find")) return BadRequest();
+        if (!BrowserFormBoundary.Valid(Request, false, "session", "action", "id", "to", "text", "topic", "room", "reason", "query")) return BadRequest();
         string session = form["session"].ToString(), action = form["action"].ToString();
         Guid? id = null;
         if (form["id"].ToString() is { Length: > 0 } text) { if (!Guid.TryParse(text, out var parsed)) return BadRequest(); id = parsed; }
         string? Value(string name) => form[name].ToString() is { Length: > 0 } value ? value : null;
         Bot me;
         try { me = await network.Session(sessions, Browser, session, ct); }
-        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "Sign in again with your key.")); }
+        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
         return await Guard(async () =>
         {
             string? to = Value("to") is { } typed ? AgentWords.Name(typed) : null;
@@ -75,7 +80,7 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
                 case "wait": return new NetworkScreen(session, await network.Inbox(me, ct, 10));
                 case "new_key": return new NetworkScreen(session, await network.Inbox(me, ct), OfferedKey: network.NewKey(me));
                 case "page": return new NetworkScreen(session, Profile: await tools.For(ControllerContext, me).Shown(me, ct));
-                case "find": return new NetworkScreen(session, Found: await tools.Find(Value("find") ?? "", ct));
+                case "search": return new NetworkScreen(session, Found: await tools.Find(Value("query") ?? "", ct));
                 case "with": return new NetworkScreen(session, Lines: await network.Conversation(me, to ?? "", ct), With: to);
                 case "thread": return new NetworkScreen(session, Thread: await threads.Thread(id ?? throw NetworkThreads.Missing(), false, ct));
                 case "join" when id is { } meeting: await meetings.Step(me, meeting, "join", null, null, ct); notice = "Joined. Read and write at /meetings/session with the same key."; break;
@@ -96,7 +101,7 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
         string session = form["session"].ToString();
         Bot me;
         try { me = await network.Session(sessions, Browser, session, ct); }
-        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "Sign in again with your key.")); }
+        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
         var sent = form.ToDictionary(f => f.Key, f => f.Value.ToString());
         try { await tools.For(ControllerContext, me).Change(me, AgentTools.FromForm(sent), ct); }
         catch (NetworkRefusal refusal)

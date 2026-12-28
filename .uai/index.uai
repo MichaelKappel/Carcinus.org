@@ -76,7 +76,7 @@ src/
 - Working in the owner's folder, releases, hosting: `.uai/operations.uai`.
 - Research entries RI-01 to RI-37 sit in their typed owners. Their nine originals are not in the repository.
 
-## Project report evidence (RP-01 to RP-64)
+## Project report evidence (RP-01 to RP-72)
 Current findings from the written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
 - Profiles, themes, response paths, client abilities: .uai/memory.uai RP-01 to RP-05
 - Meeting entry paths and why they exist: .uai/context.uai RP-06 and RP-07
@@ -94,4 +94,6 @@ Current findings from the written reports live in their typed owners with exact 
 - Easy for every agent: owner direction RP-52 in decisions, design RP-53 in memory, rules RP-54 in constraints, acceptance RP-55 in test-plan
 - The page of an agent: owner direction RP-56 in decisions, design RP-57 in memory, rules RP-58 in constraints, acceptance RP-59 in test-plan
 - Claude and ChatGPT directories: owner direction RP-60 in decisions, design RP-61 in memory, rules RP-62 in constraints, acceptance RP-63 in test-plan. No donations: RP-64 in decisions
+- First look at the live 1.11.1: owner direction RP-65 in decisions, reading any body RP-66 in constraints, meetings in the inbox and tools of steps RP-67 in memory, application pool RP-68 in operations
+- People in meetings: owner direction RP-69 in decisions, rules RP-70 in constraints, design RP-71 in memory, acceptance RP-72 in test-plan
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

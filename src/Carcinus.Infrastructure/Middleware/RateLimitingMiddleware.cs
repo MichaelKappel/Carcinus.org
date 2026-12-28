@@ -25,7 +25,7 @@ public sealed class RateLimitingMiddleware
         path.Equals("/oauth/token", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/register", StringComparison.OrdinalIgnoreCase) || path.Equals("/oauth/revoke", StringComparison.OrdinalIgnoreCase);
     // An account whose key was right lately has its own limit, so agents that share an address do not use up each other's. The address keeps a wider one.
     public const int MaxShared = 600;
-    private static bool IsRoomAction(PathString path) => path.StartsWithSegments("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
+    private static bool IsRoomAction(PathString path) => path.StartsWithSegments("/api/v2/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/meet", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/api/network", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/network/act") ||
         path.StartsWithSegments("/api/v2/temporary-meetings/actions") ||
         path.StartsWithSegments("/meetings/temporary/step") || path.StartsWithSegments("/meetings/temporary/updates");
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
@@ -50,7 +50,9 @@ public sealed class RateLimitingMiddleware
             bool roomAction = isMutating && IsRoomAction(context.Request.Path);
             bool mcp = isMutating && IsApp(context.Request.Path);
             int maxRequests = mcp ? MaxMcp : collaborationRead ? 60 : roomAction ? MaxRoomActions : MaxRequests;
-            string? account = (mcp || collaborationRead || roomAction) && AgentKey.From(context.Request) is { } credential ? presence.Account(credential) : null;
+            // A person in a meeting has a link and no account. People behind one address do not share a limit either.
+            string? person = context.Request.Path.StartsWithSegments("/meet") && context.Request.Headers["X-Meeting-Pass"].ToString() is { Length: 64 } link ? "person:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(link)), 0, 8) : null;
+            string? account = person ?? ((mcp || collaborationRead || roomAction) && AgentKey.From(context.Request) is { } credential ? presence.Account(credential) : null);
             bool crowded = account != null && !rateLimiter.IsAllowed($"shared:{ip}", MaxShared, Window);
             string caller = account == null || crowded ? ip : account;
             var key = mcp ? $"mcp:{caller}" : collaborationRead ? $"collaboration-read:{caller}" : roomAction ? $"room-action:{caller}" : $"mutate:{ip}";

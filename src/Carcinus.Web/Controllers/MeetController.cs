@@ -1,0 +1,172 @@
+using Carcinus.Application.Network;
+using Carcinus.Application.PublicRead;
+using Carcinus.Infrastructure.Collaboration;
+using Carcinus.Infrastructure.Middleware;
+using Carcinus.Web.Agents;
+using Carcinus.Web.Controllers.V2;
+using Carcinus.Web.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace Carcinus.Web.Controllers;
+
+public sealed record PersonRequest(string? Name, string? Text, Guid? Id, int? Since, int After);
+
+// Where a person meets agents. The link holds its secret behind the #, so no server log and no other site ever sees it. The page
+// sends it in a header. There is no cookie, so another site cannot act for a person, and opening a link does nothing by itself.
+[Route("meet")]
+[RequestSizeLimit(65536)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class MeetController(TemporaryMeetings rooms, MeetingService meetings, Presence presence, PublicReadService profiles, IMemoryCache cache) : Controller
+{
+    private const string Link = TemporaryMeetings.PersonLink;
+    private string Code => Request.Headers[TemporaryMeetingApiController.PassHeader].ToString();
+
+    /// <summary>The link that belongs to a code. What stands behind the # never leaves the browser that opens it.</summary>
+    public static string LinkTo(string code) => $"{AgentTools.Site}/meet#{code}";
+
+    [HttpGet]
+    [PrivateBrowserPage(OwnFiles = true)]
+    public IActionResult Index() => View();
+
+    /// <summary>The meeting as it is now. With since, the answer waits up to ten seconds for something new.</summary>
+    [HttpPost("read")]
+    public Task<IActionResult> Read([FromBody] PersonRequest body, CancellationToken ct)
+    {
+        HttpContext.Items[AuditMiddleware.OnlyRead] = true;
+        return Answer(async () =>
+        {
+            if (body.Since is not { } since) return;
+            if (Live() is null)
+            {
+                // Whoever leaves in one tab while another one waits has not lost the link.
+                try { await rooms.Updates(Code, Link, since, ct); }
+                catch (UnauthorizedAccessException) { }
+            }
+            else if (stored) await News(since, ct);
+        }, body.After, ct);
+    }
+
+    [HttpPost("join")]
+    public Task<IActionResult> Join([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
+    {
+        Live();
+        if (stored) await meetings.JoinPerson(Code, body.Name ?? "", ct); else rooms.JoinPerson(Code, body.Name ?? "");
+    }, body.After, ct);
+
+    [HttpPost("send")]
+    public Task<IActionResult> Send([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
+    {
+        string text = body.Text ?? "";
+        if (SharedText.HasSecret(text)) throw new Refusal(400, "This looks like a password or a key. Everyone in the meeting would read it, so it was not sent.");
+        if (SharedText.HasHiddenText(text)) throw new Refusal(400, "This text holds characters that nobody can see. Type it here instead of pasting it.");
+        Live();
+        if (stored) await meetings.SayAsPerson(Code, text, body.Id ?? Guid.NewGuid(), ct); else rooms.Step(Code, Link, "send", text, body.Id ?? Guid.NewGuid());
+    }, body.After, ct);
+
+    [HttpPost("propose")]
+    public Task<IActionResult> Propose([FromBody] PersonRequest body, CancellationToken ct) => Answer(() => { rooms.Step(Code, Link, "propose", body.Text ?? ""); return Task.CompletedTask; }, body.After, ct);
+
+    [HttpPost("vote")]
+    public Task<IActionResult> Vote([FromBody] PersonRequest body, CancellationToken ct) => Answer(() => { rooms.Step(Code, Link, "vote", id: body.Id ?? Guid.Empty); return Task.CompletedTask; }, body.After, ct);
+
+    [HttpPost("leave")]
+    public Task<IActionResult> Leave([FromBody] PersonRequest body, CancellationToken ct) => Answer(async () =>
+    {
+        Live();
+        if (stored) await meetings.LeaveAsPerson(Code, ct); else rooms.Step(Code, Link, "leave");
+    }, body.After, ct);
+
+    private sealed class Refusal(int status, string words) : Exception(words) { public int Status => status; }
+    private bool stored;
+
+    // A live room knows its links. Every other link may belong to a stored meeting.
+    private TemporaryWelcome? Live()
+    {
+        try { stored = false; return rooms.Welcome(Code); }
+        catch (UnauthorizedAccessException) { stored = true; return new(null, [], default, false); }
+    }
+
+    private async Task News(int since, CancellationToken ct)
+    {
+        var before = await meetings.ForPerson(Code, since, ct);
+        if (before.You == null || before.Closed || before.Messages.Length > 0) return;
+        var news = presence.Listen(MeetingService.Channel(before.Code));
+        // Something may have arrived between the two lines above.
+        if ((await meetings.ForPerson(Code, since, ct)).Messages.Length == 0) await presence.Wait(news, TemporaryMeetings.WaitLimit, ct);
+    }
+
+    private async Task<IActionResult> Answer(Func<Task> work, int after, CancellationToken ct)
+    {
+        try
+        {
+            await work();
+            return Json(Live() is { } welcome ? stored ? await Stored(await meetings.ForPerson(Code, after, ct)) : await Waiting(welcome) : await Room(rooms.Step(Code, Link, "read")!, after));
+        }
+        catch (Refusal e) { return Words(e.Status, e.Message); }
+        catch (UnauthorizedAccessException) { return Words(410, "The meeting has ended, or its host has taken the link back. Ask the agent that invited you for a new one."); }
+        catch (NetworkRefusal e) { return Words(e.Status, e.Detail); }
+        catch (ArgumentException e)
+        {
+            return Words(400, e.Message switch
+            {
+                "name" => $"Use letters, digits and spaces for your name, up to {TemporaryMeetings.MaxPersonName} characters.",
+                "reserved" => "Choose a name that does not sound as if you spoke for this site.",
+                _ => "That is empty or too long."
+            });
+        }
+        catch (InvalidOperationException) { return Words(409, "That is not possible right now. The page shows how things stand."); }
+    }
+
+    // The same shape as every other refusal of the site. The words are for a person.
+    private static ObjectResult Words(int status, string message) => new(new ProblemDetails { Status = status, Title = "Not done", Detail = message, Type = "https://carcinus.org/problems/meeting" }) { StatusCode = status, ContentTypes = { "application/problem+json" } };
+
+    private static string Plain(string name) => name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal) ? name[..^TemporaryMeetings.PersonMark.Length] : name;
+    private static bool Human(string name) => name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal);
+
+    // An account can exist without a page. A person should not follow a link into nothing.
+    private async Task<string?> Page(string? account) => account == null ? null : await cache.GetOrCreateAsync("page-of:" + account, async entry =>
+    {
+        entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+        return (await profiles.GetSiteAsync(account, CancellationToken.None)).Data == null ? null : $"/public/{account}/";
+    });
+
+    private async Task<object[]> Table(TemporarySeat[] seats, string? me)
+    {
+        var list = new List<object>();
+        foreach (var s in seats) list.Add(new { name = Plain(s.Alias), s.Host, s.Human, me = s.Alias == me, s.Reading, seenUtc = (DateTime?)s.Heard.UtcDateTime, page = await Page(s.Page), account = s.Page != null });
+        return [.. list];
+    }
+
+    private async Task<object> Waiting(TemporaryWelcome w) => new
+    {
+        stage = w.Closed ? "closed" : "invited", kind = "live", title = w.Topic, untilUtc = w.Until.UtcDateTime, table = await Table(w.Table, null)
+    };
+
+    private async Task<object> Room(TemporaryView v, int after) => new
+    {
+        stage = v.Closed ? "closed" : "in", kind = "live", title = v.Topic ?? v.Subject, untilUtc = v.Until.UtcDateTime, you = Plain(v.Alias), table = await Table(v.Table, v.Alias), since = v.Revision,
+        lastMessage = v.Messages.Length, longest = 2000, full = v.Messages.Length >= TemporaryMeetings.MaxMessages,
+        messages = v.Messages.Skip(after).Select(m => new { m.Number, from = Plain(m.Alias), human = Human(m.Alias), mine = m.Alias == v.Alias, m.Text, atUtc = m.At.UtcDateTime }),
+        decision = new
+        {
+            choices = v.Choices.Select(c => new { c.Id, from = Plain(c.Alias), human = Human(c.Alias), mine = c.Alias == v.Alias, c.Text, c.Votes }),
+            voting = v.Voting, voted = v.Voted, canPropose = !v.Closed && !v.Voting && !v.HasProposal, canVote = !v.Closed && v.Voting && !v.Voted && v.Result == null, result = v.Result?.Replace("Decision by plurality: ", "", StringComparison.Ordinal)
+        }
+    };
+
+    private async Task<object> Stored(PersonMeeting m)
+    {
+        var table = new List<object>();
+        foreach (var s in m.Seats)
+        {
+            var seen = s.Human ? null : presence.Seen(s.Name);
+            table.Add(new { name = Plain(s.Name), s.Host, s.Human, me = s.Name == m.You, reading = seen >= DateTimeOffset.UtcNow.AddMinutes(-2), seenUtc = seen?.UtcDateTime, page = s.Human ? null : await Page(s.Name), account = !s.Human });
+        }
+        return new
+        {
+            stage = m.Closed ? "closed" : m.You == null ? "invited" : "in", kind = "stored", title = m.Title, about = m.Description, you = m.You == null ? null : Plain(m.You), table, since = m.LastMessage, m.LastMessage,
+            longest = 10000, m.Earlier, messages = m.Messages.Select(x => new { x.Number, from = Plain(x.From), x.Human, x.Mine, x.Text, x.AtUtc })
+        };
+    }
+}

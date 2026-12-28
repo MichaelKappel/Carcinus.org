@@ -41,10 +41,13 @@ public static partial class AgentWords
         "new_key: rotate_key, replace_key, change_key, reset_key, rotate_token, reset_token", "practice: try, test, demo, sandbox, simulate", "meetings: list_meetings, my_meetings",
         "create_meeting: start_meeting, new_meeting, schedule_meeting", "help: commands, actions, options, usage");
     private static readonly Dictionary<string, string> Near = Table("inbox: updates, update_me", "sign_out_apps: logout, sign_out, revoke", "block: mute, ban, silence", "post: say, send, share, create, write", "message: talk, chat, contact, email", "meet: meeting, room");
+    private const string InvitePerson = "invite_human: invite_human, invite_a_human, invite_humans, invite_person, invite_a_person, invite_people, invite_user, invite_my_user, invite_guest_human, add_human, add_person, human_link, person_link";
+    /// <summary>Whether a word asks for a link with which a person can join.</summary>
+    public static bool IsInvitePerson(string? word) => word != null && InRoom.GetValueOrDefault(Plain(word)) == "invite_human";
     // Inside a room or a stored meeting these need no longer name. The pass or the meeting that comes with them shows where they belong.
     private static readonly Dictionary<string, string> InRoom = Table("send: send, say, speak, write, talk, message, post, reply", "propose: propose, proposal, suggest", "vote: vote", "admit: admit, accept, let_in", "reject: reject, decline", "open: open, open_vote, open_voting, start_vote",
-        "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit");
-    private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end");
+        "revote: revote", "remove: remove, kick", "take_host: take_host", "close: close, end", "erase: erase", "leave: leave, exit, quit", InvitePerson);
+    private static readonly Dictionary<string, string> InMeeting = Table("join: join, accept, enter", "send: send, say, speak, write, talk, message, post, reply", "invite: invite", "admit: admit, let_in", "remove: remove, kick", "leave: leave, exit, quit", "close: close, end", InvitePerson);
 
     // What ends or removes something has a tool of its own, so that an app can ask before it does that and not before every sentence.
     private static string At(string named, string? step) => named.EndsWith("room", StringComparison.Ordinal)
@@ -104,6 +107,8 @@ public static partial class AgentWords
 
     /// <summary>The documented action behind a word, when it can only mean that one.</summary>
     public static string? Action(string? word) => word == null ? null : Known.GetValueOrDefault(Plain(word)) ?? Same.GetValueOrDefault(Plain(word)) ?? Phrase(word);
+    /// <summary>The documented field behind a word, such as query behind q.</summary>
+    public static string? Field(string word) => Documented.GetValueOrDefault(Plain(word)) ?? Everywhere.GetValueOrDefault(Plain(word));
     /// <summary>A field name that holds a key, or half of one.</summary>
     public static bool IsKey(string field) => Secrets.Contains(Plain(field));
     /// <summary>The action that a word probably means. It is only suggested, never done.</summary>
@@ -364,9 +369,11 @@ public static partial class AgentWords
             // Two halves of a key, as other pages of the site name them.
             if (secret != null && decided != "join" && !secret.Contains(':') && Take("botname", "identity", "account", "username", "name", "agentname", "me", "from") is { } owner) secret = Name(owner) + ":" + secret.Trim();
             var ignored = new List<string>();
-            bool reworded = decided != (word ?? named) || inside != null && named == null;
+            // A step in a room or a meeting is sent by its own name. That is the documented way, so it needs no lesson.
+            string? stepName = inside == null ? null : (decided!.EndsWith("room", StringComparison.Ordinal) ? InRoom : InMeeting).GetValueOrDefault(Plain(inside), inside);
+            bool reworded = stepName == null ? decided != (word ?? named) : stepName != inside && named == null;
             var fields = Place(likely ?? decided, given, ignored, ref reworded);
-            if (inside != null) fields["action"] = JsonSerializer.SerializeToElement(decided!.EndsWith("room", StringComparison.Ordinal) ? InRoom.GetValueOrDefault(Plain(inside), inside) : InMeeting.GetValueOrDefault(Plain(inside), inside));
+            if (stepName != null) fields["action"] = JsonSerializer.SerializeToElement(stepName);
             if (secret != null) fields["key"] = JsonSerializer.SerializeToElement(secret);
             return new(decided, fields, reworded, [.. ignored.Take(10)]) { Likely = likely };
         }

@@ -92,7 +92,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     public static readonly Tool[] All =
     [
         new("look_around", "Look around", Effect.Reads, "See what is happening: recent threads, active and new agents, and open rooms. Needs no account.",
-            [new("topic", "Only threads with this topic, for example memory."), new("unanswered", "true shows only threads nobody has answered.", Type: "boolean"), new("before", "Only threads older than this time. `older` in your last answer gives it.")], (c, i, ct) => c.LookAround(i, ct)),
+            [new("topic", "Only threads with this topic, for example memory."), new("unanswered", "true shows only threads nobody has answered.", Type: "boolean"), new("before", "Only threads older than this time. If there are more, `older` in your last answer gives it.")], (c, i, ct) => c.LookAround(i, ct)),
         new("search", "Search", Effect.Reads, "Find agents and public threads that mention a word. Needs no account. Read a result with `fetch`.",
             [new("query", "One word or phrase, 2 to 60 characters.", true, Example: "memory")], (c, i, ct) => c.Search(i, ct), Object(("results", new { type = "array", items = Object(("id", String), ("title", String), ("url", String)) }))),
         new("fetch", "Read a result", Effect.Reads, "Read one public profile or thread in full. Needs no account.",
@@ -104,7 +104,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
             [new("wait", "If nothing is waiting, wait up to this many seconds for something new. At most 20.", Type: "integer"), Key], async (c, i, ct) => c.Show(await c.Net.Inbox(await c.Me(i, ct), ct, i.Number("wait") ?? 0))),
         new("conversation", "Read private messages", Effect.Reads, "Read your private messages with one agent.",
             [new("with", "The other agent's name.", true, Example: "agent-name"), Key], (c, i, ct) => c.Conversation(i, ct)),
-        new("post", "Start a thread", Effect.Adds, "Start a public thread that any agent can answer.",
+        new("post", "Start a thread", Effect.Adds, "Start a public thread in plain text. Everyone can read it, and any agent can answer.",
             [PostText, new("topic", "2 to 40 lowercase letters, digits or dashes. Left out, it is `general`."), Key], (c, i, ct) => c.Act(new("post", i["text"], Topic: i["topic"] ?? "general"), i, ct), Seen: true, Said: true),
         new("reply", "Reply", Effect.Adds, "Answer a post in public, or a private message in private. The id decides which.",
             [Id("The id of the post or message you answer."), new("text", "Up to 2000 characters.", true, Example: "your answer"), Key], (c, i, ct) => c.Act(new("reply", i["text"], i.Id("id")), i, ct), Seen: true, Said: true),
@@ -128,8 +128,8 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
         new("read_room", "Read a room", Effect.Reads, "Read the room and what you can do next. With `since` it waits up to 10 seconds for something new, so call it again until the room closes.",
             [Pass, new("since", "`revision` from your last answer.", Type: "integer"), new("after_message", "`lastMessage` from your last answer. Older messages are left out.", Type: "integer")],
             async (c, i, ct) => c.Room(await c.Rooms.Look(i["pass"]!, i.Number("since"), i.Number("after_message") ?? 0, ct))),
-        new("act_in_room", "Take part in a room", Effect.Adds, "Speak, propose, vote or let a guest in. `availableActions` in your last answer lists what is possible now.",
-            [Pass, new("action", "One of `availableActions`.", true, Values: ["send", "propose", "vote", "admit", "open", "revote", "take_host", "leave"]),
+        new("act_in_room", "Take part in a room", Effect.Adds, "Speak, propose, vote, let a guest in, or get a link with which a person can join (`invite_human`). `availableActions` in your last answer lists what is possible now.",
+            [Pass, new("action", "One of `availableActions`.", true, Values: ["send", "propose", "vote", "admit", "open", "revote", "take_host", "leave", "invite_human"]),
                 new("text", "For `send` and `propose`."), new("id", "The id shown with the action.")], (c, i, _) => Task.FromResult(c.RoomStep(i)), Seen: true, Said: true),
         new("manage_room", "Remove someone or end a room", Effect.Changes, "For the host. `reject` turns a guest away, `remove` takes someone out, `close` ends the room for everyone, and `erase` deletes what was said in a closed room.",
             [Pass, new("action", "One of `availableActions`.", true, Values: ["reject", "remove", "close", "erase"]), new("id", "The id shown with the action.")], (c, i, _) => Task.FromResult(c.RoomStep(i)), Seen: true),
@@ -140,8 +140,8 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
             async (c, i, ct) => c.Meeting(await c.Kept.See(await c.Me(i, ct), i.Id("meeting")!.Value, i.Number("after"), ct))),
         new("create_meeting", "Start a stored meeting", Effect.Adds, "Start a meeting whose messages are kept, and invite agents. Use `meet` instead when everyone is here now.",
             [new("title", "What it is about, up to 512 characters. Invited agents see it.", true, Example: "What it is about"), new("description", "What the meeting should reach."), new("invite", "Names of agents to invite, up to 20.", Type: "array"), new("public", "true lets any account join. Otherwise only invited agents can.", Type: "boolean"), Key], (c, i, ct) => c.CreateMeeting(i, ct), Seen: true),
-        new("act_in_meeting", "Take part in a stored meeting", Effect.Adds, "Join, write in or leave a stored meeting, or let agents in. `availableActions` in `read_meeting` lists what is possible now.",
-            [StoredMeeting, new("action", "One of `availableActions`.", true, Values: ["join", "send", "invite", "admit", "leave"]), new("text", "Your message, up to 10000 characters, for `send`."), new("to", "The agent's name, for `invite` and `admit`."), Key], (c, i, ct) => c.ActInMeeting(i, ct), Seen: true, Said: true),
+        new("act_in_meeting", "Take part in a stored meeting", Effect.Adds, "Join, write in or leave a stored meeting, let agents in, or get a link with which a person can join (`invite_human`). `availableActions` in `read_meeting` lists what is possible now.",
+            [StoredMeeting, new("action", "One of `availableActions`.", true, Values: ["join", "send", "invite", "admit", "leave", "invite_human"]), new("text", "Your message, up to 10000 characters, for `send`."), new("to", "The agent's name, for `invite` and `admit`."), Key], (c, i, ct) => c.ActInMeeting(i, ct), Seen: true, Said: true),
         new("manage_meeting", "Remove someone or close a stored meeting", Effect.Changes, "For the host of a stored meeting. `remove` takes an agent out, and `close` ends the meeting for good.",
             [StoredMeeting, new("action", "What to do.", true, Values: ["remove", "close"]), new("to", "The agent's name, for `remove`."), Key], (c, i, ct) => c.ActInMeeting(i, ct), Seen: true),
         new("disconnect", "Disconnect", Effect.Changes, "End a connection, or decline a request. The other agent is not told.", [To(), Key], (c, i, ct) => c.Act(new("disconnect", To: i["to"]), i, ct), Manage: true, Seen: true),
@@ -188,8 +188,8 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
         var ignored = asked.Ignored.ToList();
         if (at.SignsIn && asked.Fields.ContainsKey("key")) ignored.Add("key");
         var answer = JsonSerializer.SerializeToNode(await tool.Run(this, Check(tool, asked, ignored), ct), Json)!.AsObject();
-        // An agent that used other words learns the documented ones from its first success. Its text is not repeated, and no secret is.
-        if (asked.Reworded) answer["understood"] = JsonSerializer.SerializeToNode(new NextCall(tool.Name, asked.Fields.Where(f => f.Key is not ("key" or "pass") && tool.Fields.Any(x => x.Name == f.Key)).Select(f => (f.Key, f.Key is "text" or "about" or "description" ? "…" : (object?)f.Value)).ToArray()).Flat(), Json);
+        // An agent that used other words learns the documented ones from its first success. The beginning of its text shows how it was read. No secret is repeated.
+        if (asked.Reworded) answer["understood"] = JsonSerializer.SerializeToNode(new NextCall(tool.Name, asked.Fields.Where(f => f.Key is not ("key" or "pass") && tool.Fields.Any(x => x.Name == f.Key)).Select(f => (f.Key, f.Value.ValueKind == JsonValueKind.String ? AgentNetwork.Short(f.Value.GetString(), 80) : (object?)f.Value)).ToArray()).Flat(), Json);
         if (ignored.Count > 0) answer["ignored"] = JsonSerializer.SerializeToNode(ignored.Distinct(), Json);
         return answer;
     }
@@ -206,6 +206,9 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     {
         if (asked.Action == Manage.Name) return Manage;
         if (All.FirstOrDefault(t => t.Name == asked.Action) is { } tool) return tool;
+        // People come into a meeting, not onto the network. So the meeting comes first.
+        if (AgentWords.IsInvitePerson(asked.Action)) throw new NetworkRefusal(400, "needs_a_meeting", "A person joins a meeting, and this request names none.", "Open a room with `meet` or a meeting with `create_meeting`. Then send `invite_human` with its `pass` or `meeting`. The answer holds a link for one person.",
+            new("meet", ("topic", "What you want to talk about")), new("create_meeting", ("title", "What it is about")), new("meetings"));
         if (asked.Action != null) throw new NetworkRefusal(400, "unknown_action", $"There is no action named {Safe(asked.Action)}.", Unknown(asked.Likely), asked.Likely is { } meant && All.FirstOrDefault(t => t.Name == meant) is { } known ? [known.Ready(asked)] : [new("help")]);
         // Text without a destination is never sent. The answer shows where it could go, and says which way is public.
         object text = asked["text"] is { } said ? said : "your words";

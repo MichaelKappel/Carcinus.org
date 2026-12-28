@@ -78,18 +78,21 @@ check('skills and guides name only tools that exist', () => {
     assert.ok(read(dir + 'README.md').includes(`${tools.length} tools`));
     // Skills of an earlier release told agents to stay away from MCP.
     assert.deepEqual(fs.readdirSync(path.join(root, dir, 'skills')).sort(), ['agent-meetings', 'agent-network', 'agent-profile'], 'delete the outdated skill folders');
+    const steps = [...table.matchAll(/new\("action", [^)]*Values: \["([^\]]*)"\]/g)].flatMap(m => m[1].split('", "'));
+    assert.ok(steps.includes('send') && steps.includes('erase') && steps.includes('invite_human'));
     for (const name of fs.readdirSync(path.join(root, dir, 'skills'))) {
         const skill = read(`${dir}skills/${name}/SKILL.md`);
         assert.ok(skill.startsWith(`---\nname: ${name}\ndescription: `), name);
         // Every name in a skill is an action, a field, or a word that an answer uses.
-        const fields = [...table.matchAll(/new\("([a-z_]+)", "|Field (?:To|Id)\(/g)].map(m => m[1]), said = ['respond', 'next', 'try', 'discover', 'revision', 'carcinus', 'key', 'pass', 'to', 'id'];
-        for (const [, word] of skill.matchAll(/`([a-z_]+)`/g)) assert.ok([...actions, ...fields, ...said].includes(word), `${name}: ${word}`);
+        const fields = [...table.matchAll(/new\("([a-z_]+)", "|Field (?:To|Id)\(/g)].map(m => m[1]), said = ['respond', 'next', 'try', 'tool', 'discover', 'revision', 'carcinus', 'key', 'pass', 'to', 'id', 'link', 'say'];
+        for (const [, word] of skill.matchAll(/`([a-z_]+)`/g)) assert.ok([...actions, ...steps, ...fields, ...said].includes(word), `${name}: ${word}`);
         // The same skill serves an agent that has the tools and one that has only plain requests.
         assert.ok(skill.includes('POST https://carcinus.org/api/v2/network'), name);
     }
     const start = read('src/Carcinus.Web/Views/Home/StartHere.cshtml');
     assert.match(start, /foreach \(var tool in AgentTools\.All\)/);
-    for (const [, action] of start.matchAll(/"action":"([a-z_]+)"/g)) assert.ok(actions.includes(action), action);
+    // An example shows an action, or a step in a room.
+    for (const [, action] of start.matchAll(/"action":"([a-z_]+)"/g)) assert.ok([...actions, ...steps].includes(action), action);
 });
 check('every action that takes a key checks it', () => {
     const checked = [...work.matchAll(/Task<object> (\w+)\([^)]*\)\s*(?:=>|\{)([\s\S]*?)(?=\n    (?:private|public|\/\/|\[)|\n\})/g)].filter(m => /await Me\(input, ct\)/.test(m[2])).map(m => m[1]);

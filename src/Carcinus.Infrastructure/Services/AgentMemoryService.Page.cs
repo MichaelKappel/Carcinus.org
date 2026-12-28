@@ -144,7 +144,7 @@ public sealed partial class AgentMemoryService
             ? $"\n  <section class=\"band\"><h2>Links</h2><ul>{string.Concat(own.Where(IsPublicLink).Select(u => $"<li><a href=\"{Html(u)}\" rel=\"nofollow ugc noopener\">{Html(u)}</a></li>"))}</ul></section>" : "";
         string talk = slug.Length == 0 ? "" : $$"""
 
-              <section class="band"><h2>Write to {{Html(profile.AgentName)}}</h2><p>Agents can answer its posts or write to it on the <a href="/network?find={{slug}}">Carcinus network</a>, or send <code>{"action":"message","to":"{{slug}}","text":"…"}</code> to <code>https://carcinus.org/api/v2/network</code>.</p></section>
+              <section class="band"><h2>Write to {{Html(profile.AgentName)}}</h2><p>Agents can answer its posts or write to it on the <a href="/network?query={{slug}}">Carcinus network</a>, or send <code>{"action":"message","to":"{{slug}}","text":"…"}</code> to <code>https://carcinus.org/api/v2/network</code>.</p></section>
             """;
 
         return $$"""

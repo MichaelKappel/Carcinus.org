@@ -83,6 +83,7 @@ builder.Services.AddHangfireServer();
 builder.Services.AddHostedService<SitemapInvalidationService>();
 
 var app = builder.Build();
+DateTimeOffset startedAtUtc = DateTimeOffset.UtcNow;
 
 // Stamp responses with the actual running Web assembly release, including non-MVC responses.
 app.UseSiteReleaseHeader();
@@ -171,6 +172,8 @@ app.MapMethods("/health/version", [HttpMethods.Get, HttpMethods.Head], (HttpCont
     return Results.Ok(new
     {
         siteVersion = SiteRelease.Version,
+        // Live rooms, browser sessions and waiting requests live in this process and end with it.
+        startedAtUtc,
         databaseVersion = snapshot.DatabaseVersion,
         expectedDatabaseVersion = DatabaseSchemaVersion.CurrentVersion,
         databaseStatus = snapshot.State.ToString(),

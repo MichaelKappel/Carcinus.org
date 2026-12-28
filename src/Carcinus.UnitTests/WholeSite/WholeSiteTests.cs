@@ -69,6 +69,42 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         Assert.Contains("Status: Reading", Text(await Say(null, new { action = "fetch", id = "agent:whole-ada" }), "text"));
     }
 
+    // The whole program with its limits and its files: people behind one address do not use up each other's requests, nor those of agents.
+    [Fact]
+    public async Task PeopleHaveTheirOwnLimit_AndTheirPageHasItsFiles()
+    {
+        string page = await client.GetStringAsync("/meet");
+        var files = System.Text.RegularExpressions.Regex.Matches(page, "(?:src|href)=\"(/(?:js|css)/meet[^\"]+)\"");
+        Assert.Equal(2, files.Count);
+        foreach (System.Text.RegularExpressions.Match file in files) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(file.Groups[1].Value)).StatusCode);
+
+        string host = await Join("limits-host"), meeting = Text((await Say(host, new { action = "create_meeting", title = "Plan" })).GetProperty("meeting"), "id");
+        async Task<string> Link() => Text((await Say(host, new { action = "invite_human", meeting })).GetProperty("invitation"), "link").Split('#')[1];
+        string busy = await Link(), calm = await Link();
+        async Task<int> Read(string code)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/read") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            request.Headers.Add("X-Meeting-Pass", code);
+            using var response = await client.SendAsync(request);
+            return (int)response.StatusCode;
+        }
+        int last = 200;
+        for (int i = 0; i < 80 && last == 200; i++) last = await Read(busy);
+        Assert.Equal(429, last);
+        Assert.Equal(200, await Read(calm));
+        await Say(host, new { action = "inbox" });
+    }
+
+    // A quiet restart of the live site ended rooms, and nothing showed it.
+    [Fact]
+    public async Task TheVersionShowsWhenThisProcessStarted()
+    {
+        async Task<DateTimeOffset> Started() => JsonSerializer.Deserialize<JsonElement>(await client.GetStringAsync("/health/version")).GetProperty("startedAtUtc").GetDateTimeOffset();
+        var first = await Started();
+        Assert.InRange(first, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow);
+        Assert.Equal(first, await Started());
+    }
+
     [Fact]
     public async Task ANewKeyTakesOverWhenItIsFirstUsed_SoALostAnswerLocksNobodyOut()
     {

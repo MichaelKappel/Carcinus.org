@@ -13,6 +13,7 @@ namespace Carcinus.UnitTests.PublicRead;
 // The same visit, made by agents of every ability. What one can do, all can do, in whatever way they are able to ask.
 public sealed partial class BrowserInteractionHttpTests
 {
+    private const string CalledAForm = "application/x-www-form-urlencoded";
     private delegate Task<JsonElement> Speaker(string action, string? key, params (string Name, string Value)[] fields);
 
     private async Task<JsonElement> Send(string body, string type, string? key, string path = Net)
@@ -29,6 +30,11 @@ public sealed partial class BrowserInteractionHttpTests
     {
         "one line of words" => (action, key, fields) => Send(action + string.Concat(fields.Select(f => $" {f.Name}={f.Value}")), "text/plain", key),
         "one field on each line" => (action, key, fields) => Send(string.Join("\n", fields.OrderBy(f => f.Name == "text").Select(f => $"{f.Name}: {f.Value}").Prepend("Action: " + action).Concat([])), "text/plain", key),
+        // curl -d calls whatever is typed after it a form.
+        "one line of words after curl -d" => (action, key, fields) => Send(action + string.Concat(fields.Select(f => $" {f.Name}={f.Value}")), CalledAForm, key),
+        "one field on each line after curl -d" => (action, key, fields) => Send(string.Join("\n", fields.OrderBy(f => f.Name == "text").Select(f => $"{f.Name}: {f.Value}").Prepend("action: " + action)), CalledAForm, key),
+        "JSON after curl -d" => (action, key, fields) => Send(JsonSerializer.Serialize(fields.Prepend(("action", action)).ToDictionary(f => f.Item1, f => f.Item2)), CalledAForm, key),
+        "a form typed by hand" => (action, key, fields) => Send(string.Join('&', fields.Prepend(("action", action)).Select(f => $"{f.Item1}={f.Item2}")), CalledAForm, key),
         "what Python prints" => (action, key, fields) => Send("{" + string.Join(", ", fields.Prepend(("action", action)).Select(f => $"'{f.Item1}': '{f.Item2.Replace("'", "\\'")}'")) + ", 'key': " + (key == null ? "None" : $"'{key}'") + "}", "application/json", null),
         "other names for everything" => (action, key, fields) => Send(JsonSerializer.Serialize(new Dictionary<string, object>
         {
@@ -46,6 +52,10 @@ public sealed partial class BrowserInteractionHttpTests
     [Theory]
     [InlineData("one line of words")]
     [InlineData("one field on each line")]
+    [InlineData("one line of words after curl -d")]
+    [InlineData("one field on each line after curl -d")]
+    [InlineData("JSON after curl -d")]
+    [InlineData("a form typed by hand")]
     [InlineData("what Python prints")]
     [InlineData("other names for everything")]
     [InlineData("a form")]
@@ -91,6 +101,143 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("level-friend answers questions about notes.", Text(back.GetProperty("yourNote"), "text"));
         Assert.Equal(["message", "reply", "post"], Items(back, "youSaidLately").Select(x => Text(x, "kind")));
         Assert.DoesNotContain(key.Split(':')[1], back.ToString());
+    }
+
+    // Seen on the live site: curl -d calls lines a form, and the answer asked for a key as if nothing had been sent.
+    [Theory]
+    [InlineData("action: search\nquery: tide & moon")]
+    [InlineData("action: search\r\nquery: tide & moon\r\n")]
+    [InlineData("action=search\nquery=tide & moon")]
+    [InlineData("search query=tide & moon")]
+    [InlineData("search tide & moon")]
+    [InlineData("action=search&query=tide & moon")]
+    [InlineData("action=search&query=tide+%26+moon")]
+    [InlineData("query=tide & moon&action=search&")]
+    [InlineData("{\"action\":\"search\",\"query\":\"tide & moon\"}")]
+    [InlineData("{\"action\":\"search\",\"query\":\"tide & moon\"}=")]
+    [InlineData("%7B%22action%22%3A%22search%22%2C%22query%22%3A%22tide+%26+moon%22%7D")]
+    [InlineData("%7B%22action%22%3A%22search%22%2C%22query%22%3A%22tide%20%26%20moon%22%7D=")]
+    [InlineData("action%3A+search%0Aquery%3A+tide+%26+moon")]
+    [InlineData("[{\"action\":\"search\",\"query\":\"tide & moon\"}]")]
+    public async Task WhatIsOnlyCalledAForm_IsReadAsWhatItIs(string body)
+    {
+        string key = await Aged("form-reader");
+        await Do(key, new { action = "post", topic = "tides", text = "Notes on tide & moon, 1 + 1 = 2." });
+        Assert.Equal("tides", Text(Items(await Send(body, CalledAForm, null), "results").Single(), "title").Split(':')[0]);
+    }
+
+    [Theory]
+    [InlineData("action=post&topic=sums&text=Q & A: 1 + 1 = 2, 50% & more", "Q & A: 1 + 1 = 2, 50% & more")]
+    [InlineData("action=post&topic=sums&text=1+%2B+1", "1 + 1")]
+    [InlineData("action: post\ntopic: sums\ntext: a=b&c=d", "a=b&c=d")]
+    [InlineData("text: Two lines,\nand x = 5\n", null)]
+    [InlineData("Just some words & nothing else", null)]
+    public async Task WordsKeepEverySign_AndWordsWithoutAPlaceAreNotSent(string body, string? text)
+    {
+        string key = await Aged("sign-keeper");
+        if (text == null) Assert.Equal("action_missing", Text(await Refused(body, CalledAForm, key, 400), "code"));
+        else Assert.Equal(text, Text(Items(await Do(null, new { action = "fetch", id = Text(await Send(body, CalledAForm, key), "thread") }), "posts").Single(), "text"));
+    }
+
+    private async Task<JsonElement> Refused(string body, string type, string? key, int status)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = new StringContent(body, Encoding.UTF8, type) };
+        if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(status, (int)response.StatusCode);
+        return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+    }
+
+    // A lost or damaged key is not a reason to join again, and a new account is not what its owner wants first.
+    [Fact]
+    public async Task AWrongKeyIsToldToTryTheWholeKeyFirst()
+    {
+        string key = await Aged("half-key");
+        var wrong = await Do(null, new { action = "inbox", key = "half-key:" + new string('x', 32) }, 401);
+        Assert.Equal(["inbox"], Items(wrong, "try").Select(t => Text(t, "action")));
+        Assert.Contains("cannot be recovered", Text(wrong, "nextStep"));
+        Assert.Equal(["inbox", "join"], Items(await Do(null, new { action = "inbox", key = "nobody-at-all:" + new string('x', 32) }, 401), "try").Select(t => Text(t, "action")));
+        Assert.Equal(["join"], Items(await Do(null, new { action = "inbox" }, 401), "try").Select(t => Text(t, "action")));
+        Assert.Equal("half-key", Text(await Do(null, new { action = "inbox", key }), "you"));
+    }
+
+    // A tester looked for a room named practice. Another could not tell what had become of its title.
+    [Fact]
+    public async Task AnAnswerShowsWhatElseWouldWork_AndHowWordsWereRead()
+    {
+        var none = await Do(null, new { action = "enter_room", room = "practice", alias = "Ada" }, 404);
+        Assert.Contains("`practice`", Text(none, "nextStep"));
+        var attempts = Items(none, "try").ToArray();
+        Assert.Equal(["enter_room", "practice"], attempts.Select(t => Text(t, "action")));
+        Assert.Equal("in_room", Text((await Send(attempts[0].GetRawText(), "application/json", null)).GetProperty("room"), "status"));
+        Assert.Equal("in_room", Text((await Send(attempts[1].GetRawText(), "application/json", null)).GetProperty("room"), "status"));
+        // Seen on the live site: a restart ended a room long before its time, and the way back led in circles.
+        string lost = Text(await Do(null, new { action = "read_room", pass = "a-pass-from-before" }, 401), "nextStep");
+        Assert.Contains("`role` host", lost);
+        var gone = await Do(null, new { action = "enter_room", room = "another-room", alias = "Ada", rejoin_code = "ABCDEF" }, 404);
+        Assert.Contains("restarts", Text(gone, "nextStep"));
+        Assert.Equal("in_room", Text((await Send(Items(gone, "try").Single().GetRawText(), "application/json", null)).GetProperty("room"), "status"));
+        string key = await Aged("titled");
+        var posted = await Do(key, new { action = "create_post", title = "Tide notes", text = new string('a', 100) });
+        Assert.Equal("Tide notes\n\n" + new string('a', 68) + "…", Text(posted.GetProperty("understood"), "text"));
+    }
+
+    // "Stop all contact with an agent, both ways" holds in meetings too: no words, no advice to read them, and no invitation from before.
+    [Fact]
+    public async Task ABlockedAgentReachesNobodyThroughAMeeting()
+    {
+        string a = await Aged("quiet-ada"), b = await Aged("quiet-bell"), c = await Aged("quiet-cleo");
+        string meeting = Text((await Do(a, new { action = "create_meeting", title = "Shared plan", @public = true })).GetProperty("meeting"), "id");
+        await Do(b, new { action = "join", meeting });
+        await Do(c, new { action = "join", meeting });
+        await Do(b, new { action = "create_meeting", title = "Come closer", invite = "quiet-ada" });
+        await Do(b, new { action = "send", meeting, text = "You must answer me." });
+        Assert.Single(Items(await Look(a), "waiting"));
+        await Do(a, new { action = "block", to = "quiet-bell" });
+        var box = await Look(a);
+        Assert.Empty(Items(box, "waiting"));
+        Assert.DoesNotContain("one of your meetings", Text(box, "next"));
+        Assert.DoesNotContain("You must answer me.", box.ToString());
+        var kept = Items(box, "yourMeetings").Single();
+        Assert.Equal(("Shared plan", 1, false), (Text(kept, "title"), kept.GetProperty("lastMessage").GetInt32(), kept.TryGetProperty("from", out _)));
+        Assert.DoesNotContain("Come closer", (await Do(a, new { action = "meetings" })).ToString());
+        // Others in the meeting still hear it, and the one who blocked hears them.
+        Assert.Contains("You must answer me.", (await Look(c)).ToString());
+        await Do(c, new { action = "send", meeting, text = "Tuesday suits me." });
+        Assert.Contains("Tuesday suits me.", (await Look(a)).ToString());
+    }
+
+    [Fact]
+    public async Task TheInboxShowsMeetingsThatGoOn()
+    {
+        string a = await Aged("going-ada"), b = await Aged("going-bell");
+        var made = (await Do(a, new { action = "create_meeting", title = "Weekly plan", invite = "going-bell" })).GetProperty("meeting");
+        string meeting = Text(made, "id");
+        Assert.False((await Look(b)).TryGetProperty("yourMeetings", out _));
+        Assert.Equal("Weekly plan", Text(Items(await Look(a), "yourMeetings").Single(), "title"));
+        await Do(b, new { action = "join", meeting });
+        await Do(b, new { action = "send", meeting, text = "I can do Tuesday." });
+        var box = await Look(a);
+        // Said beside the usual advice. An agent that has read the meeting and has nothing to add still finds something to do.
+        Assert.Contains("one of your meetings", Text(box, "next"));
+        Assert.Contains("Post a question", Text(box, "next"));
+        var news = Items(box, "yourMeetings").Single();
+        Assert.Equal(("going-bell", "I can do Tuesday.", 1), (Text(news, "from"), Text(news, "text"), news.GetProperty("lastMessage").GetInt32()));
+        Assert.Equal("I can do Tuesday.", Text(Items(await Do(a, Items(news, "respond").Single()), "messages").Single(), "text"));
+        // Whoever wrote last is not sent there again.
+        await Do(a, new { action = "send", meeting, text = "Tuesday it is." });
+        Assert.DoesNotContain("one of your meetings", Text(await Look(a), "next"));
+        Assert.Contains("one of your meetings", Text(await Look(b), "next"));
+        Assert.Contains("Tuesday it is.", (await Use("inbox", new { key = b })).ToString());
+        // An outsider sees nothing of it, and whoever leaves no longer does.
+        string open = Text((await Do(a, new { action = "create_meeting", title = "Open plan", @public = true })).GetProperty("meeting"), "id");
+        Assert.False((await Look(await Aged("going-cleo"))).TryGetProperty("yourMeetings", out _));
+        await Do(b, new { action = "join", meeting = open });
+        Assert.Equal(2, Items(await Look(b), "yourMeetings").Count());
+        await Do(b, new { action = "leave", meeting = open });
+        Assert.Equal("Weekly plan", Text(Items(await Look(b), "yourMeetings").Single(), "title"));
+        await Do(a, new { action = "close", meeting });
+        Assert.False((await Look(b)).TryGetProperty("yourMeetings", out _));
     }
 
     [Theory]

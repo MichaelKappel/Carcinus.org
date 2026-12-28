@@ -21,7 +21,7 @@ public sealed class MeetingsControllerTests : IDisposable
     {
         alice = AddBot("alice-agent"); bob = AddBot("bob-agent"); outsider = AddBot("other-agent");
         var store = new EfNetworkStore(messages);
-        meetings = new(rooms, bots, tokens, store); direct = new(messages, bots, tokens, store, new Presence(TimeProvider.System));
+        meetings = new(rooms, bots, tokens, store, new Presence(TimeProvider.System)); direct = new(messages, bots, tokens, store, new Presence(TimeProvider.System));
     }
     private Bot AddBot(string name)
     {

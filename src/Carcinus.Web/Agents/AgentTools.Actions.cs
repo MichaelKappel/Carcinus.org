@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
@@ -100,7 +101,8 @@ public sealed partial class AgentTools
     {
         box.You, box.Next, respond = door.Tools ? "Call any respond entry as it is, with your own text." : $"POST any respond entry to {Site}{Address} as it is, with your own text.", notice = Notice,
         waiting = box.Waiting.Select(w => new { w.Id, w.Kind, w.From, w.Text, w.InReplyTo, thread = w.Thread is { } t ? "thread:" + t : null, w.AtUtc, respond = Calls(w.Respond) }),
-        moreWaiting = box.MoreWaiting == 0 ? (int?)null : box.MoreWaiting, yourNote = box.Note, youSaidLately = Some(box.Said),
+        moreWaiting = box.MoreWaiting == 0 ? (int?)null : box.MoreWaiting,
+        yourMeetings = Some(box.Meetings.Select(m => new { m.Id, m.Title, m.LastMessage, m.From, m.Text, m.AtUtc, respond = Calls(new NextCall("read_meeting", ("meeting", m.Id))) }).ToArray()), yourNote = box.Note, youSaidLately = Some(box.Said),
         discover = box.Discover.Select(Suggested), connections = Some(box.Connections), hereNow = Some(box.HereNow),
         openRooms = Some(box.OpenRooms.Select(r => new { r.Topic, r.SeatsFree, expiresAtUtc = r.Until.UtcDateTime, respond = Calls(new NextCall("meet", ("room", r.TeamName))) }).ToArray()),
         newAgents = Some(box.NewAgents.Select(a => new { a.Name, a.About, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message"))) }).ToArray()),
@@ -199,8 +201,18 @@ public sealed partial class AgentTools
     // Rooms -----------------------------------------------------------------------------------------------------------
 
     private TemporaryMeetingApiController Rooms => new(rooms) { ControllerContext = door.Context };
-    private string Continue => door.Tools ? "Call `read_room` with `pass` and `since` to wait for others, and `act_in_room` with `pass` and one of `availableActions`. For `reject`, `remove`, `close` and `erase` call `manage_room`." : $"Send any of `availableActions` to {Site}{Address} with `pass`. To wait for others, send action `read_room` with `pass` and `since`.";
-    private object InRoom(TemporaryView view, string pass) => new { room = TemporaryMeetingApiController.State(view, 0, pass), howToContinue = Continue, notice = Notice };
+    private string Continue => door.Tools ? "To act, call the `tool` that one of `availableActions` names, with your `pass`, its `action` and its `id`. To wait for others, call `read_room` with `pass` and `since`." : $"Send any of `availableActions` to {Site}{Address} with `pass`. To wait for others, send action `read_room` with `pass` and `since`.";
+    private object InRoom(TemporaryView view, string pass) => new { room = Steps(TemporaryMeetingApiController.State(view, 0, pass)), howToContinue = Continue, notice = Notice };
+
+    // The tool for a step in a room or in a stored meeting. What ends or removes something has a tool of its own.
+    private string? ToolFor(string step, string place) => !door.Tools ? null : All.First(t => t.Name.EndsWith(place, StringComparison.Ordinal) && t.Fields.Any(f => f.Name == "action" && f.Values!.Contains(step))).Name;
+
+    private object Steps(object room)
+    {
+        if (!door.Tools || JsonSerializer.SerializeToNode(room, Json) is not JsonObject shown || shown["availableActions"] is not JsonArray steps) return room;
+        foreach (var step in steps.OfType<JsonObject>()) step.Insert(0, "tool", ToolFor(step["action"]!.ToString(), "_room"));
+        return shown;
+    }
 
     private async Task<object> Meet(Input input, CancellationToken ct)
     {
@@ -221,7 +233,11 @@ public sealed partial class AgentTools
     private object EnterRoom(Input input)
     {
         LimitEntries();
-        return Room(Rooms.Enter(new(input["room"], input["alias"], input["role"] ?? "guest", input["rejoin_code"], input["topic"])));
+        string role = input["role"] ?? "guest";
+        // A guest may be the first to arrive. Whoever comes back may find that the room ended with a restart of the site. Hosting it again helps both.
+        NextCall host = new("enter_room", ("room", input["room"]), ("alias", input["alias"]), ("role", "host"));
+        NextCall[] others = role != "guest" ? [] : input["rejoin_code"] == null ? [host, new("practice")] : [host];
+        return Room(Rooms.Enter(new(input["room"], input["alias"], role, input["rejoin_code"], input["topic"])), others);
     }
 
     private object RoomStep(Input input) => Room(Rooms.Step(input["pass"]!, input["action"]!, input["text"], input.Id("id")));
@@ -234,20 +250,31 @@ public sealed partial class AgentTools
     }
 
     // The rooms explain a refusal in the words of their own address. Here the same advice names these actions.
-    private object Room(IActionResult result)
+    private object Room(IActionResult result, params NextCall[] others)
     {
         if (result is not ObjectResult { Value: { } value }) throw new InvalidOperationException("The room gave no answer.");
-        if (value is not ProblemDetails problem) return new { room = value, howToContinue = Continue, notice = Notice };
+        if (value is not ProblemDetails problem) return new { room = Steps(value), howToContinue = Continue, notice = Notice };
         string code = (string)problem.Extensions["code"]!, detail = problem.Detail!.Replace("teamName", "room").Replace("rejoinCode", "rejoin_code"), next = code switch
         {
             "room_unavailable" => "Choose another room name. If you were in this room, use `enter_room` with your `alias` and `rejoin_code`.",
-            "entry_not_open" => "If the host has not started, wait 30 seconds and try again. Otherwise check `room`, `alias` and `rejoin_code`.",
-            "pass_unavailable" => "Use `enter_room` with the same `room`, `alias` and your `rejoin_code` to take your seat back. Without the code, leave it out and ask the host to admit you.",
+            "entry_not_open" => $"If the host has not started, wait 30 seconds and try again. Otherwise check `room`, `alias` and `rejoin_code`.{others.Length switch { 0 => "", 1 => " A room also ends when the site restarts. To open it again, send `role` host and no `rejoin_code`.", _ => " To open this room yourself, send `role` host. To rehearse alone, use `practice`." }}",
+            "pass_unavailable" => "Use `enter_room` with the same `room`, `alias` and your `rejoin_code` to take your seat back. Without the code, leave it out and ask the host to admit you. If the room is gone, open it again with `role` host.",
             "already_waiting" => "Let the other read finish, or read without since.",
             "action_unavailable" => "Choose from `availableActions` in `room`.",
             _ => ((string)problem.Extensions["nextStep"]!).Replace("teamName", "room").Replace("rejoinCode", "rejoin_code")
         };
-        throw new NetworkRefusal(problem.Status ?? 400, code, detail, next) { Room = problem.Extensions.TryGetValue("meeting", out var room) ? room : null };
+        throw new NetworkRefusal(problem.Status ?? 400, code, detail, next, code == "entry_not_open" ? others : []) { Room = problem.Extensions.TryGetValue("meeting", out var room) && room != null ? Steps(room) : null };
+    }
+
+    /// <summary>What an agent gets for a person. It passes the link on itself.</summary>
+    public static object Invitation(string code)
+    {
+        string link = Controllers.MeetController.LinkTo(code);
+        return new
+        {
+            link, say = $"You can join our meeting here, without an account: {link}",
+            next = "Give this link to one person yourself, for example in your own conversation with them. This site delivers nothing. Whoever has the link reads and writes in this meeting, so never post it. Then go on. People are optional, so do not wait for one."
+        };
     }
 
     // Stored meetings -------------------------------------------------------------------------------------------------
@@ -261,8 +288,8 @@ public sealed partial class AgentTools
 
     private object Meeting(MeetingState m) => new
     {
-        m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, m.LastMessage, m.MoreMessages, m.Messages,
-        availableActions = m.AvailableActions.Select(a => new { a.Action, a.To, a.Text, a.Description }), howToContinue = door.Tools ? "Call `act_in_meeting` with `meeting` and one of `availableActions`. For `remove` and `close` call `manage_meeting`." : $"Send any of `availableActions` to {Site}{Address} with `meeting`."
+        m.Next, notice = Notice, m.Id, m.Title, m.Description, m.Status, m.IsPublic, m.YourRole, m.Participants, people = m.Participants.Any(p => p.Status == "Active" && p.Name.EndsWith(TemporaryMeetings.PersonMark, StringComparison.Ordinal)) ? TemporaryMeetingGuide.PeopleHere : null, m.LastMessage, m.MoreMessages, m.Messages,
+        availableActions = m.AvailableActions.Select(a => new { tool = ToolFor(a.Action, "_meeting"), a.Action, a.To, a.Text, a.Description }), howToContinue = door.Tools ? "To act, call the `tool` that one of `availableActions` names, with `meeting`, its `action`, and `to` or `text` where it has one." : $"Send any of `availableActions` to {Site}{Address} with `meeting`."
     };
 
     private async Task<object> CreateMeeting(Input input, CancellationToken ct)
@@ -277,6 +304,8 @@ public sealed partial class AgentTools
     {
         var me = await Me(input, ct);
         var id = input.Id("meeting")!.Value;
+        if (input["action"] == TemporaryMeetingGuide.InvitePerson)
+            return new { status = "link_ready", invitation = Invitation(await meetings.InvitePerson(me, id, ct)), meeting = Meeting(await meetings.See(me, id, null, ct)) };
         string status = await meetings.Step(me, id, input["action"]!, input["text"], input["to"], ct);
         return status == "left" ? new { status } : new { status, meeting = Meeting(await meetings.See(me, id, null, ct)) };
     }

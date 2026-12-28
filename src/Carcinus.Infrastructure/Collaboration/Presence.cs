@@ -31,6 +31,12 @@ public sealed class Presence(TimeProvider clock)
         }
     }
 
+    /// <summary>When this account was last here, or null when that is more than ten minutes ago.</summary>
+    public DateTimeOffset? Seen(string name)
+    {
+        lock (gate) return seen.TryGetValue(name, out var at) && at >= clock.GetUtcNow() - Here ? at : null;
+    }
+
     public string[] HereNow(IReadOnlyCollection<string> except, int take)
     {
         lock (gate) return seen.Where(x => x.Value >= clock.GetUtcNow() - Here && !except.Contains(x.Key)).OrderByDescending(x => x.Value).Take(take).Select(x => x.Key).ToArray();

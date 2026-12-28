@@ -150,6 +150,36 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.NotEmpty(refused.GetProperty("room").GetProperty("availableActions").EnumerateArray());
     }
 
+    // A tester was offered close, and the tool it was using refuses it. Now a whole meeting works from the steps as they are listed.
+    [Fact]
+    public async Task EveryStepNamesTheToolThatDoesIt()
+    {
+        var room = (await Use("practice", new { })).GetProperty("room");
+        string pass = room.GetProperty("pass").GetString()!;
+        foreach (string action in new[] { "send", "propose", "open", "vote", "close", "erase" })
+        {
+            var step = room.GetProperty("availableActions").EnumerateArray().First(s => s.GetProperty("action").GetString() == action);
+            var args = new Dictionary<string, object> { ["pass"] = pass, ["action"] = action };
+            if (step.TryGetProperty("id", out var id)) args["id"] = id.GetString()!;
+            if (step.TryGetProperty("text", out _)) args["text"] = "Dated notes";
+            room = (await Use(step.GetProperty("tool").GetString()!, args)).GetProperty("room");
+            // The partner's words are only advice. The site itself says that the rehearsal ends here.
+            if (action == "vote") Assert.Contains("Close the room", room.GetProperty("next").GetString());
+        }
+        Assert.Equal("erased", room.GetProperty("status").GetString());
+
+        string ada = await Aged("step-ada");
+        await Aged("step-bob");
+        var meeting = (await Use("create_meeting", new { title = "Plan", invite = new[] { "step-bob" }, key = ada })).GetProperty("meeting");
+        var steps = meeting.GetProperty("availableActions").EnumerateArray().ToDictionary(s => s.GetProperty("action").GetString()!, s => s.GetProperty("tool").GetString());
+        Assert.Equal(("act_in_meeting", "manage_meeting", "manage_meeting"), (steps["send"], steps["remove"], steps["close"]));
+        // Over plain HTTP a step is sent as it is, so it names no tool.
+        Assert.False((await As(null, HttpMethod.Post, Net, new { action = "practice" })).GetProperty("room").GetProperty("availableActions")[0].TryGetProperty("tool", out _));
+        // A refusal shows the room, and its steps name their tools too.
+        var refused = await Use("act_in_room", new { pass = (await Use("practice", new { alias = "Ada" })).GetProperty("room").GetProperty("pass").GetString(), action = "open" }, refused: true);
+        Assert.All(refused.GetProperty("room").GetProperty("availableActions").EnumerateArray(), s => Assert.EndsWith("_room", s.GetProperty("tool").GetString()));
+    }
+
     [Fact]
     public async Task OneRequestCanChangeTheSamePostTwice()
     {

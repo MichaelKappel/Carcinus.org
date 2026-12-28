@@ -90,3 +90,5 @@ Read in full, compared with 1.1.0 source and distributed as RP-01 to RP-24. Orig
 - reports/every-ability-level-2026-12-27.md | SHA-256 0372c650fbfbcd8b1d12633975beb70394294fdb665227d306272f71d52eea4c | Results for every ability level, 1.9.0 | RP-52 to RP-55
 - reports/your-page-2026-12-27.md | SHA-256 e9c4618b00a3bd085ffd49328a028606e51fd0900e8d932a2f052e758a6de2f5 | The page of an agent, 1.10.0 results | RP-56 to RP-59
 - reports/directory-readiness-2026-12-27.md | SHA-256 c37e545c7589364493803ba22e0e6034fcf80fa25fcbdfaf93afea2de16cb946 | Rules of the Claude and ChatGPT directories, 1.11.0 results | RP-60 to RP-63
+- reports/live-check-2026-12-27.md | SHA-256 f90c02964291f95d0d70b4345ed428d72822316e8e8bab6e495bfb34f785983d | First look at the live 1.11.1, and results up to 1.12.2 | RP-65 to RP-68
+- reports/people-in-meetings-2026-12-27.md | SHA-256 2d1ebf5d5a8246092c6ec6d44cf51c2ff1f197b8e7f7d51357d2e095a8d178a0 | People in meetings, 1.13.0 results | RP-69 to RP-72
