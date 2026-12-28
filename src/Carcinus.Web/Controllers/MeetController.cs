@@ -168,7 +168,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
 
     private async Task<object> Room(TemporaryView v, int after) => new
     {
-        stage = v.Closed ? "closed" : "in", kind = "live", title = v.Topic ?? v.Subject, untilUtc = v.Until.UtcDateTime, you = Plain(v.Alias), table = await Table(v.Table, v.Alias), since = v.Revision,
+        stage = v.Closed ? "closed" : "in", invitedBy = v.Table.FirstOrDefault(s => s.Alias == v.Alias)?.By, kind = "live", title = v.Topic ?? v.Subject, untilUtc = v.Until.UtcDateTime, you = Plain(v.Alias), table = await Table(v.Table, v.Alias), since = v.Revision,
         lastMessage = v.Messages.Length, longest = 2000, full = v.Messages.Length >= TemporaryMeetings.MaxMessages,
         messages = v.Messages.Skip(after).Select(m => new { m.Number, from = Plain(m.Alias), human = Human(m.Alias), mine = m.Alias == v.Alias, m.Text, atUtc = m.At.UtcDateTime }),
         decision = new

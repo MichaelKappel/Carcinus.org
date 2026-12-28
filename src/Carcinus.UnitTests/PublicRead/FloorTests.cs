@@ -51,5 +51,8 @@ public sealed class FloorTests
         Assert.Null(For("Ada", [.. talk, ("Ben", "The north wall is both.")]));
         Assert.Null(For("Ada", ("Ben", "The north wall is warm.")));
         Assert.Null(For("Ada"));
+        // Lou has left. Kim is still here, and asked before.
+        Assert.Equal(new Unanswered(1, "Kim (human)", false), For("Ada", ("Kim (human)", "Which is dry?"), ("Lou (human)", "I have to go. Bye!")));
+        Assert.Null(For("Ada", ("Lou (human)", "I have to go. Bye!")));
     }
 }

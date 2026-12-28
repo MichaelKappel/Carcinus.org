@@ -32,6 +32,12 @@ public sealed class MeetingSessions(TimeProvider clock)
             tickets.Remove(item.Key);
     }
 
+    /// <summary>Whether anybody is signed in with a browser.</summary>
+    public bool InUse
+    {
+        get { lock (gate) { Prune(clock.GetUtcNow()); return grants.Count > 0; } }
+    }
+
     internal string Start(Bot bot, string browser)
     {
         lock (gate)

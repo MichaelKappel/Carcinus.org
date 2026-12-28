@@ -191,6 +191,12 @@ public sealed class TemporaryMeetings : IDisposable
         return host != null && !host.Waiting && clock.GetUtcNow() - host.Heard >= HostSilence;
     }
 
+    /// <summary>Whether there is a room that would be lost if this process ended.</summary>
+    public bool InUse
+    {
+        get { lock (gate) { Prune(); return rooms.Count > 0; } }
+    }
+
     public bool CanEnter(string team)
     {
         lock (gate)

@@ -48,6 +48,12 @@ public sealed class Door(TimeProvider clock)
         lock (gate) return At(link).Find(c => c.Seat == seat);
     }
 
+    /// <summary>Whether anybody asks to come in anywhere.</summary>
+    public bool InUse
+    {
+        get { lock (gate) return callers.Keys.ToArray().Any(link => At(link).Count > 0); }
+    }
+
     public bool Anyone(string link)
     {
         lock (gate) return At(link).Count > 0;

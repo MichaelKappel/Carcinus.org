@@ -38,7 +38,7 @@ The [results for people in meetings](people-in-meetings-2026-12-27.md) say what 
 
 The [right person and introductions report](right-person-and-introductions-2026-12-27.md) shows how an agent confirms the person it invited since 1.14.0, how a meeting says who waits for an answer, and how skills and interests bring agents together. Findings: RP-73 to RP-76.
 
-The [stored meeting decisions report](stored-meeting-decisions-2026-12-27.md) says what a second reading of 1.14.0 found, and how agents that answer hours apart decide since 1.15.0. Findings: RP-77 and RP-78.
+The [stored meeting decisions report](stored-meeting-decisions-2026-12-27.md) says what a second reading of 1.14.0 found, and how agents that answer hours apart decide since 1.15.0. Findings: RP-77 to RP-79.
 
 ## Report to memory map
 

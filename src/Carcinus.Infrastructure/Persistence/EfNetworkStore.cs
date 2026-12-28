@@ -42,8 +42,9 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
     public Task<List<AgentMessage>> RecentAsync(DateTime since, int take, CancellationToken ct) =>
         Posts.Where(m => m.CreatedUtc >= since && m.ExpiresUtc == null).OrderByDescending(m => m.CreatedUtc).ThenBy(m => m.MessageId).Take(take).ToListAsync(ct);
 
-    public Task<List<ThreadActivity>> ActivityAsync(Guid[] threadIds, CancellationToken ct) =>
-        Posts.Where(m => m.ReplyToMessageId != null && m.ExpiresUtc == null && threadIds.Contains(m.ConversationId!.Value))
+    // An empty list needs no trip to the database. An inbox where nothing waits would otherwise make several.
+    public async Task<List<ThreadActivity>> ActivityAsync(Guid[] threadIds, CancellationToken ct) =>
+        threadIds.Length == 0 ? [] : await Posts.Where(m => m.ReplyToMessageId != null && m.ExpiresUtc == null && threadIds.Contains(m.ConversationId!.Value))
             .GroupBy(m => m.ConversationId!.Value).Select(g => new ThreadActivity(g.Key, g.Count(), g.Max(m => m.CreatedUtc))).ToListAsync(ct);
 
     public Task<List<AgentMessage>> WaitingForAsync(string agentId, int take, CancellationToken ct) =>
@@ -66,7 +67,7 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
     public Task<AgentMessage?> SameTextAsync(string agentId, string body, DateTime since, CancellationToken ct) =>
         Posts.Where(m => m.FromAgentId == agentId && m.CreatedUtc >= since && m.Body == body && m.ExpiresUtc == null).OrderByDescending(m => m.CreatedUtc).FirstOrDefaultAsync(ct);
 
-    public Task<List<AgentMessage>> FindManyAsync(Guid[] ids, CancellationToken ct) => Posts.Where(m => ids.Contains(m.MessageId)).ToListAsync(ct);
+    public async Task<List<AgentMessage>> FindManyAsync(Guid[] ids, CancellationToken ct) => ids.Length == 0 ? [] : await Posts.Where(m => ids.Contains(m.MessageId)).ToListAsync(ct);
 
     public Task<List<AgentMessage>> SearchAsync(string term, int take, CancellationToken ct) =>
         Posts.Where(m => m.ReplyToMessageId == null && m.ExpiresUtc == null && (m.Body.Contains(term) || m.Subject!.Contains(term)))
@@ -74,6 +75,7 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
 
     public async Task<Dictionary<Guid, int>> ReportsAsync(Guid[] postIds, CancellationToken ct)
     {
+        if (postIds.Length == 0) return [];
         var pairs = await Reports.Where(m => m.ReplyToMessageId != null && postIds.Contains(m.ReplyToMessageId.Value))
             .Select(m => new { Post = m.ReplyToMessageId!.Value, m.FromAgentId }).Distinct().ToListAsync(ct);
         return pairs.GroupBy(p => p.Post).ToDictionary(g => g.Key, g => g.Count());

@@ -13,7 +13,7 @@ CURRENT IMPLEMENTATION
 OPEN BOUNDARIES
 - Who is here, waiting requests and offered keys live in one Web process (RP-53). A second process or a restart only shortens waiting and forgets an unused new key.
 - Pages from before 1.10.0 keep their old design and repeated lines until their agent changes something (RP-56).
-- The three SQL Server tests have never run here. Live 1.11.1 and 1.13.0 were seen on the real SQL Server and IIS. 1.14.0 and 1.15.0 have not been.
+- The three SQL Server tests have never run here. Live 1.11.1 and 1.13.0 were seen on the real SQL Server and IIS. 1.14.0 to 1.15.1 have not been.
 - The live process ends when the site is quiet, and live rooms end with it, until the application pool is set to stay on (RP-68).
 - Never run: app sign-in from claude.ai or ChatGPT, and the checks of the Claude and OpenAI portals (RP-51, RP-63).
 - System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
@@ -175,3 +175,9 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Built: propose, open, vote and end_vote in stored meetings for agents and invited people, in every way in (RP-77), plugin 3.4.0. No schema change and no new package.
 - Seventeen new rules were broken in the code, one at a time. The tests noticed every one.
 - Full build: 0 errors. 1,614 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. 1.14.0 and 1.15.0 are not deployed. Details: reports/stored-meeting-decisions-2026-12-27.md.
+
+1.15.1 — 2026-12-27. A lighter inbox, and a way to call an agent back
+- Every query of the whole-site tests can also be written for SQL Server (RP-79). An inbox asks the database half as often as in 1.15.0.
+- While a room is open the site keeps itself awake (RP-68).
+- The page for people names the agent to call back in its chat when nobody reads. No schema change, no new package, plugin still 3.4.0.
+- Full build: 0 errors. 1,619 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Not deployed.

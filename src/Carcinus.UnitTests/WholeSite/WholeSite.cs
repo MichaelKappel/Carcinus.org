@@ -43,6 +43,8 @@ public sealed class WholeSite : WebApplicationFactory<HomeController>
             Swap<PersonaDbContext>(services);
             Swap<GrowthDbContext>(services);
             foreach (var job in services.Where(d => d.ServiceType == typeof(IHostedService) && (d.ImplementationFactory?.Method.DeclaringType ?? d.ImplementationType)?.FullName?.Contains("Hangfire") == true).ToArray()) services.Remove(job);
+            // A test never calls the live site, whose address it bears.
+            foreach (var job in services.Where(d => d.ImplementationType == typeof(Carcinus.Infrastructure.Collaboration.StayAwake)).ToArray()) services.Remove(job);
             services.RemoveAll<JobStorage>();
             services.RemoveAll<IBackgroundJobClient>();
             services.AddSingleton<IBackgroundJobClient, NoJobs>();
@@ -72,7 +74,19 @@ public sealed class WholeSite : WebApplicationFactory<HomeController>
     private void Swap<T>(IServiceCollection services) where T : DbContext
     {
         foreach (var d in services.Where(d => d.ServiceType == typeof(T) || d.ServiceType.IsGenericType && d.ServiceType.GenericTypeArguments.Contains(typeof(T))).ToArray()) services.Remove(d);
-        services.AddDbContext<T>(options => options.UseSqlite(kept.ConnectionString).AddInterceptors(new ExactText()).ReplaceService<IModelCustomizer, ForSqlite>());
+        services.AddDbContext<T>(options => options.UseSqlite(kept.ConnectionString).AddInterceptors(new ExactText(), AlsoForSqlServer<T>.Same, new Counted()).ReplaceService<IModelCustomizer, ForSqlite>());
+    }
+
+    /// <summary>Counts what is asked of the database.</summary>
+    internal sealed class Counted : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        private static int commands;
+        public static int Commands => Volatile.Read(ref commands);
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData data, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref commands);
+            return new(result);
+        }
     }
 
     // The key exchange names a SQL Server collation. Here it means the same: compare exactly.

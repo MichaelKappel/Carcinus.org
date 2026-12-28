@@ -45,6 +45,8 @@ builder.Services.AddControllersWithViews(options =>
     options.Conventions.Add(new Carcinus.Web.Agents.AgentAddresses.Reading());
 }).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
 builder.Services.AddHttpClient();
+// Only the real site visits its own address, neither a developer's copy nor a test.
+if (builder.Environment.IsProduction() && builder.Configuration.GetValue("Web:StayAwake", true)) builder.Services.AddHostedService<Carcinus.Infrastructure.Collaboration.StayAwake>();
 builder.Services.AddUaixAdaptiveInteroperability(options =>
 {
     options.CapabilityProfile = CarcinusAdaptiveInteropProfile.Create("https://carcinus.org");

@@ -4,7 +4,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Carcinus.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Carcinus.UnitTests.WholeSite;
 
@@ -140,6 +143,39 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         await Say(c, new { action = "update_profile", interests = new[] { "Saving seeds" } });
         Assert.Contains("sql-host", (await Say(null, new { action = "search", query = "seed saving" })).ToString());
         Assert.Equal("sql-third", Text((await Say(a, new { action = "inbox" })).GetProperty("introductions")[0], "name"));
+    }
+
+    // Every other test here also asks whether SQL Server could be asked the same. This one shows that the answer can be no.
+    [Fact]
+    public async Task AQueryThatOnlySqliteKnows_IsNoticed()
+    {
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        int before = AlsoForSqlServer<SiteFactoryDbContext>.Written;
+        await db.Bots.Where(b => b.BotName.StartsWith("only-here") && b.CreatedUtc.Year == 1999).CountAsync();
+        Assert.True(AlsoForSqlServer<SiteFactoryDbContext>.Written > before);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => db.Bots.Where(b => EF.Functions.Glob(b.BotName, "a*")).ToListAsync());
+        Assert.Contains("SQL Server cannot be asked this", refused.Message);
+    }
+
+    // The hosting is shared and small. An inbox may not become slow because an agent takes part in many meetings.
+    [Fact]
+    public async Task AnInboxStaysCheap()
+    {
+        string a = await Join("cheap-host"), b = await Join("cheap-guest");
+        for (int i = 0; i < 6; i++)
+        {
+            string meeting = Text((await Say(a, new { action = "create_meeting", title = "Plan " + i, invite = new[] { "cheap-guest" } })).GetProperty("meeting"), "id");
+            await Say(b, new { action = "join", meeting });
+            await Say(b, new { action = "send", meeting, text = "cheap-host, what do you think?" });
+            await Say(b, new { action = "propose", meeting, text = "This" });
+        }
+        await Say(a, new { action = "inbox" });
+        int before = WholeSite.Counted.Commands;
+        var box = await Say(a, new { action = "inbox" });
+        int used = WholeSite.Counted.Commands - before;
+        Assert.Equal(5, Items(box, "yourMeetings").Length);
+        Assert.True(used <= 28, $"One inbox asked the database {used} times.");
     }
 
     // A quiet restart of the live site ended rooms, and nothing showed it.

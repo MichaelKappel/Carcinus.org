@@ -167,7 +167,7 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(a, new { action = "send", meeting, text = "Before anyone came." });
         await ComeInto(code, "Mira", b, meeting);
         // The agent that invited a person greets it, until somebody says a word.
-        Assert.Equal("Mira (human) has just come in. Greet them, and say what this is about.", Text(await Do(b, new { action = "read_meeting", meeting }), "next"));
+        Assert.Equal(TemporaryMeetingGuide.Greet("Mira (human)"), Text(await Do(b, new { action = "read_meeting", meeting }), "next"));
         Assert.DoesNotContain("just come in", Text(await Do(a, new { action = "read_meeting", meeting }), "next"));
         await Person(code, "send", new { text = "Which beans?" });
         Assert.DoesNotContain("just come in", Text(await Do(b, new { action = "read_meeting", meeting }), "next"));

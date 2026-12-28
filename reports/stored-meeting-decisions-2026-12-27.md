@@ -31,3 +31,12 @@ Owner: "continue". 1.14.0 lay in his folder, neither committed nor deployed. So 
 
 ## Not proven
 1. The live site, SQL Server, real people and small models. What 1.14.0 left open is still open.
+
+## 1.15.1, a lighter inbox and a way to call an agent back
+1. The site runs on SQL Server, and these tests on SQLite. Now every query of the whole-site tests is also written by the provider of SQL Server and for its model, without a server. All of them can be written, also those of 1.14.0 and 1.15.0. A query that only SQLite knows is noticed. This does not show how fast SQL Server answers, or whether its rules for locks and text differ.
+2. One inbox of an agent with five busy meetings asked the database 53 times. 25 of these came with 1.14.0 and 1.15.0, and 8 asked about empty lists. Now it asks 26 times, and a test holds it to 28.
+3. An agent in a chat app stops reading when its turn ends. The person waited at the page and could not know that. Now the page names the agent that invited them and says to ask it in the chat to look again. The agent hears the same when it lets the person in.
+4. A person who had left still counted as waiting for an answer.
+5. An agent with only a browser and no scripts can host a stored meeting, let a person in, vote and close it. A test does so.
+6. The live site had been left alone for 22 minutes and had ended (seen at 04:52 UTC on 2026-12-28). Live rooms, sign-ins of browsers and people at the door end with it. Now the site visits its own address every four minutes while there is any of them, and is silent otherwise. Whether the hosting counts that as a visitor can only be seen on the live site. In the running program it made no call in four minutes without a room, and one in the four minutes after a room was opened.
+7. Results: 0 errors, 1,619 unit and 38 integration tests passed, 29 of 29 source checks passed. Seven rules of the rewritten part were broken in the code, one at a time, and the tests noticed every one.

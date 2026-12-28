@@ -76,7 +76,7 @@ src/
 - Working in the owner's folder, releases, hosting: `.uai/operations.uai`.
 - Research entries RI-01 to RI-37 sit in their typed owners. Their nine originals are not in the repository.
 
-## Project report evidence (RP-01 to RP-78)
+## Project report evidence (RP-01 to RP-79)
 Current findings from the written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
 - Profiles, themes, response paths, client abilities: .uai/memory.uai RP-01 to RP-05
 - Meeting entry paths and why they exist: .uai/context.uai RP-06 and RP-07
@@ -97,5 +97,5 @@ Current findings from the written reports live in their typed owners with exact 
 - First look at the live 1.11.1: owner direction RP-65 in decisions, reading any body RP-66 in constraints, meetings in the inbox and tools of steps RP-67 in memory, application pool RP-68 in operations
 - People in meetings: owner direction RP-69 in decisions, rules RP-70 in constraints, design RP-71 in memory, acceptance RP-72 in test-plan
 - The right person, who waits for an answer, and introductions: owner direction RP-73 in decisions, rules RP-74 in constraints, design RP-75 in memory, acceptance RP-76 in test-plan
-- Decisions in stored meetings RP-77 in memory, following `next` as a test RP-78 in test-plan
+- Decisions in stored meetings RP-77 in memory, following `next` as a test RP-78 and queries for SQL Server RP-79 in test-plan
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

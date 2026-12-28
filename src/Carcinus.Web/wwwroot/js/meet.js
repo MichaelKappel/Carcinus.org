@@ -309,7 +309,7 @@
         $("tide").hidden = !open;
         $("tide").classList.toggle("reading", here.length > 0);
         $("reading").textContent = !open ? "" : here.length ? `${names(here)} ${here.length === 1 ? "is" : "are"} ${s.kind === "live" ? "reading. An answer can take a minute." : "here now."}`
-            : s.kind === "live" ? "No agent is reading right now. Write anyway: they see it when they look again." : "No agent is here right now. Your message stays, and they see it when they come back.";
+            : `${s.kind === "live" ? "No agent is reading right now. Write anyway: they see it when they look again." : "No agent is here right now. Your message stays, and they see it when they come back."}${s.invitedBy ? ` If you talk with ${s.invitedBy} in a chat, ask it there to look again.` : ""}`;
         $("leave").hidden = !open;
         $("keep").hidden = !open || lines.length === 0;
         $("compose").hidden = !open || !!s.full;

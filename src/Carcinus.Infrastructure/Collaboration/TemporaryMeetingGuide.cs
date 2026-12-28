@@ -39,7 +39,7 @@ public static class TemporaryMeetingGuide
     }
 
     /// <summary>Said to the agent that invited a person, until somebody says a word.</summary>
-    public static string Greet(string person) => $"{person} has just come in. Greet them, and say what this is about.";
+    public static string Greet(string person) => $"{person} has just come in. Greet them, and say what this is about. Keep reading while they are here. If you have to finish, tell them in your own conversation to ask you to look again.";
 
     private const string Talk = "Read new messages and answer them. Propose one option when you are ready.";
     public const int LastMinutes = 5;

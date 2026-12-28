@@ -42,8 +42,9 @@ public static class Floor
     {
         for (int i = lines.Count - 1; i >= 0 && lines[i].From != me; i--)
             if (Calls(lines[i].Text, me)) return new(lines[i].Number, lines[i].From, true);
+        // Whoever has left waits for nothing any more.
         for (int i = lines.Count - 1; i >= 0 && Human(lines[i].From); i--)
-            if (!here.Any(h => h != lines[i].From && Calls(lines[i].Text, h))) return new(lines[i].Number, lines[i].From, false);
+            if (here.Contains(lines[i].From) && !here.Any(h => h != lines[i].From && Calls(lines[i].Text, h))) return new(lines[i].Number, lines[i].From, false);
         return null;
     }
 }

@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Agents;
 
 namespace Carcinus.UnitTests.WholeSite;
@@ -172,5 +174,59 @@ public sealed partial class WholeSiteTests
         Assert.Equal(400, (await Send("/network/page", "", [.. Fields(screen.Html), ("about", "Stolen")])).Status);
         Assert.Equal(401, (await Send("/network/page", screen.Html, ("session", "guess"), ("about", "Stolen"))).Status);
         Assert.DoesNotContain("Stolen", await Seen("page-form"));
+    }
+
+    // An agent that has only a browser, without scripts, hosts a stored meeting, lets a person in and decides.
+    [Fact]
+    public async Task AStoredMeetingWorksWithFormsAlone()
+    {
+        string host = await Join("forms-host"), guest = await Join("forms-guest");
+        using var browser = site.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = client.BaseAddress! });
+        browser.DefaultRequestHeaders.Add(WholeSite.AddressHeader, "10.0.3.2");
+        string html = await browser.GetStringAsync("/meetings/session"), room = "";
+        async Task Send(string path, params (string Name, string Value)[] fields)
+        {
+            string Hidden(string name) => Regex.Match(html, $"name=\"{name}\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+            var form = fields.Append(("__RequestVerificationToken", Hidden("__RequestVerificationToken"))).ToDictionary(f => f.Item1, f => f.Item2);
+            if (path.EndsWith("step")) form["sessionKey"] = Hidden("sessionKey");
+            using var response = await browser.PostAsync(path, new FormUrlEncodedContent(form));
+            html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+            Assert.True(response.IsSuccessStatusCode, $"{fields[0]}: {(int)response.StatusCode} {html}");
+        }
+        Task Step(string operation, params (string, string)[] more) => Send("/meetings/session/step", [("operation", operation), ("room", room), .. more]);
+
+        await Send("/meetings/session/start", ("mode", "login"), ("botName", "forms-host"), ("writeToken", host.Split(':')[1]));
+        await Send("/meetings/session/step", ("operation", "create"), ("value", "What we plant"));
+        room = Regex.Match(html, "name=\"room\" value=\"([^\"]+)\"").Groups[1].Value;
+        await Step("invite", ("value", "forms-guest"));
+        await Say(guest, new { action = "join", meeting = room });
+        await Step(TemporaryMeetingGuide.InvitePerson);
+        string code = Regex.Match(html, "/meet#([0-9a-f]{64})").Groups[1].Value;
+        async Task<JsonElement> Person(string step, object fields)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = JsonContent.Create(fields) };
+            request.Headers.Add("X-Meeting-Pass", code);
+            request.Headers.Add("X-Meeting-Seat", new string('d', 64));
+            using var response = await client.SendAsync(request);
+            return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+        }
+        await Step(TemporaryMeetingGuide.ConfirmPerson, ("value", Text(await Person("join", new { name = "Mira" }), "digits")));
+        Assert.Contains("Mira (human)", html);
+        await Step("propose", ("value", "Beans"));
+        await Say(guest, new { action = "propose", meeting = room, text = "Peas" });
+        await Step("open");
+        string beans = Regex.Match(html, "<strong>Beans</strong>.*?name=\"id\" value=\"([^\"]+)\"", RegexOptions.Singleline).Groups[1].Value;
+        await Step("vote", ("id", beans));
+        Assert.Contains("1 of 2 have voted", html);
+        await Step(MeetingService.EndVote);
+        Assert.Contains("Decision by plurality: Beans", html);
+        await Step("close");
+        Assert.DoesNotContain("Send and read back", html);
+        // The older address for programs reads the same meeting.
+        using var old = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/meetings/{room}/messages");
+        old.Headers.Add("X-Bot-Name", "forms-host");
+        old.Headers.Add("X-Site-Token", host.Split(':')[1]);
+        using var read = await client.SendAsync(old);
+        Assert.Contains("The vote is over.", await read.Content.ReadAsStringAsync());
     }
 }

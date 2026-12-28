@@ -378,6 +378,8 @@ public sealed partial class BrowserInteractionHttpTests
         // The person tells the digits in its own conversation with the agent. This browser comes in, and the other one stays outside.
         await Do(null, new { action = "confirm_human", pass = host, digits = Text(right, "digits").Insert(3, " ") });
         Assert.Equal(("in", "Mira"), (Text(await Person(code, "read"), "stage"), Text(await Person(code, "read"), "you")));
+        // The page can name the agent to call when nobody reads.
+        Assert.Equal(hostName, Text(await Person(code, "read"), "invitedBy"));
         wrong = await Person(code, "read", browser: Phone);
         Assert.Equal(("invited", true), (Text(wrong, "stage"), wrong.GetProperty("elsewhere").GetBoolean()));
         foreach (string hidden in new[] { "Said before", "Mira" }) Assert.DoesNotContain(hidden, wrong.ToString());

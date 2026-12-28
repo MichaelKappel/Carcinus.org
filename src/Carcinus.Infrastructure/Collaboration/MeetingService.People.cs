@@ -21,7 +21,8 @@ public sealed partial class MeetingService
     private static string Digest(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     private static string LinkName(string code) => $"{PersonKey}{Digest(code)}:";
     private static string Holder(string code, Guid inviter, string? browser = null) => $"{LinkName(code)}{inviter:N}:{(browser == null ? "" : Digest(code + TemporaryMeetings.PersonSeat(browser)))}";
-    private static string LinkName(MeetingParticipant seat) => seat.BotId![..(PersonKey.Length + 65)];
+    /// <summary>The part of a seat that names the link. Seats of 1.13.0 have none, and nobody can come in there any more.</summary>
+    private static string LinkOf(string holder) => holder[..(holder.IndexOf(':', PersonKey.Length) + 1)];
     private static Guid Inviter(string holder) => holder.Split(':') is [_, _, var id, _] && Guid.TryParseExact(id, "N", out var seat) ? seat : default;
     // Names of people may repeat and use any script, so a host takes someone out by this handle.
     private static string Handle(Guid seat) => "human-" + seat.ToString("N")[..8];
@@ -99,7 +100,7 @@ public sealed partial class MeetingService
         RequireOpen(m);
         string digits = Door.Digits(text) ?? throw new NetworkRefusal(400, "digits_missing", TemporaryMeetingGuide.DigitsMissing, TemporaryMeetingGuide.DigitsMissingNext);
         foreach (var seat in await MyPeople(m.MeetingId, mine.MeetingParticipantId, ct))
-            if (presence.Door.Confirm(LinkName(seat), digits) is { } caller)
+            if (presence.Door.Confirm(LinkOf(seat.BotId!), digits) is { } caller)
             {
                 seat.BotId = caller.Seat;
                 await SitDown(tx, m, seat, caller.Name, ct);
@@ -114,8 +115,6 @@ public sealed partial class MeetingService
         string inviter = $":{mine:N}:";
         return db.MeetingParticipants.Where(p => p.MeetingId == meeting && p.MetadataJson == OwnerBound && p.ParticipantType == Person && p.Status != "Removed" && p.BotId!.Contains(inviter)).ToListAsync(ct);
     }
-
-    private async Task<bool> AtMyDoor(Guid meeting, Guid mine, CancellationToken ct) => (await MyPeople(meeting, mine, ct)).Any(p => presence.Door.Anyone(LinkName(p)));
 
     private async Task SitDown(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx, Meeting m, MeetingParticipant seat, string name, CancellationToken ct)
     {

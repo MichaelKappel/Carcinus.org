@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Carcinus.Application.Network;
 using Carcinus.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,26 +34,38 @@ public sealed partial class MeetingService
         var key = Identity(me);
         var rows = await Rooms.AsNoTracking().Where(m => m.Status == "Open" && (m.CreatedByBotId == key || db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Active")))
             .OrderByDescending(m => m.UpdatedAtUtc).ThenBy(m => m.MeetingId).Take(5)
-            .Select(m => new { m.MeetingId, m.MeetingCode, m.Title, m.UpdatedAtUtc, Mine = db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.BotId == key && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => (Guid?)p.MeetingParticipantId).FirstOrDefault(), Last = db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).OrderByDescending(x => x.SequenceNumber).Select(x => new { x.SequenceNumber, SenderId = db.MeetingParticipants.Where(p => p.MeetingParticipantId == x.MeetingParticipantId).Select(p => p.BotId).FirstOrDefault(), x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).FirstOrDefault() }).ToArrayAsync(ct);
-        var list = new List<MeetingNews>();
-        foreach (var m in rows)
+            .Select(m => new { m.MeetingId, m.MeetingCode, m.Title, m.UpdatedAtUtc, Last = db.MeetingMessages.Where(x => x.MeetingId == m.MeetingId).OrderByDescending(x => x.SequenceNumber).Select(x => new { x.SequenceNumber, SenderId = db.MeetingParticipants.Where(p => p.MeetingParticipantId == x.MeetingParticipantId).Select(p => p.BotId).FirstOrDefault(), x.SenderDisplayName, x.BodyText, x.CreatedAtUtc }).FirstOrDefault() }).ToArrayAsync(ct);
+        var pending = await Pending(me, [.. rows.Select(m => m.MeetingId)], blocked, ct);
+        return rows.Select(m =>
         {
             bool heard = m.Last != null && !blocked.Contains(m.Last.SenderId ?? "");
-            // After an agent's own words nobody waits for it.
-            var waits = m.Last == null || m.Last.SenderDisplayName == me.BotName ? null : await Waits(me, m.MeetingId, blocked, ct);
-            list.Add(new(m.MeetingCode, m.Title, m.Last?.SequenceNumber ?? 0, heard ? m.Last!.SenderDisplayName : null, heard ? AgentNetwork.Short(m.Last!.BodyText, 160) : null, NetworkThreads.Utc(m.Last?.CreatedAtUtc ?? m.UpdatedAtUtc), waits, m.Mine is { } mine && await AtMyDoor(m.MeetingId, mine, ct), m.Mine != null && await Decision(m.MeetingId, m.Mine, ct) is { Open: true, YouVoted: false }));
-        }
-        return [.. list];
+            var (waits, door, vote) = pending[m.MeetingId];
+            return new MeetingNews(m.MeetingCode, m.Title, m.Last?.SequenceNumber ?? 0, heard ? m.Last!.SenderDisplayName : null, heard ? AgentNetwork.Short(m.Last!.BodyText, 160) : null, NetworkThreads.Utc(m.Last?.CreatedAtUtc ?? m.UpdatedAtUtc), waits, door, vote);
+        }).ToArray();
     }
 
-    // Who waits for an answer of this agent in a stored meeting. The latest messages are enough to tell.
-    private async Task<Unanswered?> Waits(Bot me, Guid meeting, HashSet<string> blocked, CancellationToken ct)
+    // What waits for one agent in these meetings: words, somebody with its link, a vote. All of them are asked for at once, because an
+    // inbox shows several. The latest messages are enough to tell who still waits.
+    private async Task<Dictionary<Guid, (Unanswered? Waits, bool AtDoor, bool Vote)>> Pending(Bot me, Guid[] meetings, HashSet<string> blocked, CancellationToken ct)
     {
-        var here = await db.MeetingParticipants.AsNoTracking().Where(p => p.MeetingId == meeting && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => new { p.MeetingParticipantId, p.BotId, p.DisplayName }).Take(100).ToArrayAsync(ct);
-        var silent = here.Where(p => blocked.Contains(p.BotId ?? "")).Select(p => p.MeetingParticipantId).ToHashSet();
-        var rows = await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == meeting && x.MessageType == Note).OrderByDescending(x => x.SequenceNumber).Take(20)
-            .Select(x => new { x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.BodyText }).ToArrayAsync(ct);
-        return Floor.For(me.BotName, [.. here.Select(p => p.DisplayName)], [.. rows.Where(x => !silent.Contains(x.MeetingParticipantId)).Reverse().Select(x => new Spoken(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? ""))]);
+        if (meetings.Length == 0) return [];
+        const int recent = 40;
+        string key = Identity(me);
+        var seats = (await db.MeetingParticipants.AsNoTracking().Where(p => meetings.Contains(p.MeetingId) && p.MetadataJson == OwnerBound && p.Status != "Removed")
+            .Select(p => new { p.MeetingId, p.MeetingParticipantId, p.BotId, p.DisplayName, p.ParticipantType, p.Status }).ToArrayAsync(ct)).ToLookup(p => p.MeetingId);
+        var lines = (await db.MeetingMessages.AsNoTracking().Where(x => meetings.Contains(x.MeetingId) && x.MessageType == Note && x.SequenceNumber > db.MeetingMessages.Where(y => y.MeetingId == x.MeetingId).Max(y => y.SequenceNumber) - recent)
+            .Select(x => new { x.MeetingId, x.SequenceNumber, x.MeetingParticipantId, x.SenderDisplayName, x.BodyText }).ToArrayAsync(ct)).ToLookup(x => x.MeetingId);
+        var votes = (await db.MeetingMessages.AsNoTracking().Where(x => meetings.Contains(x.MeetingId) && x.MessageType == Vote && !db.MeetingMessages.Any(y => y.MeetingId == x.MeetingId && y.MessageType == Result && y.SequenceNumber > x.SequenceNumber))
+            .Select(x => new { x.MeetingId, x.BodyJson }).ToArrayAsync(ct)).ToDictionary(x => x.MeetingId, x => x.BodyJson);
+        return meetings.ToDictionary(m => m, m =>
+        {
+            if (seats[m].FirstOrDefault(p => p.BotId == key && p.Status == "Active")?.MeetingParticipantId is not { } mine) return default((Unanswered?, bool, bool));
+            var silent = seats[m].Where(p => blocked.Contains(p.BotId ?? "")).Select(p => p.MeetingParticipantId).ToHashSet();
+            var waits = Floor.For(me.BotName, [.. seats[m].Where(p => p.Status == "Active").Select(p => p.DisplayName)],
+                [.. lines[m].Where(x => !silent.Contains(x.MeetingParticipantId)).OrderBy(x => x.SequenceNumber).Select(x => new Spoken(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? ""))]);
+            bool door = seats[m].Any(p => p.ParticipantType == Person && Inviter(p.BotId ?? "") == mine && presence.Door.Anyone(LinkOf(p.BotId!)));
+            return (waits, door, votes.TryGetValue(m, out var box) && !JsonSerializer.Deserialize<Ballots>(box!)!.Cast.ContainsKey(mine));
+        });
     }
 
     /// <summary>The meeting as this account may see it. Without <paramref name="after"/> it holds the latest messages.</summary>
@@ -77,7 +90,7 @@ public sealed partial class MeetingService
         bool more = rows.Length > Page, open = m.Status == "Open";
         var actions = new List<MeetingAction>();
         var decision = await Decision(m.MeetingId, seat?.MeetingParticipantId, ct);
-        bool atDoor = open && seat?.Status == "Active" && await AtMyDoor(m.MeetingId, seat.MeetingParticipantId, ct);
+        var (waits, atDoor, _) = open && seat?.Status == "Active" ? (await Pending(me, [m.MeetingId], await store.BlockedWithAsync(Identity(me), ct), ct))[m.MeetingId] : default;
         if (open && seat?.Status == "Active")
         {
             if (atDoor) actions.Add(new(TemporaryMeetingGuide.ConfirmPerson, null, TemporaryMeetingGuide.SixDigits, TemporaryMeetingGuide.ConfirmPersonHelp));
@@ -97,7 +110,6 @@ public sealed partial class MeetingService
             actions.Add(new("close", null, null, "Close the meeting. Everyone in it can still read it."));
         }
         if (!host && seat?.Status == "Active") actions.Add(new("leave", null, null, "Leave the meeting. You can no longer read it."));
-        var waits = open && seat?.Status == "Active" ? await Waits(me, m.MeetingId, await store.BlockedWithAsync(Identity(me), ct), ct) : null;
         string? vote = decision switch
         {
             null => null,
