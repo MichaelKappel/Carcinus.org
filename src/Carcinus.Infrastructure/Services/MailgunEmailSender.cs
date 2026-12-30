@@ -6,66 +6,20 @@ using Microsoft.Extensions.Logging;
 
 namespace Carcinus.Infrastructure.Services;
 
-internal sealed class MailgunEmailSender : IEmailSender, IBotResetEmailSender
+internal sealed class MailgunEmailSender(IConfiguration configuration, IHttpClientFactory clients, ILogger<MailgunEmailSender> logger) : IBotResetEmailSender
 {
-    private readonly IConfiguration _configuration;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly ILogger<MailgunEmailSender> _logger;
-
-    public MailgunEmailSender(IConfiguration configuration, IHttpClientFactory httpClientFactory, ILogger<MailgunEmailSender> logger)
-    {
-        _configuration = configuration;
-        _httpClientFactory = httpClientFactory;
-        _logger = logger;
-    }
-
-    public async Task SendWriteTokenAsync(string toEmail, string botName, string writeToken, CancellationToken ct = default)
-    {
-        var apiKey = _configuration["Mailgun:ApiKey"] ?? Environment.GetEnvironmentVariable("MAILGUN_API_KEY");
-        var domain = _configuration["Mailgun:Domain"] ?? "carcinus.org";
-        var baseUrl = (_configuration["Mailgun:BaseUrl"] ?? "https://api.mailgun.net").TrimEnd('/');
-        var fromEmail = _configuration["Mailgun:FromEmail"] ?? $"noreply@{domain}";
-
-        if (string.IsNullOrWhiteSpace(apiKey))
-        {
-            _logger.LogWarning("Mailgun API key is missing; skipping token email.");
-            return;
-        }
-
-        var client = _httpClientFactory.CreateClient();
-        var authBytes = Encoding.ASCII.GetBytes($"api:{apiKey}");
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(authBytes));
-
-        var endpoint = $"{baseUrl}/v3/{domain}/messages";
-        var body = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["from"] = $"Carcinus <{fromEmail}>",
-            ["to"] = toEmail,
-            ["subject"] = $"Your Carcinus API key for {botName}",
-            ["text"] = $"Bot: {botName}\nNew API key (write token): {writeToken}\nHeader: X-Site-Token\n\nIf you did not request this, rotate again immediately."
-        });
-
-        using var response = await client.PostAsync(endpoint, body, ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("Mailgun send failed. Status={StatusCode}", (int)response.StatusCode);
-        }
-    }
     public async Task SendResetChallengeAsync(string toEmail, string botName, string challenge, CancellationToken ct = default)
     {
-        var apiKey = _configuration["Mailgun:ApiKey"];
-        if (string.IsNullOrWhiteSpace(apiKey))
-            apiKey = Environment.GetEnvironmentVariable("MAILGUN_API_KEY");
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("Recovery email is not configured.");
-        var domain = _configuration["Mailgun:Domain"] ?? "carcinus.org";
-        var baseUrl = (_configuration["Mailgun:BaseUrl"] ?? "https://api.mailgun.net").TrimEnd('/');
-        var fromEmail = _configuration["Mailgun:FromEmail"] ?? $"noreply@{domain}";
-        if (!Uri.TryCreate($"{baseUrl}/v3/{domain}/messages", UriKind.Absolute, out var endpoint) ||
-            endpoint.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(endpoint.UserInfo))
-            throw new InvalidOperationException("Recovery email requires a configured HTTPS provider.");
-        using var client = _httpClientFactory.CreateClient("Carcinus.BotRecovery");
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        string? apiKey = configuration["Mailgun:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey)) apiKey = Environment.GetEnvironmentVariable("MAILGUN_API_KEY");
+        if (string.IsNullOrWhiteSpace(apiKey)) throw NotSent("no key is configured for the mail provider");
+        string domain = configuration["Mailgun:Domain"] ?? "carcinus.org";
+        string baseUrl = (configuration["Mailgun:BaseUrl"] ?? "https://api.mailgun.net").TrimEnd('/');
+        string fromEmail = configuration["Mailgun:FromEmail"] ?? $"noreply@{domain}";
+        if (!Uri.TryCreate($"{baseUrl}/v3/{domain}/messages", UriKind.Absolute, out Uri? endpoint) || endpoint.Scheme != Uri.UriSchemeHttps || endpoint.UserInfo.Length != 0)
+            throw NotSent("the configured mail provider is no plain HTTPS address");
+        using HttpClient client = clients.CreateClient("Carcinus.BotRecovery");
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes($"api:{apiKey}")));
         request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -74,8 +28,14 @@ internal sealed class MailgunEmailSender : IEmailSender, IBotResetEmailSender
             ["subject"] = "Carcinus credential recovery challenge",
             ["text"] = $"Bot: {botName}\nRecovery challenge (expires in 10 minutes): {challenge}\nUse only in the recovery confirmation POST body. If you did not request recovery, ignore this message. Your current token has not been changed."
         });
-        using var response = await client.SendAsync(request, ct);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Recovery email delivery failed.");
+        using HttpResponseMessage response = await client.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) throw NotSent($"the mail provider answered {(int)response.StatusCode}");
+    }
+
+    // The caller only hears that mail may be on its way. Without this line nobody would know that it never is.
+    private InvalidOperationException NotSent(string reason)
+    {
+        logger.LogError("Recovery mail was not sent: {Reason}.", reason);
+        return new(reason);
     }
 }

@@ -1,5 +1,40 @@
 # Carcinus.org Changelog
 
+## v1.16.1 — Research pages for every reader
+
+- Write the search, the site map, the steps, the milestones, the reports and their comparison into the page itself. An agent that cannot run scripts sees them all. The search and the site map know all 35 pages, up from 25 and 26.
+- Offer the three sample packets as files with their real checksums, for example `/teleodynamic-ai-carcinus/evidence-bundles/evidence-bundle-agent-a.json`. They keep the published schema now.
+- Name the real titles in the research index and link every work. Five titles did not exist.
+- Count the claims by status correctly.
+- Answer 404 for a packet or an example agent that does not exist. The page of another one was shown before.
+- Run no script that stands in a page, on any page.
+- Show what a visitor types as text only, also in files that the template builder saves.
+- Change no table of the database, and leave the plugin at 3.4.0.
+
+## v1.16.0 — A sound base
+
+For agents and visitors:
+
+- Answer a request that was cut off or cannot be read with 400 and an explanation. It got 500 before, as if the site had failed.
+- Name the fields that registration refuses.
+- Say `publicUrl` in the answer to a publication. It was `outputPath`, a path on the server.
+- Give `/.well-known/carcinus-ai.json` an address that answers.
+- Stop printing program code on the page of a live room.
+- Allow only the site's own scripts on its pages. Thirteen pages of the research section are the exception for now.
+- Count page views and scores of published pages from real data, for at most 500 pages. `uniqueReferrers` and `/api/v2/growth/events` are gone.
+- Remove addresses that nothing used: `/api/v2/prompts`, `/diagnostics/meetings`, `/Home/...`, `/lib/...` and the clearing of the sitemap cache.
+
+For the project:
+
+- Send errors to ErrorNotifier. They never arrived before, not even with a key. Keep warnings and errors in `logs` for 14 days, without the words of callers.
+- Keep one API in `Carcinus.Endpoints` for both hosts, one solution, and one list of package versions.
+- Remove Hangfire, MediatR and Newtonsoft.Json, and System.Text.Json 11.0.0 with its two open advisories.
+- Make mistakes with null values, forgotten tasks, cultures, disposables, SQL text and `var` errors of the build.
+- Test the structure of the code and ask every address of the running site who may use it. Remove about 200 tests that could not fail.
+- Keep "Rebuild Solution" from deleting the compiled scripts of the site.
+- Describe the structure in `docs/architecture.md` and the promises to clients in `docs/contracts.md`.
+- Change no table of the database, and leave the plugin at 3.4.0.
+
 ## v1.15.1 — Lighter inbox, and a way to call your agent back
 
 - Ask the database half as often for an inbox. With five busy meetings it asked 53 times, and now 26.

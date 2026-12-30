@@ -21,12 +21,12 @@ public static partial class PersonaDbInitializer
 
     internal static string CreateMissing(string script)
     {
-        var groups = new List<(string Table, List<string> Statements)>();
-        foreach (var statement in Separator().Split(script).Select(s => s.Trim()).Where(s => s.Length > 0))
+        List<(string Table, List<string> Statements)> groups = new List<(string Table, List<string> Statements)>();
+        foreach (string statement in Separator().Split(script).Select(s => s.Trim()).Where(s => s.Length > 0))
         {
-            var match = Target().Match(statement);
+            Match match = Target().Match(statement);
             if (!match.Success) throw new InvalidOperationException("Unexpected statement in the persona schema script.");
-            var table = match.Groups[1].Value;
+            string table = match.Groups[1].Value;
             if (statement.StartsWith("CREATE TABLE", StringComparison.Ordinal)) groups.Add((table, [statement]));
             else groups.Single(g => g.Table == table).Statements.Add(statement);
         }

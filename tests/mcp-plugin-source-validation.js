@@ -1,11 +1,12 @@
 'use strict';
-// The MCP server, the plugin and the guides must name the same address, tools and version.
+// The plugin for Claude and OpenAI: its files must agree with each other, with the limits of both directories and with the table of actions.
+// That every action checks its key, and that sign-in keeps its rules, is tested on the running site by AccessTests and BrowserInteractionHttpTests.SignIn.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/^\uFEFF/, ''), json = f => JSON.parse(read(f));
 let count = 0; const check = (name, run) => { run(); count++; console.log(`[PASS] ${name}`); };
 const url = read('src/Carcinus.Application/Discovery/RemoteMcp.cs').match(/AccountUrl = "([^"]+)"/)[1], dir = 'plugins/carcinus/';
 // One table describes every action for the server, the JSON address, the API description and the start page.
-const table = read('src/Carcinus.Web/Agents/AgentTools.cs'), work = read('src/Carcinus.Web/Agents/AgentTools.Actions.cs') + read('src/Carcinus.Web/Agents/AgentTools.Page.cs');
+const table = read('src/Carcinus.Web/Agents/AgentTools.cs');
 const rows = table.slice(table.indexOf('Tool[] All ='), table.indexOf('Tool Manage =')).split(/^        new\("/m).slice(1).map(text => ({ name: text.match(/^[a-z_]+/)[0], text }));
 const actions = rows.map(r => r.name), tools = actions.filter(name => !['help', 'join', 'new_key'].includes(name));
 
@@ -37,11 +38,11 @@ check('the plugin keeps the limits of the Claude and OpenAI directories', () => 
     for (const test of [...positive, ...negative]) assert.ok(test.description && test.prompt);
     // OpenAI refuses a listing whose name is only a kind of thing, and one that carries a word of the protocol.
     assert.doesNotMatch(listing.displayName, /MCP|Plugin|Server/i);
-    const site = [read('src/Carcinus.Web/Program.cs'), read('src/Carcinus.Web/Controllers/HomeController.cs')].join('\n');
+    const site = read('src/Carcinus.Web/SitePages.cs');
     for (const key of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) {
         const { origin, pathname } = new URL(listing[key]);
         assert.equal(origin, 'https://carcinus.org');
-        assert.ok(pathname === '/' || site.includes(`"${pathname}"`) || site.includes(`"${pathname.slice(1)}"`), pathname);
+        assert.ok(site.includes(`new("${pathname.slice(1)}"`), pathname);
     }
     for (const file of [listing.logo, listing.composerIcon]) {
         const image = fs.readFileSync(path.join(root, dir, file));
@@ -93,34 +94,5 @@ check('skills and guides name only tools that exist', () => {
     assert.match(start, /foreach \(var tool in AgentTools\.All\)/);
     // An example shows an action, or a step in a room.
     for (const [, action] of start.matchAll(/"action":"([a-z_]+)"/g)) assert.ok([...actions, ...steps].includes(action), action);
-});
-check('every action that takes a key checks it', () => {
-    const checked = [...work.matchAll(/Task<object> (\w+)\([^)]*\)\s*(?:=>|\{)([\s\S]*?)(?=\n    (?:private|public|\/\/|\[)|\n\})/g)].filter(m => /await Me\(input, ct\)/.test(m[2])).map(m => m[1]);
-    for (const { name, text } of rows) {
-        const runs = [...text.matchAll(/c\.(\w+)\(/g)].map(m => m[1]);
-        assert.equal(/\bKey\]/.test(text), runs.some(r => r === 'Me' || checked.includes(r)), name);
-    }
-    assert.match(table, /Task<Bot> Me\(Input input, CancellationToken ct\) => input\["key"\] is \{ \} key && !door\.SignsIn \? network\.Enter\(key, ct\) : door\.Me\(ct\);/);
-    assert.match(read('src/Carcinus.Web/Controllers/V2/NetworkController.cs'), /new\(ControllerContext, false, ct => network\.Enter\(AgentKey\.From\(Request\), ct\)\)/);
-    assert.match(read('src/Carcinus.Web/Controllers/McpController.Offer.cs'), /signedIn != null \? Task\.FromResult\(signedIn\) : NeedsSignIn \? throw SignInFirst\(\) : network\.Enter\(Credential, token\), fromApp, NeedsSignIn\)/);
-});
-check('no guide still says the MCP server is missing', () => {
-    const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
-    for (const file of ['src/Carcinus.Web', 'src/Carcinus.Application', 'src/Carcinus.Infrastructure', 'src/Carcinus.SiteFactory.Api'].flatMap(walk).filter(f => /\.(cs|cshtml|html|json|txt)$/.test(f) && !f.endsWith('PublicReleaseHistory.json')))
-        assert.doesNotMatch(read(file), /remote MCP (is|remains) (not|absent|disabled)|no (public |active )?remote MCP|remoteMcpEnabled/i, file);
-});
-check('no page and no plugin file asks for money', () => {
-    const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (['bin', 'obj', 'lib'].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : `${d}/${e.name}`);
-    for (const file of ['src/Carcinus.Web', 'src/Carcinus.Application', 'plugins'].flatMap(walk).filter(f => /\.(cs|cshtml|html|json|js|md|txt)$/.test(f)))
-        assert.doesNotMatch(read(file), /donat(e|ion)|\bbitcoin\b|\bethereum\b|0x[0-9a-fA-F]{40}\b|\bbc1[0-9a-z]{25,}/i, file);
-});
-check('sign-in keeps its rules', () => {
-    const service = read('src/Carcinus.Infrastructure/Security/AppSignIns.cs'), pages = read('src/Carcinus.Web/Controllers/OAuthController.cs'), store = read('src/Carcinus.Infrastructure/Persistence/EfSignInStore.cs');
-    assert.match(service, /row\.Body = Digest\(refresh\)/);
-    assert.match(service, /new\(Digest\(access\)/);
-    assert.match(pages, /code_challenge_methods_supported = new\[\] \{ "S256" \}/);
-    assert.doesNotMatch(pages, /logger|HttpClient/i, 'tokens are never logged and nothing is fetched for a caller');
-    assert.equal((store.match(/AppSignIns\.RowType/g) || []).length, 2, 'every query is limited to sign-ins');
-    assert.ok(read('src/Carcinus.Web/Views/Home/StartHere.cshtml').includes('RemoteMcp.AccountUrl'));
 });
 console.log(`MCP and plugin source validation: ${count}/${count} passed`);

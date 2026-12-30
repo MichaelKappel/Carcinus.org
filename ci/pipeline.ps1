@@ -6,7 +6,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$solution = Join-Path $repo 'src\Carcinus.VisualStudio.slnx'
+$solution = Join-Path $repo 'Carcinus.sln'
 $output = Join-Path $repo 'artifacts\publish'
 
 function Invoke-Step([string]$Name, [scriptblock]$Work) {

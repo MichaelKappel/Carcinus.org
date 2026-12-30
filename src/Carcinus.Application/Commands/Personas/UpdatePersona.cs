@@ -1,13 +1,14 @@
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Commands.Personas;
 
-public sealed record UpdatePersonaCommand : IRequest<PersonaDto>
+public sealed record UpdatePersonaCommand : ICommand<PersonaDto>
 {
     public string Slug { get; init; } = string.Empty;
     public string BotName { get; init; } = string.Empty;
@@ -46,18 +47,18 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
     public async Task<PersonaDto> Handle(UpdatePersonaCommand command, CancellationToken ct)
     {
         string slug = command.Slug?.Trim().ToLowerInvariant() ?? "";
-        if (!PublicReadService.IsValidSlug(slug)) throw new ArgumentException("Invalid persona slug.");
+        if (!Slug.IsValid(slug)) throw new InvalidInputException("Invalid persona slug.");
         PersonaInput.Validate(command.DisplayName, command.RoleTitle, command.ShortDescription, command.AvatarUrl,
             command.LongDescription, command.SystemPrompt, command.PostHistoryInstructions, command.Greeting,
             command.ExampleDialogues, command.PublicProfileHtml, command.Tags, command.Capabilities, command.SameAsLinks);
         Bot bot = await _botRepo.GetByBotNameAsync(command.BotName, ct)
-            ?? throw new KeyNotFoundException(ErrorCodes.BotNotFound);
+            ?? throw new NotFoundException(ErrorCodes.BotNotFound);
 
         if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
 
         Persona persona = await _personaRepo.GetBySlugAsync(slug, ct)
-            ?? throw new KeyNotFoundException("PERSONA_NOT_FOUND");
+            ?? throw new NotFoundException("PERSONA_NOT_FOUND");
 
         BotOwnerAccess.RequireResource(persona.BotId, bot, "PERSONA_NOT_FOUND");
 
@@ -82,6 +83,6 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
         persona.VersionNumber++;
 
         await _personaRepo.UpdateAsync(persona, ct);
-        return CreatePersonaCommandHandler.MapToDto(persona, command.BotName);
+        return PersonaDto.Of(persona, command.BotName);
     }
 }

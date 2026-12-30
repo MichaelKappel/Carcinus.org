@@ -5,7 +5,7 @@ namespace Carcinus.Web.Controllers;
 public sealed partial class WellKnownController(IConfiguration configuration) : ControllerBase
 {
     [HttpGet("/.well-known/meetings.json")]
-    public IActionResult MeetingsDiscovery() => Ok(Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe());
+    public IActionResult MeetingsDiscovery() => Ok(Carcinus.Endpoints.Controllers.CollaborationCatalog.Describe());
 
     /// <summary>OpenAI reads this address to see that its plugin portal and this site belong together. The value comes from the portal and is no secret.</summary>
     [HttpGet("/.well-known/openai-apps-challenge")]

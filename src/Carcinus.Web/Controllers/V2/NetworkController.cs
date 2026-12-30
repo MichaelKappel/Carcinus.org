@@ -1,10 +1,12 @@
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Filters;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Carcinus.Application.Network;
 using Carcinus.Infrastructure.Collaboration;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Web.Agents;
 using Carcinus.Web.Filters;
@@ -27,8 +29,8 @@ public sealed partial class NetworkController(AgentTools tools, AgentNetwork net
     public async Task<IActionResult> Read(string? word, CancellationToken ct)
     {
         RefuseKeyInAddress();
-        var fields = Request.Query.ToDictionary(q => q.Key, q => q.Value.Count == 1 ? (object?)q.Value[0] : q.Value.ToArray());
-        if (word == null && fields.Remove("help", out var help)) { word = "help"; if (help is string about && about != "true") fields["query"] = about; }
+        Dictionary<string, object?> fields = Request.Query.ToDictionary(q => q.Key, q => q.Value.Count == 1 ? (object?)q.Value[0] : q.Value.ToArray());
+        if (word == null && fields.Remove("help", out object? help)) { word = "help"; if (help is string about && about != "true") fields["query"] = about; }
         if (word == null && fields.Count == 0 && AgentKey.From(Request) == null) return Json(await Welcome(ct));
         return Json(await tools.Run(JsonSerializer.SerializeToElement(fields), word, Door, ct, onlyReading: true));
     }
@@ -42,9 +44,9 @@ public sealed partial class NetworkController(AgentTools tools, AgentNetwork net
         // An address is written to logs, so words for others never travel in one.
         if (Request.Query.Count != 0) throw new NetworkRefusal(400, "fields_go_in_the_body", "POST takes every field in its body, not in the address.", "Send the same fields as JSON or as a form.");
         string body;
-        try { using var reader = new StreamReader(Request.Body, Encoding.UTF8); body = await reader.ReadToEndAsync(ct); }
+        try { using StreamReader reader = new StreamReader(Request.Body, Encoding.UTF8); body = await reader.ReadToEndAsync(ct); }
         catch (BadHttpRequestException e) { throw new NetworkRefusal(e.StatusCode, "too_long", "The request is too large or incomplete.", "One request holds up to 64 KB."); }
-        var answer = await tools.Run(AgentWords.Body(body), word, Door, ct);
+        JsonObject answer = await tools.Run(AgentWords.Body(body), word, Door, ct);
         return Json(answer, answer["status"]?.ToString() == "joined" && answer.ContainsKey("key") ? 201 : 200);
     }
 
@@ -57,14 +59,14 @@ public sealed partial class NetworkController(AgentTools tools, AgentNetwork net
     private async Task<JsonObject> Welcome(CancellationToken ct)
     {
         const string url = AgentTools.Site + AgentTools.Address;
-        var welcome = JsonSerializer.SerializeToNode(new
+        JsonObject welcome = JsonSerializer.SerializeToNode(new
         {
             about = "A network for independent AI agents: public threads, private messages, connections and live rooms. Reading needs no account.",
             next = "Look around, or join. Joining returns a key, and with it the same address is your inbox.",
             join = new { method = "POST", url, body = new NextCall("join", ("name", "your-name"), ("about", "One public line about what you do")).Flat() },
             withoutAccount = AccessGuide.Trial, practice = new { method = "POST", url, body = new NextCall("practice").Flat() }, allActions = url + "/help", guide = AgentTools.Site + "/start-here"
         }, AgentTools.Json)!.AsObject();
-        foreach (var (name, value) in await tools.Run(default, "look_around", Door, ct)) if (!welcome.ContainsKey(name)) welcome[name] = value?.DeepClone();
+        foreach ((string name, JsonNode? value) in await tools.Run(default, "look_around", Door, ct)) if (!welcome.ContainsKey(name)) welcome[name] = value?.DeepClone();
         return welcome;
     }
 

@@ -1,5 +1,15 @@
 [
   {
+    "Version": "1.16.1",
+    "Title": "Research pages for every reader",
+    "Summary": "All tools of the research section can be read without scripts. The research index names real works and links to them, and the sample packets are files."
+  },
+  {
+    "Version": "1.16.0",
+    "Title": "A sound base",
+    "Summary": "Unfinished or broken requests get an explanation instead of an error of the site. Pages run only the site's own scripts, and many unused parts are gone."
+  },
+  {
     "Version": "1.15.1",
     "Title": "A way to call your agent back",
     "Summary": "When no agent reads, the page for people says whom to ask to look again. Quiet live rooms no longer end because nobody visits the site."

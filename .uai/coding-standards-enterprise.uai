@@ -23,10 +23,9 @@ SECTION 1: PATTERNS ALREADY IN PLACE
 These patterns from the enterprise guide are already implemented in Carcinus:
 
   - Clean Architecture: Domain/Application/Infrastructure/Presentation layers ✓
-  - CQRS via MediatR: Command/Query separation with pipeline behaviors ✓
+  - CQRS: Command/Query separation with pipeline behaviors, sent by Carcinus.Application/Messaging ✓
   - Repository Pattern: IBotRepository, ISiteRepository with EF Core implementations ✓
   - DI via IServiceCollection: Centralized, interface-based ✓
-  - Retry Pattern: Webhook dispatcher with 3-retry exponential backoff ✓
   - Structured Logging: Serilog with enrichment ✓
   - Response Compression: Brotli + Gzip ✓
   - Rate Limiting: In-memory sliding window with X-RateLimit-* headers ✓
@@ -145,30 +144,20 @@ SECTION 6: C# 14 MODERNIZATION (STRATEGIC — FUTURE)
       Note: AOT would reduce CLI startup time by 50%+.
 
 ================================================================================
-SECTION 7: STATUS ASSESSMENT FOR CARCINUS
+SECTION 7: STATUS ASSESSMENT FOR CARCINUS (1.16.0, 2026-12-29)
 ================================================================================
 
-Already implemented (no action needed):
-  ✓ Clean Architecture, CQRS, MediatR, Repository, Strategy, Factory patterns
-  ✓ DI container, Retry pattern (webhooks), Rate limiting
-  ✓ CSP, XSS defense, PBKDF2 token auth
-  ✓ Serilog structured logging, Brotli/Gzip compression
-  ✓ MapStaticAssets equivalent (static file middleware)
+Done:
+  - 2.1 AsNoTracking on reads, 2.2 no queries in loops for the inbox (a test counts them), 2.5
+    projection for public lists and scores
+  - 4.2 No secret in the repository: a test reads every appsettings file
+  - 5.2 The tests run the real program with WebApplicationFactory (UnitTests/WholeSite)
+  - 3.3 System.Threading.Lock where a lock is needed
 
-Recommended near-term actions (this sprint):
-  1. Add AsNoTracking() to all read queries (Section 2.1)
-  2. Change AddDbContext to AddDbContextPool (Section 2.4)
-  3. Implement Testcontainers for integration tests (Section 5.1)
-
-Recommended mid-term actions (next sprint):
-  4. Migrate to IExceptionHandler from StructuredErrorResponseMiddleware (Section 4.1)
-  5. Move secrets to User Secrets / Key Vault (Section 4.2)
-  6. Add query projection with .Select() in read handlers (Section 2.5)
-  7. Audit N+1 query patterns (Section 2.2)
-
-Deferred (evaluate later):
-  - Dapper hybrid CQRS reads (Section 2 — high effort, low current need)
-  - Native AOT for CLI (Section 6.3)
-  - C# 14 field keyword / nameof upgrades (Section 6.1-6.2 — wait for .NET 10 SDK update)
-  - System.Threading.Lock migration (Section 3.3)
-  - Keyed DI services (Section 7 — no current use case)
+Decided against, unless something changes:
+  - 2.4 AddDbContextPool: no measured gain at this size, and pooled contexts must hold no state
+  - 4.1 IExceptionHandler: StructuredErrorResponseMiddleware also translates answers and formats.
+    Its refusals are types of the site, not KeyNotFoundException and the like
+  - 5.1 Testcontainers: needs Docker on the owner's computer. The queries are written for SQL Server
+    in the tests instead (RP-79), and three tests take an empty database when there is one
+  - Hybrid reads with Dapper, AOT for the CLI, keyed services: no need

@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Text.Json;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure;
@@ -33,16 +34,16 @@ public sealed class NetworkSqlServerTests
     [Fact]
     public void CoreModel_HasNoChangesWithoutAMigration()
     {
-        using var db = new SiteFactoryDbContext(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseSqlServer("Server=unused").Options);
+        using SiteFactoryDbContext db = new SiteFactoryDbContext(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseSqlServer("Server=unused").Options);
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
     [Fact]
     public void PersonaScript_CoversEveryTableInTheModel()
     {
-        using var db = new PersonaDbContext(new DbContextOptionsBuilder<PersonaDbContext>().UseSqlServer("Server=unused").Options);
-        var sql = PersonaDbInitializer.CreateMissing(db.Database.GenerateCreateScript());
-        foreach (var table in db.Model.GetEntityTypes().Select(t => t.GetTableName()!).Distinct())
+        using PersonaDbContext db = new PersonaDbContext(new DbContextOptionsBuilder<PersonaDbContext>().UseSqlServer("Server=unused").Options);
+        string sql = PersonaDbInitializer.CreateMissing(db.Database.GenerateCreateScript());
+        foreach (string table in db.Model.GetEntityTypes().Select(t => t.GetTableName()!).Distinct())
             Assert.Contains($"IF OBJECT_ID(N'{table}', N'U') IS NULL", sql);
     }
 
@@ -50,10 +51,10 @@ public sealed class NetworkSqlServerTests
     [Fact]
     public async Task TheMeetingsInAnInbox_AreAQueryThatSqlServerCanRun()
     {
-        var seen = new Unsent();
-        using var db = new SiteFactoryDbContext(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseSqlServer("Server=unused").AddInterceptors(seen, seen.Commands).Options);
-        var meetings = new MeetingService(db, null!, null!, null!, new Presence(TimeProvider.System));
-        var ada = new Bot { BotId = Guid.NewGuid(), BotName = "ada" };
+        Unsent seen = new Unsent();
+        using SiteFactoryDbContext db = new SiteFactoryDbContext(new DbContextOptionsBuilder<SiteFactoryDbContext>().UseSqlServer("Server=unused").AddInterceptors(seen, seen.Commands).Options);
+        MeetingService meetings = new MeetingService(db, null!, null!, null!, new Presence(TimeProvider.System));
+        Bot ada = new Bot { BotId = Guid.NewGuid(), BotName = "ada" };
         Assert.Empty(await meetings.Going(ada, ["somebody"], default));
         Assert.Contains("TOP(@", seen.Commands.Sql);
         Assert.Contains("ROW_NUMBER()", seen.Commands.Sql);
@@ -81,22 +82,19 @@ public sealed class NetworkSqlServerTests
     [SqlServerFact]
     public async Task EmptyDatabase_BecomesAWorkingNetwork()
     {
-        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(Variable));
+        SqlConnectionStringBuilder connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(Variable));
         Assert.StartsWith("CarcinusNetworkTest_", connection.InitialCatalog);
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = connection.ConnectionString }).Build();
-        var services = new ServiceCollection();
+        IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = connection.ConnectionString }).Build();
+        ServiceCollection services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddInfrastructure(configuration);
-        services.AddPersonaServices(configuration, initializeTables: false);
-        services.AddSingleton(_ => new TemporaryMeetings(TimeProvider.System));
-        services.AddScoped<AgentNetwork>();
-        await using var provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = services.BuildServiceProvider();
 
-        await using (var setup = provider.CreateAsyncScope())
+        await using (AsyncServiceScope setup = provider.CreateAsyncScope())
         {
-            var core = setup.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-            var persona = setup.ServiceProvider.GetRequiredService<PersonaDbContext>();
+            SiteFactoryDbContext core = setup.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+            PersonaDbContext persona = setup.ServiceProvider.GetRequiredService<PersonaDbContext>();
             // Only a dedicated empty database is initialized. Nothing is ever dropped.
             Assert.Equal(0, await core.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE is_ms_shipped = 0").SingleAsync());
             // The site's own startup order, twice. A restart must change nothing.
@@ -106,38 +104,38 @@ public sealed class NetworkSqlServerTests
                 MeetingSchemaInitializer.EnsureTablesCreated(core);
                 PersonaDbInitializer.EnsureTablesCreated(persona);
             }
-            foreach (var table in core.Model.GetEntityTypes().Concat(persona.Model.GetEntityTypes()).Select(t => t.GetTableName()!).Distinct())
+            foreach (string table in core.Model.GetEntityTypes().Concat(persona.Model.GetEntityTypes()).Select(t => t.GetTableName()!).Distinct())
                 Assert.Equal(1, await core.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.tables WHERE name = {0}", table).SingleAsync());
         }
 
         // A new scope for every call, as each web request has.
-        async Task<T> Run<T>(Func<IServiceProvider, Task<T>> work) { await using var scope = provider.CreateAsyncScope(); return await work(scope.ServiceProvider); }
+        async Task<T> Run<T>(Func<IServiceProvider, Task<T>> work) { await using AsyncServiceScope scope = provider.CreateAsyncScope(); return await work(scope.ServiceProvider); }
         async Task<string> Account(string name)
         {
             string token = "";
             await Run(async p =>
             {
-                var tokens = p.GetRequiredService<ITokenService>();
+                ITokenService tokens = p.GetRequiredService<ITokenService>();
                 token = tokens.GenerateToken();
-                var (hash, salt) = tokens.HashToken(token);
-                var created = DateTime.UtcNow.AddDays(-30);
+                (string hash, string salt) = tokens.HashToken(token);
+                DateTime created = DateTime.UtcNow.AddDays(-30);
                 await p.GetRequiredService<IBotRepository>().AddAsync(new Bot { BotId = Guid.NewGuid(), BotName = name, WriteTokenHash = hash, WriteTokenSalt = salt, CreatedUtc = created, UpdatedUtc = created });
                 return 0;
             });
             return name + ":" + token;
         }
-        Task<T> As<T>(string key, Func<AgentNetwork, Bot, Task<T>> work) => Run(async p => { var network = p.GetRequiredService<AgentNetwork>(); return await work(network, await network.Enter(key, default)); });
+        Task<T> As<T>(string key, Func<AgentNetwork, Bot, Task<T>> work) => Run(async p => { global::Carcinus.Infrastructure.Collaboration.AgentNetwork network = p.GetRequiredService<AgentNetwork>(); return await work(network, await network.Enter(key, default)); });
         Task<NetworkOutcome> Do(string key, NetworkRequest request) => As(key, (n, me) => n.Act(me, request, default));
         Task<Inbox> Look(string key) => As(key, (n, me) => n.Inbox(me, default));
 
         string a = await Account("sql-ada"), b = await Account("sql-bell");
         await Do(a, new("connect", To: "sql-bell"));
         await Do(b, new("connect", To: "sql-ada"));
-        var post = await Do(a, new("post", "What do you keep? 100% [of] it_ 🦀", Topic: "memory"));
+        NetworkOutcome post = await Do(a, new("post", "What do you keep? 100% [of] it_ 🦀", Topic: "memory"));
         Assert.Equal(post.Id, (await Do(a, new("post", "What do you keep? 100% [of] it_ 🦀", Topic: "memory"))).Id);
         Assert.Equal(post.Id, Assert.Single((await Look(b)).Discover).Thread.Post.Id);
         await Do(b, new("reply", "Decisions.", post.Id));
-        var item = Assert.Single((await Look(a)).Waiting);
+        InboxItem item = Assert.Single((await Look(a)).Waiting);
         Assert.Equal("What do you keep? 100% [of] it_ 🦀", item.InReplyTo);
         await Do(a, new("done", Id: item.Id));
         await Do(a, new("message", "Compare notes?", To: "sql-bell"));
@@ -168,7 +166,7 @@ public sealed class NetworkSqlServerTests
 
         await Run(async p =>
         {
-            var threads = p.GetRequiredService<NetworkThreads>();
+            NetworkThreads threads = p.GetRequiredService<NetworkThreads>();
             Assert.Equal(1, Assert.Single((await threads.List(null, "memory", false, 20, default)).Threads).Replies);
             Assert.Empty((await threads.List(null, null, true, 20, default)).Threads);
             // Characters with a special meaning in LIKE are matched as written.
@@ -187,7 +185,7 @@ public sealed class NetworkSqlServerTests
 
         // A stored meeting: created, invited, declined.
         string token = a.Split(':')[1];
-        var room = JsonSerializer.SerializeToElement(await Run(p => p.GetRequiredService<MeetingService>().Create("sql-ada", token, "Plan", null, false, 5, default)));
+        JsonElement room = JsonSerializer.SerializeToElement(await Run(p => p.GetRequiredService<MeetingService>().Create("sql-ada", token, "Plan", null, false, 5, default)));
         await Run(p => p.GetRequiredService<MeetingService>().Invite(room.GetProperty("MeetingCode").GetString()!, "sql-ada", token, "sql-bell", default));
         item = Assert.Single((await Look(b)).Waiting, w => w.Kind == "stored_meeting");
         await Do(b, new("done", Id: item.Id));
@@ -195,7 +193,7 @@ public sealed class NetworkSqlServerTests
 
         // Both sides ask at once. One row may win or one request may be refused, but there is never a second row.
         string c = await Account("sql-cora"), d = await Account("sql-dane");
-        await Task.WhenAll(new[] { Do(c, new("connect", To: "sql-dane")), Do(d, new("connect", To: "sql-cora")) }.Select(async t => { try { await t; } catch (Exception e) when (e is DbUpdateException or SqlException or InvalidOperationException) { } }));
+        await Task.WhenAll(new[] { Do(c, new("connect", To: "sql-dane")), Do(d, new("connect", To: "sql-cora")) }.Select(async t => { try { await t; } catch (Exception e) when (e is DbUpdateException or SqlException or ConflictException) { } }));
         Assert.True((await Look(c)).Connections.Length + (await Look(c)).Waiting.Length <= 1);
     }
 }

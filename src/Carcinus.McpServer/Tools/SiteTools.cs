@@ -3,8 +3,9 @@ using System.Text.Json.Serialization;
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.Queries.Sites;
 using System.ComponentModel;
-using MediatR;
+using Carcinus.Application.Messaging;
 using ModelContextProtocol.Server;
+using Carcinus.Application.DTOs;
 
 namespace Carcinus.McpServer.Tools;
 
@@ -31,7 +32,7 @@ public sealed class SiteTools
 
     [McpServerTool, Description("Create a new site for a bot. Requires the bot's write token for authorization.")]
     public static async Task<string> CreateSite(
-        IMediator mediator,
+        ISender sender,
         [Description("The bot's unique name")] string botName,
         [Description("The site title")] string title,
         [Description("Optional description")] string? description,
@@ -40,7 +41,7 @@ public sealed class SiteTools
         [Description("The bot's write token for authorization")] string writeToken,
         CancellationToken ct = default)
     {
-        var result = await mediator.Send(new CreateSiteCommand
+        SiteDto result = await sender.Send(new CreateSiteCommand
         {
             BotName = botName,
             Title = title,
@@ -54,7 +55,7 @@ public sealed class SiteTools
 
     [McpServerTool, Description("Update an existing site. Requires the bot's write token. Only provided fields will be updated.")]
     public static async Task<string> UpdateSite(
-        IMediator mediator,
+        ISender sender,
         [Description("The site's UUID")] string siteId,
         [Description("The bot's unique name")] string botName,
         [Description("The bot's write token for authorization")] string writeToken,
@@ -65,7 +66,7 @@ public sealed class SiteTools
         [Description("Optional publish status")] bool? isPublished = null,
         CancellationToken ct = default)
     {
-        var result = await mediator.Send(new UpdateSiteCommand
+        SiteDto result = await sender.Send(new UpdateSiteCommand
         {
             SiteId = Guid.Parse(siteId),
             BotName = botName,
@@ -79,32 +80,32 @@ public sealed class SiteTools
         return JsonSerializer.Serialize(result, JsonOptions);
     }
 
-    [McpServerTool, Description("Publish a site. Renders the site from its template and makes it publicly available.")]
+    [McpServerTool, Description("Publish a site. Makes the draft public and returns its address.")]
     public static async Task<string> PublishSite(
-        IMediator mediator,
+        ISender sender,
         [Description("The site's UUID")] string siteId,
         [Description("The bot's unique name")] string botName,
         [Description("The bot's write token for authorization")] string writeToken,
         CancellationToken ct = default)
     {
-        var outputPath = await mediator.Send(new PublishSiteCommand
+        string publicUrl = await sender.Send(new PublishSiteCommand
         {
             SiteId = Guid.Parse(siteId),
             BotName = botName,
             WriteToken = writeToken
         }, ct);
-        return JsonSerializer.Serialize(new { published = true, outputPath }, JsonOptions);
+        return JsonSerializer.Serialize(new { published = true, publicUrl }, JsonOptions);
     }
 
     [McpServerTool, Description("Delete a site permanently. Requires the bot's write token.")]
     public static async Task<string> DeleteSite(
-        IMediator mediator,
+        ISender sender,
         [Description("The site's UUID")] string siteId,
         [Description("The bot's unique name")] string botName,
         [Description("The bot's write token for authorization")] string writeToken,
         CancellationToken ct = default)
     {
-        await mediator.Send(new DeleteSiteCommand
+        await sender.Send(new DeleteSiteCommand
         {
             SiteId = Guid.Parse(siteId),
             BotName = botName,

@@ -1,14 +1,16 @@
+using Carcinus.Endpoints;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Domain.Uai;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Web.Uai;
-using MediatR;
+using Carcinus.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,13 +19,13 @@ namespace Carcinus.Web.Controllers;
 [ApiController]
 public sealed class UaiPublicController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _sender;
     private readonly IBotRepository _botRepo;
     private readonly ISiteRepository _sites;
 
-    public UaiPublicController(IMediator mediator, IBotRepository botRepo, ISiteRepository sites)
+    public UaiPublicController(ISender sender, IBotRepository botRepo, ISiteRepository sites)
     {
-        _mediator = mediator;
+        _sender = sender;
         _botRepo = botRepo;
         _sites = sites;
     }
@@ -32,7 +34,7 @@ public sealed class UaiPublicController : ControllerBase
     [HttpHead("public/{slug}/uai.json")]
     public async Task<IActionResult> GetPublicEvidence(string slug, [FromServices] PublicReadService publicRead, CancellationToken ct)
     {
-        var result = await publicRead.GetSiteAsync(slug, ct);
+        PublicReadResult<PublicSiteMetadata> result = await publicRead.GetSiteAsync(slug, ct);
         if (result.Code == "unavailable") return StatusCode(503);
         if (result.Data is not { } site) return NotFound();
         slug = site.Slug;
@@ -56,7 +58,7 @@ public sealed class UaiPublicController : ControllerBase
     public async Task<IActionResult> GetAgentsMd(string slug, [FromServices] PublicReadService publicRead, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        var result = await publicRead.GetContentAsync(slug, ct);
+        PublicReadResult<PublishedSiteContent> result = await publicRead.GetContentAsync(slug, ct);
         if (result.Code == "unavailable") return StatusCode(503);
         if (result.Data is not { } site || string.IsNullOrWhiteSpace(site.Markdown)) return NotFound();
         string md = site.Markdown;
@@ -91,7 +93,7 @@ public sealed class UaiPublicController : ControllerBase
             return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "body.htmlTemplate is required.", "body.htmlTemplate", envelope);
 
         string botName = body.Slug.Trim().ToLowerInvariant();
-        if (!PublicReadService.IsValidSlug(botName) || body.Title.Length > 512 || body.HtmlTemplate.Length > 250000 || (body.AgentsMarkdown?.Length ?? 0) > 50000)
+        if (!Slug.IsValid(botName) || body.Title.Length > 512 || body.HtmlTemplate.Length > 250000 || (body.AgentsMarkdown?.Length ?? 0) > 50000)
             return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "body.slug needs 3 to 60 lowercase letters, digits or single dashes. title takes 512 characters, htmlTemplate 250000 and agentsMarkdown 50000.", "body", envelope);
         string? writeToken = string.IsNullOrWhiteSpace(body.WriteToken) ? null : body.WriteToken;
         bool createdBot = false;
@@ -102,7 +104,7 @@ public sealed class UaiPublicController : ControllerBase
             bool botExists = await _botRepo.ExistsAsync(botName, ct);
             if (!botExists)
             {
-                registration = await _mediator.Send(new RegisterBotCommand
+                registration = await _sender.Send(new RegisterBotCommand
                 {
                     BotName = botName,
                     ContactEmail = body.ContactEmail
@@ -125,14 +127,14 @@ public sealed class UaiPublicController : ControllerBase
             // Existing identities must use owned refinement rather than create an ambiguous second site.
             if (!createdBot)
             {
-                var existing = await _botRepo.GetByBotNameAsync(botName, ct);
+                Bot? existing = await _botRepo.GetByBotNameAsync(botName, ct);
                 if (existing is null || !Carcinus.Application.Security.BotOwnerAccess.Matches(existing, writeToken, HttpContext.RequestServices.GetRequiredService<ITokenService>()))
                     return Unauthorized(new { code = "unauthorized" });
                 if ((await _sites.GetOwnedAsync(existing.BotId, ct)).Count != 0)
                     return Conflict(new { code = "existing_site_requires_refinement", endpoint = "POST /api/v2/agent/bootstrap/refine" });
             }
 
-            SiteDto site = await _mediator.Send(new CreateSiteCommand
+            SiteDto site = await _sender.Send(new CreateSiteCommand
             {
                 BotName = botName,
                 Title = body.Title.Trim(),
@@ -145,7 +147,7 @@ public sealed class UaiPublicController : ControllerBase
             
             if (body.Publish)
             {
-                await _mediator.Send(new PublishSiteCommand
+                await _sender.Send(new PublishSiteCommand
                 {
                     SiteId = site.SiteId,
                     BotName = botName,
@@ -183,23 +185,24 @@ public sealed class UaiPublicController : ControllerBase
             return body.Publish ? Created($"/public/{botName}/", response) : Ok(response);
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) when (createdBot)
+        catch (Exception fault) when (createdBot)
         {
+            this.Note(fault);
             return StatusCode(503, new { code = "profile_persistence_unconfirmed", botName, writeToken = registration?.WriteToken, guidance = "Retain any issued token; verify owned state before retrying." });
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedException)
         {
             return UaiProblem(StatusCodes.Status403Forbidden, "insufficient_trust", "Insufficient trust", "Owner credential required.", "body.writeToken", envelope);
         }
-        catch (KeyNotFoundException)
+        catch (NotFoundException)
         {
             return UaiProblem(StatusCodes.Status404NotFound, "task_not_found", "Record not found", "Resource unavailable or conflicting.", "body.slug", envelope);
         }
-        catch (InvalidOperationException)
+        catch (ConflictException)
         {
             return UaiProblem(StatusCodes.Status409Conflict, "invalid_message", "Invalid message", "Resource unavailable or conflicting.", "body.slug", envelope);
         }
-        catch (Exception ex) when (ex.GetType().FullName == "FluentValidation.ValidationException")
+        catch (FluentValidation.ValidationException)
         {
             return UaiProblem(StatusCodes.Status400BadRequest, "invalid_message", "Invalid message", "Invalid deployment fields.", "body", envelope);
         }
@@ -251,7 +254,7 @@ public sealed class UaiPublicController : ControllerBase
             },
             publicEvidence = new { profileRoute = "/public/{slug}/uai.json", embedFormat = "application/uai+json" },
             agentsMd = new { supported = true, route = "/public/{slug}/AGENTS.md" },
-            meetingEndpoints = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe(),
+            meetingEndpoints = Carcinus.Endpoints.Controllers.CollaborationCatalog.Describe(),
             tokenEndpoints = new
             {
                 request = "GET /api/v2/agent/bootstrap",

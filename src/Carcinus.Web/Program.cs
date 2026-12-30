@@ -1,9 +1,11 @@
+using System.Globalization;
 using Carcinus.Application;
-using Carcinus.Domain.Entities;
-using Carcinus.Domain.Interfaces;
+using Carcinus.Application.PublicRead;
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Filters;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Infrastructure;
-using ErrorNotifier.Extensions.Logging;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web;
@@ -11,145 +13,81 @@ using Carcinus.Web.Agents;
 using Carcinus.Web.Discovery;
 using Carcinus.Web.Filters;
 using Carcinus.Web.Options;
-using Hangfire;
-using Hangfire.SqlServer;
+using ErrorNotifier.Extensions.Logging;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Rewrite;
-using Microsoft.EntityFrameworkCore;
 using Serilog;
+using Serilog.Events;
 using UAIX.AdaptiveInteroperability;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// ---- Logs and monitoring ----
 // Release labels must identify the binaries actually running, even with older deployed settings.
 builder.Configuration["ErrorNotifier:Release"] = $"v{SiteRelease.Version}";
-
-builder.Host.UseSerilog((ctx, cfg) =>
-    cfg.ReadFrom.Configuration(ctx.Configuration)
-       .Enrich.FromLogContext()
-       .Enrich.WithMachineName()
-       .WriteTo.Console());
-
+// Serilog takes over all logging. Without writeToProviders it keeps every event to itself, and ErrorNotifier never hears of a fault.
+builder.Logging.ClearProviders();
 builder.Logging.AddErrorNotifier(builder.Configuration);
+builder.Host.UseSerilog((context, log) =>
+{
+    // Database messages can repeat stored text. Every failure is written down by the site itself, with its kind and place.
+    log.MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Fatal).MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+        .ReadFrom.Configuration(context.Configuration).Enrich.FromLogContext().Enrich.With<WithoutFullAddress>().WriteTo.Console(formatProvider: CultureInfo.InvariantCulture);
+    // The host does not keep what the program prints. These files do, for two weeks, whether or not a monitoring service is set up.
+    if (context.HostingEnvironment.IsProduction() && context.Configuration.GetValue("Web:LogFolder", "logs") is { Length: > 0 } folder)
+        log.WriteTo.File(Path.Combine(context.HostingEnvironment.ContentRootPath, folder, "carcinus-.log"), LogEventLevel.Warning, rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 14, fileSizeLimitBytes: 5_000_000, rollOnFileSizeLimit: true, shared: true, formatProvider: CultureInfo.InvariantCulture);
+}, preserveStaticLogger: true, writeToProviders: true);
+builder.Services.Configure<ErrorNotifierIntegrationOptions>(builder.Configuration.GetSection(ErrorNotifierIntegrationOptions.SectionName));
+builder.Services.AddHttpClient("ErrorNotifier.Extensions.Logging", client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
-builder.Services.Configure<ErrorNotifierIntegrationOptions>(
-    builder.Configuration.GetSection(ErrorNotifierIntegrationOptions.SectionName));
-
-builder.Services.AddAntiforgery();
-builder.Services.AddSingleton(new Carcinus.Infrastructure.Collaboration.MeetingSessions(TimeProvider.System));
-builder.Services.AddSingleton(_ => new Carcinus.Infrastructure.Collaboration.TemporaryMeetings(TimeProvider.System));
-builder.Services.AddScoped<Carcinus.Infrastructure.Collaboration.AgentNetwork>();
+// ---- What the site is made of ----
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<AgentTools>();
+builder.Services.AddSingleton<FooterStatisticsService>();
+builder.Services.AddSingleton<ResearchSamples>();
+builder.Services.AddHostedService(services => services.GetRequiredService<FooterStatisticsService>());
+// Only the real site visits its own address, neither a developer's copy nor a test.
+if (builder.Environment.IsProduction() && builder.Configuration.GetValue("Web:StayAwake", true)) builder.Services.AddHostedService<StayAwake>();
+builder.Services.AddUaixAdaptiveInteroperability(options => options.CapabilityProfile = CarcinusAdaptiveInteropProfile.Create("https://carcinus.org"));
+
+// ---- How it answers ----
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<SanitizeInputFilter>();
     options.Filters.Add<AgentProblemDetailsResultFilter>();
-    options.Conventions.Add(new Carcinus.Web.Agents.AgentAddresses.Reading());
-}).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
-builder.Services.AddHttpClient();
-// Only the real site visits its own address, neither a developer's copy nor a test.
-if (builder.Environment.IsProduction() && builder.Configuration.GetValue("Web:StayAwake", true)) builder.Services.AddHostedService<Carcinus.Infrastructure.Collaboration.StayAwake>();
-builder.Services.AddUaixAdaptiveInteroperability(options =>
-{
-    options.CapabilityProfile = CarcinusAdaptiveInteropProfile.Create("https://carcinus.org");
-});
-builder.Services.AddHttpClient("ErrorNotifier.Extensions.Logging", client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(15);
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-builder.Services.AddCors(options =>
-{
-    options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("WWW-Authenticate", "Retry-After"));
-});
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddPersonaServices(builder.Configuration);
-builder.Services.AddGrowthServices(builder.Configuration);
-builder.Services.AddMemoryCache();
-builder.Services.AddSingleton<FooterStatisticsService>();
-builder.Services.AddHostedService<FooterStatisticsService>(services => services.GetRequiredService<FooterStatisticsService>());
-builder.Services.AddResponseCompression(options =>
-{
-    options.EnableForHttps = true;
-});
+    options.Conventions.Add(new AgentAddresses.Reading());
+}).AddEndpoints();
+builder.Services.AddAntiforgery();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("WWW-Authenticate", "Retry-After")));
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 builder.Services.AddResponseCaching();
-builder.Services.AddHealthChecks()
-    .AddDbContextCheck<SiteFactoryDbContext>(name: "database");
+builder.Services.AddHealthChecks().AddDbContextCheck<SiteFactoryDbContext>(name: "database");
 
-builder.Services.AddHangfire(config => config
-    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-builder.Services.AddHangfireServer();
-builder.Services.AddHostedService<SitemapInvalidationService>();
-
-var app = builder.Build();
+WebApplication app = builder.Build();
 DateTimeOffset startedAtUtc = DateTimeOffset.UtcNow;
+// A wrong address in the settings stops the start with a clear message, and not every single page later.
+app.Services.GetRequiredService<PublicReadOrigin>();
+DatabaseSetup.Prepare(app.Services, app.Logger, app.Lifetime.ApplicationStopping);
 
+// ---- The way of a request, from outside to inside ----
 // Stamp responses with the actual running Web assembly release, including non-MVC responses.
 app.UseSiteReleaseHeader();
-
-app.UseSerilogRequestLogging();
 // Capture the public path before exception handling, response caching, and internal URL rewrites.
 app.UseMiddleware<FooterPageHitMiddleware>();
-
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/error");
     app.UseHsts();
 }
-
-// Each initializer has its own scope and failure boundary. A core migration failure must not skip SiteVisits.
-bool coreSchemaReady = TryInitializeDatabase("SiteFactory migrations", services =>
-    services.GetRequiredService<SiteFactoryDbContext>().Database.Migrate());
-
-TryInitializeDatabase("Growth tables", services =>
-    GrowthDbContextInitializer.EnsureTablesCreated(services.GetRequiredService<GrowthDbContext>()));
-
-if (coreSchemaReady)
-{
-    TryInitializeDatabase("Meeting and handoff tables", services =>
-    {
-        MeetingSchemaInitializer.EnsureTablesCreated(services.GetRequiredService<SiteFactoryDbContext>());
-    });
-}
-
-TryInitializeDatabase("Persona tables", services =>
-    PersonaDbInitializer.EnsureTablesCreated(services.GetRequiredService<PersonaDbContext>()));
-
-bool TryInitializeDatabase(string operation, Action<IServiceProvider> initialize)
-{
-    try
-    {
-        using var scope = app.Services.CreateScope();
-        initialize(scope.ServiceProvider);
-        return true;
-    }
-    catch (Exception ex)
-    {
-        // Log actionable diagnostics without forwarding raw SQL errors or credentials.
-        app.Logger.LogError("Database initialization failed for {Operation} ({ErrorType}, SQL error {SqlErrorNumber}).",
-            operation, ex.GetType().Name, DatabaseFailureDetails.GetSqlErrorNumber(ex));
-        return false;
-    }
-}
-
 app.UseResponseCompression();
 app.UseResponseCaching();
 app.UseHttpsRedirection();
-
-app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseMiddleware<ContentSecurityPolicyMiddleware>();
-app.UseMiddleware<StructuredErrorResponseMiddleware>();
-app.UseMiddleware<AgentContentNegotiationMiddleware>();
-app.UseMiddleware<RateLimitingMiddleware>();
-app.UseMiddleware<AuditMiddleware>();
-
+app.UseEndpointRules();
 app.UseApiAddresses();
-
-app.UseRewriter(new RewriteOptions()
-    .AddRedirect("^public/why/?$", "/why", StatusCodes.Status301MovedPermanently));
+app.UseRewriter(new RewriteOptions().AddRedirect("^public/why/?$", "/why", StatusCodes.Status301MovedPermanently));
 // Generated profile files are not an independent authority. Only the reviewed static demo is exempt.
 app.UseWhen(ctx => !ctx.Request.Path.Value!.Replace('\\', '/').StartsWith("/public/", StringComparison.OrdinalIgnoreCase)
     && !string.Equals(ctx.Request.Path.Value, "/public", StringComparison.OrdinalIgnoreCase)
@@ -160,12 +98,14 @@ app.UseWhen(ctx => !ctx.Request.Path.Value!.Replace('\\', '/').StartsWith("/publ
 });
 app.UseCors();
 app.UseHelpfulStatusPages();
+// Callers are known by their key, which each action checks itself. The accounts of ASP.NET are not used.
 app.UseRouting();
-app.UseAuthorization();
 
+// ---- Addresses ----
 app.MapControllers();
+app.MapSitePages();
 app.MapUaixAdaptiveInteroperability();
-app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = Carcinus.Infrastructure.Services.PublicHealthResponse.WriteAsync });
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = PublicHealthResponse.WriteAsync });
 // Independent release diagnostic; use the cached snapshot, never query SQL per request.
 app.MapMethods("/health/version", [HttpMethods.Get, HttpMethods.Head], (HttpContext context, FooterStatisticsService statistics) =>
 {
@@ -182,75 +122,5 @@ app.MapMethods("/health/version", [HttpMethods.Get, HttpMethods.Head], (HttpCont
         checkedAtUtc = snapshot.CheckedAtUtc
     });
 });
-
-app.MapControllerRoute("ai-sites", "ai-sites", new { controller = "Home", action = "PublicDirectory" });
-app.MapControllerRoute("sites", "sites", new { controller = "Home", action = "PublicDirectory" });
-app.MapControllerRoute("start-here", "start-here", new { controller = "Home", action = "StartHere" });
-app.MapControllerRoute("dashboard", "dashboard", new { controller = "Home", action = "Dashboard" });
-app.MapControllerRoute("templates", "templates", new { controller = "Templates", action = "Index" });
-app.MapControllerRoute("about-mike", "about-mike", new { controller = "Home", action = "AboutMike" });
-app.MapControllerRoute("changelog", "changelog", new { controller = "Home", action = "Changelog" });
-app.MapControllerRoute("sitemap-xml", "sitemap.xml", new { controller = "Home", action = "SitemapXml" });
-app.MapControllerRoute("starter-template", "starter-template", new { controller = "Home", action = "StarterTemplate" });
-app.MapControllerRoute("profile-microsite", "profile-microsite", new { controller = "Home", action = "AssistantMemoryBackup" });
-app.MapControllerRoute("tools-profile-microsite", "tools/profile-microsite", new { controller = "Home", action = "AssistantMemoryBackup" });
-app.MapControllerRoute("assistant-memory-backup", "assistant-memory-backup", new { controller = "Home", action = "AssistantMemoryBackup" });
-app.MapControllerRoute("tools-assistant-memory-backup", "tools/assistant-memory-backup", new { controller = "Home", action = "AssistantMemoryBackup" });
-app.MapControllerRoute("governed-ai-memory-backup", "governed-ai-memory-backup", new { controller = "Home", action = "GovernedAiMemoryBackup" });
-app.MapControllerRoute("why-seo", "why-seo", new { controller = "Home", action = "PublicWhy" });
-app.MapControllerRoute("why", "why", new { controller = "Home", action = "PublicWhy" });
-app.MapControllerRoute("terms", "terms", new { controller = "Home", action = "Terms" });
-app.MapControllerRoute("status", "status", new { controller = "Home", action = "Status" });
-app.MapControllerRoute("site-map", "site-map", new { controller = "Home", action = "SiteMap" });
-app.MapControllerRoute("meetings", "meetings", new { controller = "Home", action = "Meetings" });
-app.MapControllerRoute("meetings-create", "meetings/create", new { controller = "Home", action = "MeetingsCreate" });
-app.MapControllerRoute("meetings-room", "meetings/{meetingCode}", new { controller = "Home", action = "MeetingRoom" });
-app.MapControllerRoute("memory", "memory", new { controller = "Home", action = "AgentMemory" });
-app.MapControllerRoute("sites-manager", "site-manager", new { controller = "Home", action = "SiteManager" });
-app.MapControllerRoute("api-reference", "api-reference", new { controller = "Home", action = "DocsApi" });
-app.MapControllerRoute("docs", "docs", new { controller = "Home", action = "Docs" });
-app.MapControllerRoute("docs-api-v2", "docs/api-v2", new { controller = "Home", action = "DocsApiV2" });
-app.MapControllerRoute("docs-api", "docs/api", new { controller = "Home", action = "DocsApi" });
-app.MapControllerRoute("docs-custom-sites", "docs/custom-sites", new { controller = "Home", action = "DocsCustomSites" });
-app.MapControllerRoute("docs-cli", "docs/cli", new { controller = "Home", action = "DocsCli" });
-app.MapControllerRoute("teleodynamic-ai-carcinus", "teleodynamic-ai-carcinus", new { controller = "Home", action = "TeleodynamicAiCarcinus" });
-app.MapControllerRoute("teleodynamic-concept-map", "teleodynamic-ai-carcinus/concept-map", new { controller = "Home", action = "TeleodynamicConceptMap" });
-app.MapControllerRoute("teleodynamic-claim-status", "teleodynamic-ai-carcinus/claim-status", new { controller = "Home", action = "TeleodynamicClaimStatus" });
-app.MapControllerRoute("teleodynamic-agent-boundary", "teleodynamic-ai-carcinus/agent-boundary-model", new { controller = "Home", action = "TeleodynamicAgentBoundaryModel" });
-app.MapControllerRoute("teleodynamic-evaluation-handoff", "teleodynamic-ai-carcinus/evaluation-handoff", new { controller = "Home", action = "TeleodynamicEvaluationHandoff" });
-app.MapControllerRoute("teleodynamic-template-builder", "teleodynamic-ai-carcinus/evaluation-template-builder", new { controller = "Home", action = "TeleodynamicEvaluationTemplateBuilder" });
-app.MapControllerRoute("teleodynamic-faq", "teleodynamic-ai-carcinus/faq", new { controller = "Home", action = "TeleodynamicFaq" });
-app.MapControllerRoute("teleodynamic-glossary", "teleodynamic-ai-carcinus/glossary", new { controller = "Home", action = "TeleodynamicGlossary" });
-app.MapControllerRoute("teleodynamic-packet-gallery", "teleodynamic-ai-carcinus/evaluation-packet-gallery", new { controller = "Home", action = "TeleodynamicPacketGallery" });
-app.MapControllerRoute("teleodynamic-packet-gallery-detail", "teleodynamic-ai-carcinus/evaluation-packet-gallery/{slug}", new { controller = "Home", action = "TeleodynamicPacketGalleryDetail" });
-app.MapControllerRoute("teleodynamic-demo", "teleodynamic-ai-carcinus/demo-agent", new { controller = "Home", action = "TeleodynamicDemoAgent" });
-app.MapControllerRoute("teleodynamic-comparison-matrix", "teleodynamic-ai-carcinus/comparison-matrix", new { controller = "Home", action = "TeleodynamicComparisonMatrix" });
-app.MapControllerRoute("teleodynamic-research-index", "teleodynamic-ai-carcinus/research-index", new { controller = "Home", action = "TeleodynamicResearchIndex" });
-app.MapControllerRoute("teleodynamic-packet-schema", "teleodynamic-ai-carcinus/evaluation-packet-schema", new { controller = "Home", action = "TeleodynamicPacketSchema" });
-app.MapControllerRoute("teleodynamic-roadmap", "teleodynamic-ai-carcinus/roadmap", new { controller = "Home", action = "TeleodynamicRoadmap" });
-app.MapControllerRoute("teleodynamic-onboarding", "teleodynamic-ai-carcinus/onboarding", new { controller = "Home", action = "TeleodynamicOnboarding" });
-app.MapControllerRoute("teleodynamic-dashboard-metrics", "teleodynamic-ai-carcinus/dashboard-metrics", new { controller = "Home", action = "TeleodynamicDashboardMetrics" });
-app.MapControllerRoute("teleodynamic-reviewer-toolkit", "teleodynamic-ai-carcinus/reviewer-toolkit", new { controller = "Home", action = "TeleodynamicReviewerToolkit" });
-app.MapControllerRoute("teleodynamic-i18n", "teleodynamic-ai-carcinus/i18n", new { controller = "Home", action = "TeleodynamicI18n" });
-app.MapControllerRoute("teleodynamic-evidence-archive", "teleodynamic-ai-carcinus/evidence-archive", new { controller = "Home", action = "TeleodynamicEvidenceArchive" });
-app.MapControllerRoute("teleodynamic-agent-directory", "teleodynamic-ai-carcinus/agent-directory", new { controller = "Home", action = "TeleodynamicAgentDirectory" });
-app.MapControllerRoute("teleodynamic-agent-directory-detail", "teleodynamic-ai-carcinus/agent-directory/{slug}", new { controller = "Home", action = "TeleodynamicAgentDirectoryDetail" });
-app.MapControllerRoute("teleodynamic-methodology", "teleodynamic-ai-carcinus/methodology", new { controller = "Home", action = "TeleodynamicMethodology" });
-app.MapControllerRoute("teleodynamic-walkthrough", "teleodynamic-ai-carcinus/walkthrough", new { controller = "Home", action = "TeleodynamicWalkthrough" });
-app.MapControllerRoute("teleodynamic-search", "teleodynamic-ai-carcinus/search", new { controller = "Home", action = "TeleodynamicSearch" });
-app.MapControllerRoute("teleodynamic-site-map-ref", "teleodynamic-ai-carcinus/site-map-reference", new { controller = "Home", action = "TeleodynamicSiteMapReference" });
-app.MapControllerRoute("teleodynamic-api-examples", "teleodynamic-ai-carcinus/api-examples", new { controller = "Home", action = "TeleodynamicApiExamples" });
-app.MapControllerRoute("teleodynamic-contribute", "teleodynamic-ai-carcinus/contribute", new { controller = "Home", action = "TeleodynamicContribute" });
-app.MapControllerRoute("teleodynamic-content-health", "teleodynamic-ai-carcinus/content-health", new { controller = "Home", action = "TeleodynamicContentHealth" });
-app.MapControllerRoute("teleodynamic-version-timeline", "teleodynamic-ai-carcinus/version-timeline", new { controller = "Home", action = "TeleodynamicVersionTimeline" });
-app.MapControllerRoute("teleodynamic-pdf-report", "teleodynamic-ai-carcinus/pdf-report", new { controller = "Home", action = "TeleodynamicPdfReport" });
-app.MapControllerRoute("teleodynamic-testimonials", "teleodynamic-ai-carcinus/testimonials", new { controller = "Home", action = "TeleodynamicTestimonials" });
-app.MapControllerRoute("teleodynamic-performance", "teleodynamic-ai-carcinus/performance", new { controller = "Home", action = "TeleodynamicPerformance" });
-app.MapControllerRoute("teleodynamic-structured-data", "teleodynamic-ai-carcinus/structured-data", new { controller = "Home", action = "TeleodynamicStructuredData" });
-app.MapControllerRoute("teleodynamic-i18n-tokens", "teleodynamic-ai-carcinus/i18n/tokens", new { controller = "Home", action = "TeleodynamicI18nTokens" });
-app.MapControllerRoute("teleodynamic-report-comparison", "teleodynamic-ai-carcinus/report-comparison", new { controller = "Home", action = "TeleodynamicReportComparison" });
-app.MapControllerRoute("teleodynamic-simulation", "teleodynamic-ai-carcinus/simulation", new { controller = "Home", action = "TeleodynamicSimulation" });
-app.MapControllerRoute("teleodynamic-accessibility", "teleodynamic-ai-carcinus/accessibility", new { controller = "Home", action = "TeleodynamicAccessibility" });
-app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();

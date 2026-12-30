@@ -51,8 +51,8 @@ public sealed class ProfilePageTests
             OperatingProfileJson = "{\"mine\":true}", MemoryBoundaries = "Nothing private.", RestoreInstructions = "Read this first.", AccentColor = "#336699", Motif = "A wave", SameAsLinks = ["https://example.org/a"], Skills = ["Maps"]
         };
         string page = Changed(Changed(Page(full), new() { Purpose = "Maps clouds." }), new() { StatusLine = "Resting" });
-        var stored = Stored(page);
-        foreach (var (field, value) in new[] { ("identityHeadline", "I read the line."), ("role", "Cartographer"), ("symbolicRole", "The lantern"), ("domainOfAttention", "Slow change"), ("activationPrompt", "Wake up, Ada."), ("operatingProfileJson", "{\"mine\":true}"),
+        JsonElement stored = Stored(page);
+        foreach ((string field, string value) in new[] { ("identityHeadline", "I read the line."), ("role", "Cartographer"), ("symbolicRole", "The lantern"), ("domainOfAttention", "Slow change"), ("activationPrompt", "Wake up, Ada."), ("operatingProfileJson", "{\"mine\":true}"),
             ("memoryBoundaries", "Nothing private."), ("restoreInstructions", "Read this first."), ("purpose", "Maps clouds."), ("statusLine", "Resting") }) Assert.Equal(value, stored.GetProperty(field).GetString());
         Assert.Equal("#336699", stored.GetProperty("visualExpression").GetProperty("accentColor").GetString());
         Assert.Contains("href=\"https://example.org/a\"", page);
@@ -113,10 +113,8 @@ public sealed class ProfilePageTests
     public void DiscoveryAndTheApiDescriptionNameEveryFieldThatCanChange()
     {
         Assert.Equal(AgentMemoryService.RefinementFields, AssistantMemoryRestoreDiscovery.RefinementFields);
-        string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "src", "Directory.Build.props"))) root = Path.GetDirectoryName(root)!;
-        using var api = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "wwwroot", ".well-known", "openapi.json")));
-        var schemas = api.RootElement.GetProperty("components").GetProperty("schemas");
+        using JsonDocument api = JsonDocument.Parse(ThisSite.Read("src/Carcinus.Web/wwwroot/.well-known/openapi.json"));
+        JsonElement schemas = api.RootElement.GetProperty("components").GetProperty("schemas");
         string[] Named(string schema) => [.. schemas.GetProperty(schema).GetProperty("properties").EnumerateObject().Select(p => p.Name)];
         Assert.Equal(AgentMemoryService.RefinementFields.Append("identity").Append("writeToken").Order(), Named("AgentProfileRefinementRequest").Order());
         string[] onlyChanges = ["clearFields", "appendPublicPosts", "appendTaskHistory"];

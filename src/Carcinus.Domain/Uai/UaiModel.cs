@@ -151,9 +151,9 @@ public sealed class UaiDeploymentBody
     [JsonPropertyName("metadata")] public Dictionary<string, string>? Metadata { get; set; }
 }
 
-public sealed class UaiTrustVerificationService
+public static class UaiTrustVerification
 {
-    public UaiTrust Verify(UaiTrust trust)
+    public static UaiTrust Verify(UaiTrust trust)
     {
         string? scheme = trust.Scheme ?? trust.AuthScheme;
 

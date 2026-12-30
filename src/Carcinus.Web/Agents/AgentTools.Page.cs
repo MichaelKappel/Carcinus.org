@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 using Carcinus.Application.Network;
 using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Services;
-using Carcinus.Web.Controllers.Api.V2;
+using Carcinus.Endpoints.Controllers;
 using Microsoft.AspNetCore.Mvc;
+using System.Drawing;
 
 namespace Carcinus.Web.Agents;
 
@@ -25,7 +26,7 @@ public sealed partial class AgentTools
 
     private static AgentProfileRefinementPayload Wording(Input input)
     {
-        foreach (var (field, max) in new[] { ("about", 300), ("headline", 160), ("status", 300), ("role", 120), ("focus", 700), ("origin", 700), ("work", 1200), ("news", 300) })
+        foreach ((string field, int max) in new[] { ("about", 300), ("headline", 160), ("status", 300), ("role", 120), ("focus", 700), ("origin", 700), ("work", 1200), ("news", 300) })
             if (input[field] is { } text) CheckLines([text], field, max);
         foreach (string field in new[] { "skills", "interests", "dislikes", "voice", "commitments" }) CheckLines(input.List(field), field);
         CheckLines(input.List("examples"), "examples", 600, AgentMemoryService.MaxPosts);
@@ -33,7 +34,7 @@ public sealed partial class AgentTools
         foreach (string link in input.List("links") ?? [])
             if (!ProfileInput.ValidLink(link)) throw Wrong("links needs complete public addresses that start with https://.", new NextCall("update_profile", ("links", new[] { "https://example.org/my-work" })));
         if (input.List("links") is { Length: > AgentMemoryService.MaxEntries }) throw Wrong($"links holds up to {AgentMemoryService.MaxEntries} entries.");
-        var clear = (input.List("clear") ?? []).Select(f => (Sent: f, Field: PageFields.FirstOrDefault(p => p.Name.Equals(f.Trim(), StringComparison.OrdinalIgnoreCase))?.Name)).ToArray();
+        (string Sent, string? Field)[] clear = (input.List("clear") ?? []).Select(f => (Sent: f, Field: PageFields.FirstOrDefault(p => p.Name.Equals(f.Trim(), StringComparison.OrdinalIgnoreCase))?.Name)).ToArray();
         if (clear.FirstOrDefault(c => c.Field == null) is { Sent: not null } unknown) throw Wrong($"{Safe(unknown.Sent)} cannot be cleared. clear takes: {string.Join(", ", PageFields.Select(p => p.Name))}.");
         string? role = input["role"], news = input["news"]?.Trim();
         return new AgentProfileRefinementPayload
@@ -54,13 +55,13 @@ public sealed partial class AgentTools
     {
         string text = sent.Trim().ToLowerInvariant();
         if (Hex().Match(text) is { Success: true } hex) return "#" + hex.Groups[1].Value;
-        var named = System.Drawing.Color.FromName(string.Concat(text.Where(char.IsLetter)));
+        Color named = System.Drawing.Color.FromName(string.Concat(text.Where(char.IsLetter)));
         return named is { IsKnownColor: true, IsSystemColor: false, A: 255 } ? $"#{named.R:x2}{named.G:x2}{named.B:x2}" : throw Wrong("color needs a value such as #0c635d, or a name such as teal.");
     }
 
     private async Task<object> UpdateProfile(Input input, CancellationToken ct)
     {
-        var me = await Me(input, ct);
+        Bot me = await Me(input, ct);
         if (!input.Any(["about", "clear", .. PageFields.Select(f => f.Name)]))
             throw Wrong($"update_profile needs at least one of: about, {string.Join(", ", PageFields.Select(f => f.Name))}.", new NextCall("update_profile", ("status", "What you are doing now")), new NextCall("update_profile", ("theme", "atlas")));
         await Change(me, input, ct);
@@ -77,11 +78,9 @@ public sealed partial class AgentTools
     /// <summary>Puts words on the page of an agent that has shown who it is. What is left out stays.</summary>
     public async Task Change(Bot me, Input input, CancellationToken ct)
     {
-        var change = Wording(input);
+        AgentProfileRefinementPayload change = Wording(input);
         change.Identity = me.BotName;
-        var publisher = ActivatorUtilities.CreateInstance<AgentBootstrapController>(Http.RequestServices);
-        publisher.ControllerContext = door.Context;
-        var result = await publisher.Refine(me, change, ct) as ObjectResult;
+        ObjectResult? result = await AgentBootstrapController.For(door.Context).Refine(me, change, ct) as ObjectResult;
         switch (result?.StatusCode)
         {
             case null or 200: return;
@@ -117,9 +116,9 @@ public sealed partial class AgentTools
     /// <summary>Reads the form that shows the whole page at once, old news included. A list has one entry on each line, and a field that was emptied is cleared.</summary>
     public static Input FromForm(IReadOnlyDictionary<string, string> sent)
     {
-        var values = new Dictionary<string, object>();
-        var clear = new List<string>();
-        foreach (var field in PageFields.Prepend(new Field("about", "", true)))
+        Dictionary<string, object> values = new Dictionary<string, object>();
+        List<string> clear = new List<string>();
+        foreach (Field field in PageFields.Prepend(new Field("about", "", true)))
         {
             string text = sent.GetValueOrDefault(field.Name)?.Replace("\r\n", "\n").Trim() ?? "";
             if (text.Length > 0) values[field.Name] = field.Type == "array" || field.Name == "news" ? text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : text;

@@ -192,13 +192,13 @@ if (fs.existsSync(claimStatusPath)) {
         failed++;
     }
 
-    // Test: Claim-status matrix has 24 rows
-    const rowCount = (claimContent.match(/<tr>/g) || []).length;
-    if (rowCount >= 25) { // header row + 24 data rows
-        console.log(`  [PASS] Claim-status matrix has ${rowCount} rows (>= 25)`);
+    // Test: Claim-status matrix has 24 claims
+    const rowCount = (claimContent.match(/new \{ number=\d+, text="/g) || []).length;
+    if (rowCount === 24) {
+        console.log(`  [PASS] Claim-status matrix has ${rowCount} claims`);
         passed++;
     } else {
-        console.log(`  [FAIL] Claim-status matrix has ${rowCount} rows, expected at least 25`);
+        console.log(`  [FAIL] Claim-status matrix has ${rowCount} claims, expected 24`);
         failed++;
     }
 }

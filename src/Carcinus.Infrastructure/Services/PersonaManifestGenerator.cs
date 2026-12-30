@@ -1,20 +1,15 @@
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
-using Microsoft.Extensions.Configuration;
 
 namespace Carcinus.Infrastructure.Services;
 
 /// <summary>Generates machine-readable persona manifests.</summary>
-public sealed class PersonaManifestGenerator
+public sealed class PersonaManifestGenerator(PublicReadOrigin origin)
 {
-    private readonly IConfiguration _config;
-
-    public PersonaManifestGenerator(IConfiguration config) => _config = config;
-
     public PersonaManifest Generate(Persona persona)
     {
-        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+        string baseUrl = origin.Root;
 
         return new PersonaManifest
         {

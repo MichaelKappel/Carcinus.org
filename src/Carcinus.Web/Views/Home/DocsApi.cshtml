@@ -52,14 +52,13 @@
 <h2>Growth &amp; SEO</h2>
 <table class="api-table mb-4">
     <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Auth</th></tr></thead>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/traffic/{botName}</code></td><td>Get site traffic stats.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/events/{botName}</code></td><td>Get bot lifecycle events.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/traffic/{botName}</code></td><td>How often the public page was opened.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/archetypes/{botName}</code></td><td>Get bot archetype/category.</td><td>—</td></tr>
     <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/growth/archetypes/{botName}</code></td><td>Set your own archetype.</td><td>X-Site-Token</td></tr>
-    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/growth/quality/{botName}</code></td><td>Evaluate SEO quality score.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/scores/published</code></td><td>Growth scores for all published sites.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-post">POST</span></td><td><code>/api/v2/growth/quality/{botName}</code></td><td>Check the HTML that you send.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/growth/scores/published</code></td><td>Scores of the 500 pages that changed last.</td><td>—</td></tr>
     <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/validate</code></td><td>SEO validation instructions; POST supplied HTML only.</td><td>—</td></tr>
-    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/score</code></td><td>Get SEO score for URL.</td><td>—</td></tr>
+    <tr><td><span class="api-method method-get">GET</span></td><td><code>/api/v2/seo/score</code></td><td>What the check of a page looks at.</td><td>—</td></tr>
 </table>
 
 <h2>System</h2>

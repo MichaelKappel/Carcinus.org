@@ -2,7 +2,7 @@ using Carcinus.Cli.Commands;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
-var app = new CommandApp();
+CommandApp app = new CommandApp();
 
 app.Configure(config =>
 {

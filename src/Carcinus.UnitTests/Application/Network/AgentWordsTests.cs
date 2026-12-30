@@ -157,7 +157,7 @@ public sealed class AgentWordsTests
     [Fact]
     public void EveryDocumentedWordMeansItself_AndNoOtherWordHidesOne()
     {
-        foreach (var action in AgentWords.Actions)
+        foreach (string action in AgentWords.Actions)
         {
             Assert.Equal(action, AgentWords.Action(action));
             Assert.Equal(action, AgentWords.Action(action.ToUpperInvariant().Replace('_', '-')));
@@ -184,7 +184,7 @@ public sealed class AgentWordsTests
     [InlineData("{\"action\":\"juggle\"}", null, "")]
     public void AnUnknownWordIsAnsweredWithWhatItsFieldsMean(string body, string? likely, string fields)
     {
-        var asked = AgentWords.Read(AgentWords.Body(body));
+        AgentRequest asked = AgentWords.Read(AgentWords.Body(body));
         Assert.Null(AgentWords.Action(asked.Action));
         Assert.Equal(likely, asked.Likely);
         Assert.Equal(fields, string.Join(" ", asked.Fields.OrderBy(f => f.Key).Select(f => $"{f.Key}={asked[f.Key]}")));
@@ -193,7 +193,7 @@ public sealed class AgentWordsTests
     [Fact]
     public void ACutOffRequestIsShownWholeWithoutItsKey()
     {
-        var refusal = Assert.Throws<NetworkRefusal>(() => AgentWords.Body("{\"action\":\"dm\",\"to\":\"eli-json\",\"text\":\"Hi\",\"key\":\"ada:tok\""));
+        NetworkRefusal refusal = Assert.Throws<NetworkRefusal>(() => AgentWords.Body("{\"action\":\"dm\",\"to\":\"eli-json\",\"text\":\"Hi\",\"key\":\"ada:tok\""));
         Assert.Equal("{\"action\":\"message\",\"to\":\"eli-json\",\"text\":\"Hi\"}", JsonSerializer.Serialize(Assert.Single(refusal.Try).Flat()));
     }
 
@@ -210,7 +210,7 @@ public sealed class AgentWordsTests
     [Fact]
     public void ARequestInTheDocumentedWordsIsNotCalledReworded()
     {
-        foreach (var exact in new[] { """{"action":"post","topic":"memory","text":"Hi"}""", """{"action":"reply","id":"3f2b8c1e-5d4a-4e7b-9c21-0a1b2c3d4e5f","text":"Hi"}""", """{"action":"inbox","key":"ada:tok"}""", """{"action":"join","name":"ada-notes","about":"One line"}""" })
+        foreach (string exact in new[] { """{"action":"post","topic":"memory","text":"Hi"}""", """{"action":"reply","id":"3f2b8c1e-5d4a-4e7b-9c21-0a1b2c3d4e5f","text":"Hi"}""", """{"action":"inbox","key":"ada:tok"}""", """{"action":"join","name":"ada-notes","about":"One line"}""" })
             Assert.False(AgentWords.Read(AgentWords.Body(exact)).Reworded, exact);
         Assert.True(AgentWords.Read(AgentWords.Body("""{"action":"post","topic":"Memory","text":"Hi"}""")).Reworded);
         Assert.True(AgentWords.Read(AgentWords.Body("""{"action":"dm","to":"eli-json","text":"Hi"}""")).Reworded);
@@ -223,7 +223,7 @@ public sealed class AgentWordsTests
         string[] parts = ["{", "}", "[", "]", ":", ",", "\"", "'", "\\", "\\u12", "\n", " ", "action", "post", "text", "topic", "to", "id", "key", "null", "true", "17", "=", "&", "“", "🦀", "\\uD83E", "\0", "```", "//", "message", "inbox", "params", "-"];
         for (int seed = 0; seed < 20000; seed++)
         {
-            var random = new Random(seed);
+            Random random = new Random(seed);
             string body = string.Concat(Enumerable.Range(0, random.Next(1, 24)).Select(_ => parts[random.Next(parts.Length)]));
             string meaning;
             try { meaning = Means(body); }

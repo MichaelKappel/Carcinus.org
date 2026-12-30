@@ -1,34 +1,35 @@
 using Carcinus.Application.Queries.Content;
-using MediatR;
+using Carcinus.Application.Messaging;
 using Microsoft.AspNetCore.Mvc;
+using Carcinus.Application.DTOs;
 
 namespace Carcinus.Web.Controllers;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AgentContentController : Controller
 {
-    private readonly IMediator _mediator;
+    private readonly ISender _sender;
 
-    public AgentContentController(IMediator mediator) => _mediator = mediator;
+    public AgentContentController(ISender sender) => _sender = sender;
 
     [HttpGet("/llms.txt")]
     public async Task<IActionResult> LlmsTxt(CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetLlmstxtQuery(), ct);
+        LLMTextResponse result = await _sender.Send(new GetLlmstxtQuery(), ct);
         return Content(result.Content, result.ContentType);
     }
 
     [HttpGet("/llms-full.txt")]
     public async Task<IActionResult> LlmsFullTxt(CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetLlmstxtFullQuery(), ct);
+        LLMTextResponse result = await _sender.Send(new GetLlmstxtFullQuery(), ct);
         return Content(result.Content, result.ContentType);
     }
 
     [HttpGet("/sites.md")]
     public async Task<IActionResult> Sites(CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetSitesMarkdownQuery(), ct);
+        LLMTextResponse result = await _sender.Send(new GetSitesMarkdownQuery(), ct);
         return Content(result.Content, result.ContentType);
     }
 }

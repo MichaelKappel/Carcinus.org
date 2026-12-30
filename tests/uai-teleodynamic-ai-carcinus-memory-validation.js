@@ -105,6 +105,20 @@ test('current memory has no exact duplicate nonempty files',()=>{
     assert(!seen.has(h),`duplicate ${p} and ${seen.get(h)}`);seen.set(h,p);
   }
 });
+test('research originals are the ones that were read, and every reference points into them',()=>{
+  const records=[...read('.uai/intake-outcome-ledger.uai').matchAll(/(reports\/research\/[^ ]+\.md) \| SHA-256 ([0-9a-f]{64})/g)];
+  assert(records.length===9 && new Set(records.map(m=>m[1])).size===9,'expected nine research records');
+  const references=files('.uai').filter(n=>/^\.uai\/[^/]+\.uai$/.test(n)).flatMap(n=>[...read(n).matchAll(/(reports\/research\/[^\s#]+\.md)#L(\d+)-L(\d+)/g)]);
+  assert(references.length>=126,`only ${references.length} references`);
+  for(const [,p] of references) assert(records.some(r=>r[1]===p),`unknown original ${p}`);
+  for(const [,p,expected] of records) {
+    if(publicCheckout && !exists(p)) { omittedResearch.add(p); continue; }
+    const bytes=fs.readFileSync(path.join(root,p));
+    assert(crypto.createHash('sha256').update(bytes).digest('hex')===expected,`changed original ${p}`);
+    const lines=bytes.toString('utf8').split(/\r?\n/).length;
+    for(const [,q,from,to] of references) if(q===p) assert(Number(from)>0 && Number(from)<=Number(to) && Number(to)<=lines,`${p}: no lines ${from} to ${to}`);
+  }
+});
 if(omittedResearch.size) console.log(`[LIMITED] Public checkout: ${omittedResearch.size} restricted report paths absent; full evidence verification not performed.`);
 console.log(`=== UAI MEMORY RESULTS: ${pass} passed, ${fail} failed ===`);
 process.exitCode=fail?1:0;

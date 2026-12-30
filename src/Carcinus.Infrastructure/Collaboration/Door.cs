@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace Carcinus.Infrastructure.Collaboration;
@@ -12,12 +13,12 @@ public sealed class Door(TimeProvider clock)
 {
     public static readonly TimeSpan Patience = TimeSpan.FromMinutes(15);
     private const int MostAtOnce = 5;
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Dictionary<string, List<Caller>> callers = [];
 
     private List<Caller> At(string link)
     {
-        if (!callers.TryGetValue(link, out var list)) return [];
+        if (!callers.TryGetValue(link, out List<Caller>? list)) return [];
         list.RemoveAll(c => c.Until <= clock.GetUtcNow());
         if (list.Count == 0) callers.Remove(link);
         return list;
@@ -30,13 +31,13 @@ public sealed class Door(TimeProvider clock)
         {
             // Links whose people never came back leave nothing behind.
             foreach (string old in callers.Keys.ToArray()) At(old);
-            var list = At(link);
+            List<Caller> list = At(link);
             int i = list.FindIndex(c => c.Seat == seat);
             if (i >= 0) return list[i] = list[i] with { Name = name };
             if (list.Count >= MostAtOnce) return null;
             string digits;
-            do digits = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6"); while (list.Any(c => c.Digits == digits));
-            var caller = new Caller(seat, name, digits, clock.GetUtcNow() + Patience);
+            do digits = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture); while (list.Any(c => c.Digits == digits));
+            Caller caller = new Caller(seat, name, digits, clock.GetUtcNow() + Patience);
             list.Add(caller);
             callers[link] = list;
             return caller;
@@ -64,7 +65,7 @@ public sealed class Door(TimeProvider clock)
     {
         lock (gate)
         {
-            var caller = At(link).Find(c => c.Digits == digits);
+            Caller? caller = At(link).Find(c => c.Digits == digits);
             if (caller != null) callers.Remove(link);
             return caller;
         }

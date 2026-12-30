@@ -1,8 +1,26 @@
 <Project>
+  <!-- What every project has in common. A project file names only what is its own. -->
   <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
     <UseSharedCompilation>false</UseSharedCompilation>
-    <!-- Carcinus website release: increment for every changed project handoff. -->
-    <CarcinusSiteVersion>1.15.1</CarcinusSiteVersion>
+  </PropertyGroup>
+
+  <!--
+    Rules of the build. The rules themselves are in .editorconfig. The level is fixed, so that a newer Visual Studio does not bring new rules by itself.
+    Warnings of the compiler that nearly always mean a mistake stop the build: a value that can be null, a task that nobody awaits, code that never runs,
+    a member that hides another. All others stay warnings, because a newer compiler may add some.
+  -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>10.0</AnalysisLevel>
+    <WarningsAsErrors>nullable;CS0108;CS0114;CS0162;CS0168;CS0219;CS1998;CS4014;CS8974</WarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- The version of the site. It goes up with every change that is handed over. -->
+  <PropertyGroup>
+    <CarcinusSiteVersion>1.16.1</CarcinusSiteVersion>
     <Version Condition="'$(MSBuildProjectName)' == 'Carcinus.Web'">$(CarcinusSiteVersion)</Version>
   </PropertyGroup>
 </Project>

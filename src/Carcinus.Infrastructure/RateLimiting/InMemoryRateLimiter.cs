@@ -16,13 +16,13 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
 
     public bool IsAllowed(string key, int maxRequests, TimeSpan window)
     {
-        var bucket = _buckets.GetOrAdd(key, _ => new RateLimitBucket(window));
+        RateLimitBucket bucket = _buckets.GetOrAdd(key, _ => new RateLimitBucket(window));
         return bucket.TryConsume(maxRequests);
     }
 
     public int GetCurrentCount(string key)
     {
-        if (_buckets.TryGetValue(key, out var bucket))
+        if (_buckets.TryGetValue(key, out RateLimitBucket? bucket))
             return bucket.CurrentCount;
         return 0;
     }
@@ -31,8 +31,8 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
 
     internal void Cleanup()
     {
-        var now = DateTime.UtcNow;
-        foreach (var kvp in _buckets)
+        DateTime now = DateTime.UtcNow;
+        foreach (KeyValuePair<string, RateLimitBucket> kvp in _buckets)
         {
             if (kvp.Value.IsExpired(now))
                 _buckets.TryRemove(kvp.Key, out _);
@@ -43,7 +43,7 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
 
     private sealed class RateLimitBucket
     {
-        private readonly object _lock = new();
+        private readonly Lock _lock = new();
         private readonly TimeSpan _window;
         private readonly Queue<DateTime> _timestamps = new();
         private DateTime _windowStart;
@@ -90,7 +90,7 @@ internal sealed class InMemoryRateLimiter : IRateLimiter, IDisposable
 
         private void Trim()
         {
-            var cutoff = DateTime.UtcNow - _window;
+            DateTime cutoff = DateTime.UtcNow - _window;
             while (_timestamps.Count > 0 && _timestamps.Peek() < cutoff)
                 _timestamps.Dequeue();
         }

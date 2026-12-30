@@ -12,12 +12,12 @@ public sealed class HealthCommand : AsyncCommand<HealthCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
-        var health = await client.HealthAsync(cancellationToken: cancellationToken);
+        HealthResponse health = await client.HealthAsync(cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]API Status:[/] {Markup.Escape(health.Status)}");
-        foreach (var (name, status) in health.Checks ?? new())
+        foreach ((string name, string status) in health.Checks ?? new())
             AnsiConsole.MarkupLine($"  {Markup.Escape(name)}: {(status == "Healthy" ? "[green]" : "[red]")}{Markup.Escape(status)}[/]");
         return 0;
     }
@@ -35,7 +35,7 @@ public sealed class ConfigCommand : AsyncCommand<ConfigCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load();
+        ConfigManager config = ConfigManager.Load();
 
         switch (settings.Action.ToLowerInvariant())
         {

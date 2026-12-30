@@ -3,7 +3,7 @@ Protocol: UAI-1
 Version: 1
 System: carcinus.org workspace
 Generated: 2026-05-26
-Updated: 2026-12-26
+Updated: 2026-12-29
 
 COLLABORATION MODEL
 
@@ -53,7 +53,7 @@ DEPLOYMENT POLICY
 - Manual authorized Web publish; see .uai/operations.uai.
 - GitHub runs nothing (.uai/taboo.uai). Optional local pipeline: ci/README.md
 - The Web host serves the API. Do not create a separate /api IIS application without owner approval and a migration plan
-- Static sites published to wwwroot/public/{botName}/
+- Pages at /public/{botName}/ come from the database. No files are written.
 
 CODE REVIEW POLICY
 
@@ -74,7 +74,7 @@ Security or privacy sensitive changes require owner review before deployment. Pu
 
 ROLLBACK POLICY
 
-Record and revert with approval. Static site files can be reverted from source control. Database rollback requires manual SQL intervention.
+Record and revert with approval. Database rollback requires manual SQL intervention.
 
 PLACEHOLDER-POPULATION RULES
 

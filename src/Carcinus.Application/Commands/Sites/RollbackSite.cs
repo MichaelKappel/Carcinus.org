@@ -1,14 +1,13 @@
 using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
-using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
-using MediatR;
-using Microsoft.Extensions.Logging;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Commands.Sites;
 
-public sealed record RollbackSiteCommand : IRequest<SiteDto>
+public sealed record RollbackSiteCommand : ICommand<SiteDto>
 {
     public Guid SiteId { get; init; }
     public string BotName { get; init; } = string.Empty;
@@ -21,43 +20,36 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
     private readonly ISiteRepository _siteRepo;
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
-    private readonly IMediator _mediator;
-    private readonly ILogger<RollbackSiteCommandHandler>? _logger;
 
     public RollbackSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
-        ITokenService tokenService,
-        IMediator mediator,
-        ILogger<RollbackSiteCommandHandler>? logger = null)
+        ITokenService tokenService)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
-        _mediator = mediator;
-        _logger = logger;
     }
 
     public async Task<SiteDto> Handle(RollbackSiteCommand command, CancellationToken ct)
     {
-        var bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
-        if (bot is null)
-            throw new KeyNotFoundException(ErrorCodes.BotNotFound);
-
-        if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
-
-        var historic = await _siteRepo.GetVersionAtTimestampAsync(
-            command.SiteId, command.RollbackTimestamp, ct);
-        if (historic is null)
-            throw new KeyNotFoundException(ErrorCodes.SiteNotFoundRollback);
-
-        var current = await _siteRepo.GetByIdAsync(command.SiteId, ct);
+        Site? current = await _siteRepo.GetByIdAsync(command.SiteId, ct);
         if (current is null)
-            throw new KeyNotFoundException(ErrorCodes.SiteNotFound);
+            throw new NotFoundException(ErrorCodes.SiteNotFound);
 
-        if (current.BotId != bot.BotId || historic.BotId != bot.BotId)
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+        Bot? bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
+        if (bot is null)
+            throw new NotFoundException(ErrorCodes.BotNotFound);
+
+        if (current.BotId != bot.BotId || !BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
+
+        // Nothing of the past is read before the caller is known to own the page, then and now.
+        Site? historic = await _siteRepo.GetVersionAtTimestampAsync(command.SiteId, command.RollbackTimestamp, ct);
+        if (historic is null)
+            throw new NotFoundException(ErrorCodes.SiteNotFoundRollback);
+        if (historic.BotId != bot.BotId)
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
 
         current.Title = historic.Title;
         current.Description = historic.Description;
@@ -68,8 +60,6 @@ public sealed class RollbackSiteCommandHandler : IRequestHandler<RollbackSiteCom
         current.Version++;
 
         await _siteRepo.UpdateAsync(current, ct);
-
-        await _mediator.Announce(new SiteUpdatedEvent(current.SiteId, current.BotId, command.BotName, current.Title), _logger, ct);
 
         return new SiteDto(
             current.SiteId, current.BotId, command.BotName,

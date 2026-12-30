@@ -24,19 +24,19 @@ public sealed class TemplatesControllerTests
     public void Index_WithHtmlAccept_ReturnsView()
     {
         UseIsolatedWebRoot();
-        var indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
+        string indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
         System.IO.File.WriteAllText(indexPath,
             "{\"templates\":[{\"key\":\"test\",\"displayName\":\"Test\",\"description\":\"Desc\",\"agentType\":\"general\",\"supportedPlaceholders\":[],\"requiredPlaceholders\":[],\"version\":\"1.0\"}]}");
 
-        var sut = CreateSut();
+        TemplatesController sut = CreateSut();
         sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
         };
         sut.Request.Headers.Accept = "text/html";
 
-        var result = sut.Index();
+        IActionResult result = sut.Index();
 
         result.Should().BeOfType<ViewResult>();
     }
@@ -45,21 +45,21 @@ public sealed class TemplatesControllerTests
     public void Index_WithJsonAccept_ReturnsIndexJson()
     {
         UseIsolatedWebRoot();
-        var indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
+        string indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
         System.IO.File.WriteAllText(indexPath, "{\"templates\":[]}");
 
-        var sut = CreateSut();
+        TemplatesController sut = CreateSut();
         sut.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
         };
         sut.Request.Headers.Accept = "application/json";
 
-        var result = sut.Index();
+        IActionResult result = sut.Index();
 
         result.Should().BeOfType<PhysicalFileResult>();
-        var file = (PhysicalFileResult)result;
+        PhysicalFileResult file = (PhysicalFileResult)result;
         file.ContentType.Should().Contain("application/json");
     }
 
@@ -67,15 +67,15 @@ public sealed class TemplatesControllerTests
     public void GetTemplate_WhenExists_ReturnsFile()
     {
         UseIsolatedWebRoot();
-        var tmplDir = Path.Combine(_env.WebRootPath, "templates");
+        string tmplDir = Path.Combine(_env.WebRootPath, "templates");
         Directory.CreateDirectory(tmplDir);
         System.IO.File.WriteAllText(Path.Combine(tmplDir, "test.html"), "<html>{{title}}</html>");
 
-        var sut = CreateSut();
-        var result = sut.GetTemplate("test");
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplate("test");
 
         result.Should().BeOfType<PhysicalFileResult>();
-        var file = (PhysicalFileResult)result;
+        PhysicalFileResult file = (PhysicalFileResult)result;
         file.ContentType.Should().Contain("text/html");
     }
 
@@ -84,8 +84,8 @@ public sealed class TemplatesControllerTests
     {
         UseIsolatedWebRoot();
 
-        var sut = CreateSut();
-        var result = sut.GetTemplate("nonexistent");
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplate("nonexistent");
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -95,8 +95,8 @@ public sealed class TemplatesControllerTests
     {
         UseIsolatedWebRoot();
 
-        var sut = CreateSut();
-        var result = sut.GetTemplate("");
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplate("");
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -106,8 +106,8 @@ public sealed class TemplatesControllerTests
     {
         UseIsolatedWebRoot();
 
-        var sut = CreateSut();
-        var result = sut.GetTemplate("../../windows/win.ini");
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplate("../../windows/win.ini");
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -117,8 +117,8 @@ public sealed class TemplatesControllerTests
     {
         UseIsolatedWebRoot();
 
-        var sut = CreateSut();
-        var result = sut.GetTemplate("evil/template");
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplate("evil/template");
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -127,15 +127,15 @@ public sealed class TemplatesControllerTests
     public void GetTemplateIndex_WhenExists_ReturnsFile()
     {
         UseIsolatedWebRoot();
-        var indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
+        string indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
         Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
         System.IO.File.WriteAllText(indexPath, "{\"templates\":[]}");
 
-        var sut = CreateSut();
-        var result = sut.GetTemplateIndex();
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplateIndex();
 
         result.Should().BeOfType<PhysicalFileResult>();
-        var file = (PhysicalFileResult)result;
+        PhysicalFileResult file = (PhysicalFileResult)result;
         file.ContentType.Should().Contain("application/json");
     }
 
@@ -144,8 +144,8 @@ public sealed class TemplatesControllerTests
     {
         UseIsolatedWebRoot();
 
-        var sut = CreateSut();
-        var result = sut.GetTemplateIndex();
+        TemplatesController sut = CreateSut();
+        IActionResult result = sut.GetTemplateIndex();
 
         result.Should().BeOfType<NotFoundResult>();
     }

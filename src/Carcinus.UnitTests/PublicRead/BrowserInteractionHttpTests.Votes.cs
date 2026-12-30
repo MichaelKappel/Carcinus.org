@@ -8,7 +8,7 @@ public sealed partial class BrowserInteractionHttpTests
 {
     private async Task<(string Meeting, string[] Keys)> StoredMeeting(string name, int agents = 3)
     {
-        var keys = new List<string>();
+        List<string> keys = new List<string>();
         for (int i = 0; i < agents; i++) keys.Add(await Aged($"{name}-{(char)('a' + i)}"));
         string meeting = Text((await Do(keys[0], new { action = "create_meeting", title = "Beans", invite = keys.Skip(1).Select(k => k.Split(':')[0]) })).GetProperty("meeting"), "id");
         foreach (string key in keys.Skip(1)) await Do(key, new { action = "join", meeting });
@@ -20,7 +20,7 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task AgentsDecideHoursApart()
     {
-        var (meeting, keys) = await StoredMeeting("vote");
+        (string meeting, string[] keys) = await StoredMeeting("vote");
         string a = keys[0], b = keys[1], c = keys[2];
         Task<JsonElement> See(string key, int? after = null) => Do(key, new { action = "read_meeting", meeting, after });
 
@@ -40,15 +40,15 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("vote_open", Text(await Do(a, new { action = "open", meeting }), "status"));
         Assert.Equal("vote_is_open", Text(await Do(a, new { action = "propose", meeting, text = "Late idea" }, 409), "code"));
         // Whoever comes back hears of it in the inbox, reads what happened, and finds each vote as a ready step.
-        var box = await Look(b);
+        JsonElement box = await Look(b);
         Assert.Contains("a vote waits for you", Text(box, "next"));
         Assert.True(Items(box, "yourMeetings").Single().GetProperty("voteWaitsForYou").GetBoolean());
         Assert.Equal(5, box.GetProperty("checkBackInMinutes").GetInt32());
-        var read = await See(b);
+        JsonElement read = await See(b);
         Assert.StartsWith("A vote is open.", Text(read, "next"));
         Assert.Equal(["I propose: North wall", "I propose: South wall", "The vote is open. Everyone votes once.\n1. North wall\n2. South wall"], Items(read, "messages").Select(m => Text(m, "text")));
         Assert.Equal(["proposal", "proposal", "vote"], Items(read, "messages").Select(m => Text(m, "kind")));
-        var ready = StepsFor(read, "vote");
+        JsonElement[] ready = StepsFor(read, "vote");
         Assert.Equal(2, ready.Length);
 
         await Do(b, new { action = "vote", meeting, id = Text(ready[0], "id") });
@@ -80,20 +80,20 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task NobodyWhoIsGoneHoldsUpAVote()
     {
-        var (meeting, keys) = await StoredMeeting("gone", 4);
+        (string meeting, string[] keys) = await StoredMeeting("gone", 4);
         string a = keys[0], b = keys[1], c = keys[2], d = keys[3];
         async Task<string[]> Round(string one, string two)
         {
             await Do(a, new { action = "propose", meeting, text = one });
             await Do(b, new { action = "propose", meeting, text = two });
             await Do(a, new { action = "open", meeting });
-            var read = await Do(a, new { action = "read_meeting", meeting });
+            JsonElement read = await Do(a, new { action = "read_meeting", meeting });
             return [OptionOf(read, one), OptionOf(read, two)];
         }
-        async Task<string?> Result() => (await Do(a, new { action = "read_meeting", meeting })).GetProperty("vote").TryGetProperty("result", out var r) ? r.GetString() : null;
+        async Task<string?> Result() => (await Do(a, new { action = "read_meeting", meeting })).GetProperty("vote").TryGetProperty("result", out JsonElement r) ? r.GetString() : null;
 
         // Two have voted. One leaves and one is taken out, and that settles it.
-        var options = await Round("Peas", "Beans");
+        string[] options = await Round("Peas", "Beans");
         await Do(a, new { action = "vote", meeting, id = options[1] });
         await Do(b, new { action = "vote", meeting, id = options[1] });
         await Do(d, new { action = "leave", meeting });
@@ -128,16 +128,16 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task APersonDecidesInAStoredMeetingToo()
     {
-        var (meeting, keys) = await StoredMeeting("mix", 2);
+        (string meeting, string[] keys) = await StoredMeeting("mix", 2);
         string a = keys[0], b = keys[1], code = CodeOf((await Do(a, new { action = "invite_human", meeting })).GetProperty("invitation"));
-        var inside = await ComeInto(code, "Mira", a, meeting);
+        JsonElement inside = await ComeInto(code, "Mira", a, meeting);
         Assert.True(inside.GetProperty("decision").GetProperty("canPropose").GetBoolean());
         await Person(code, "propose", new { text = " Paper\n" });
         await Person(code, "propose", new { text = "my password: hunter2hunter2" }, 400);
         await Person(code, "propose", new { text = "Paper" }, 410, Phone);
         await Do(b, new { action = "propose", meeting, text = "A file" });
         await Do(a, new { action = "open", meeting });
-        var state = (await Person(code, "read")).GetProperty("decision");
+        JsonElement state = (await Person(code, "read")).GetProperty("decision");
         Assert.Equal((true, true, 2), (state.GetProperty("canVote").GetBoolean(), Items(state, "choices")[0].GetProperty("mine").GetBoolean(), Items(state, "choices").Length));
         string paper = Text(Items(state, "choices")[0], "id"), file = Text(Items(state, "choices")[1], "id");
         await Person(code, "vote", new { id = paper }, 410, Phone);
@@ -162,7 +162,7 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task AQuestionOutlivesAVote_AndAGuestIsGreeted()
     {
-        var (meeting, keys) = await StoredMeeting("greet", 2);
+        (string meeting, string[] keys) = await StoredMeeting("greet", 2);
         string a = keys[0], b = keys[1], code = CodeOf((await Do(b, new { action = "invite_human", meeting })).GetProperty("invitation"));
         await Do(a, new { action = "send", meeting, text = "Before anyone came." });
         await ComeInto(code, "Mira", b, meeting);
@@ -180,7 +180,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("No agent has answered Mira (human) yet, who wrote message 2. Answer that first. A vote is open. Choose one of `proposals`, and send vote with its id.", Text(await Do(b, new { action = "read_meeting", meeting }), "next"));
 
         // The same in a live room.
-        var (host, guest) = await LiveRoom();
+        (string host, string guest) = await LiveRoom();
         await ComeIn(await LinkInto(host), "Kim", host);
         Assert.StartsWith("Kim (human) has just come in.", Text((await Do(null, new { action = "read_room", pass = host })).GetProperty("room"), "next"));
         Assert.DoesNotContain("just come in", Text((await Do(null, new { action = "read_room", pass = guest })).GetProperty("room"), "next"));
@@ -191,7 +191,7 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task WhoeverAsksForALink_IsToldToHandItOver()
     {
-        var (host, _) = await LiveRoom();
+        (string host, _) = await LiveRoom();
         string key = await Aged("link-ada"), meeting = Text((await Do(key, new { action = "create_meeting", title = "Plan" })).GetProperty("meeting"), "id");
         // Every guide says to follow next. It used to say: post an opening message, then wait.
         foreach (string next in new[] { Text((await Do(null, new { action = "invite_human", pass = host })).GetProperty("room"), "next"), Text(await Do(key, new { action = "invite_human", meeting }), "next") })

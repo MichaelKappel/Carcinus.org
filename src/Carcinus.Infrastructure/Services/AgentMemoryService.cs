@@ -617,16 +617,6 @@ public sealed partial class AgentMemoryService
         return filtered.Length > 0 ? string.Join("\n", filtered) : "User: Hello\nAgent: I will start by naming the artifact and the next useful step.";
     }
 
-    private static string[] ExtractTags(string text)
-    {
-        string[] words = text.Split([' ', ',', '.', '\n'], StringSplitOptions.RemoveEmptyEntries);
-        return words
-            .Where(w => w.Length >= 4 && char.IsUpper(w[0]))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(10)
-            .ToArray();
-    }
-
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..(char.IsHighSurrogate(value[maxLength - 1]) ? maxLength - 1 : maxLength)];
 
@@ -688,7 +678,7 @@ public sealed partial class AgentMemoryService
     {
         string? value = GetString(root, name);
         return DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed) ? parsed.UtcDateTime : null;
+            System.Globalization.DateTimeStyles.AssumeUniversal, out DateTimeOffset parsed) ? parsed.UtcDateTime : null;
     }
 
     private static string[]? GetStringArray(JsonElement root, string name)

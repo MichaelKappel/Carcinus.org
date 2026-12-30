@@ -1,3 +1,5 @@
+using Carcinus.Domain;
+using Carcinus.Endpoints;
 using Carcinus.Application.DTOs;
 using Carcinus.Web.Models;
 using Carcinus.Application.Memory;
@@ -17,13 +19,13 @@ public sealed class MemoryBrowserController(GovernedMemory memory) : Controller
         if (Request.Query.Count != 0 || !ModelState.IsValid || !BrowserFormBoundary.Valid(Request, false, "botName", "writeToken", "memoryType", "title", "content")) return BadRequest();
         try
         {
-            var result = await memory.ProposeAsync(botName, writeToken, new MemoryProposalRequest(memoryType, title, content), ct);
+            MemoryProposalReceipt result = await memory.ProposeAsync(botName, writeToken, new MemoryProposalRequest(memoryType, title, content), ct);
             return Receipt(result.Code == "proposed" ? 201 : 503, result);
         }
-        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
-        catch (ArgumentException) { return Receipt(400, new { code = "invalid_private_proposal" }); }
+        catch (UnauthorizedException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (InvalidInputException) { return Receipt(400, new { code = "invalid_private_proposal" }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return Receipt(503, new { code = "persistence_unconfirmed" }); }
+        catch (Exception fault) { this.Note(fault); return Receipt(503, new { code = "persistence_unconfirmed" }); }
     }
     private IActionResult Receipt(int status, object data)
     {

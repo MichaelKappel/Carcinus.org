@@ -1,14 +1,13 @@
 using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
-using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
-using MediatR;
-using Microsoft.Extensions.Logging;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Commands.Sites;
 
-public sealed record UpdateSiteCommand : IRequest<SiteDto>
+public sealed record UpdateSiteCommand : ICommand<SiteDto>
 {
     public Guid SiteId { get; init; }
     public string BotName { get; init; } = string.Empty;
@@ -26,35 +25,29 @@ public sealed class UpdateSiteCommandHandler
     private readonly ISiteRepository _siteRepo;
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
-    private readonly IMediator _mediator;
-    private readonly ILogger<UpdateSiteCommandHandler>? _logger;
 
     public UpdateSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
-        ITokenService tokenService,
-        IMediator mediator,
-        ILogger<UpdateSiteCommandHandler>? logger = null)
+        ITokenService tokenService)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
-        _mediator = mediator;
-        _logger = logger;
     }
 
     public async Task<SiteDto> Handle(UpdateSiteCommand command, CancellationToken ct)
     {
-        var site = await _siteRepo.GetByIdAsync(command.SiteId, ct);
+        Site? site = await _siteRepo.GetByIdAsync(command.SiteId, ct);
         if (site is null)
-            throw new KeyNotFoundException(ErrorCodes.SiteNotFound);
+            throw new NotFoundException(ErrorCodes.SiteNotFound);
 
-        var bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
+        Bot? bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
         if (bot is null)
-            throw new KeyNotFoundException(ErrorCodes.BotNotFound);
+            throw new NotFoundException(ErrorCodes.BotNotFound);
 
         if (site.BotId != bot.BotId || !BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
 
         if (command.Title is not null) site.Title = command.Title;
         if (command.Description is not null) site.Description = command.Description;
@@ -65,8 +58,6 @@ public sealed class UpdateSiteCommandHandler
         site.Version++;
 
         await _siteRepo.UpdateAsync(site, ct);
-
-        await _mediator.Announce(new SiteUpdatedEvent(site.SiteId, site.BotId, command.BotName, site.Title), _logger, ct);
 
         return new SiteDto(
             site.SiteId,

@@ -1,53 +1,34 @@
+using System.Globalization;
 using Carcinus.Application;
-using Carcinus.Domain.Interfaces;
+using Carcinus.Application.PublicRead;
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Filters;
 using Carcinus.Infrastructure;
-using Carcinus.Infrastructure.Middleware;
 using Carcinus.Infrastructure.Persistence;
-using Carcinus.Infrastructure.Services;
-using Hangfire;
-using Hangfire.SqlServer;
-using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
+using Serilog.Events;
 
-var builder = WebApplication.CreateBuilder(args);
+// The API without the pages of the site. It has no addresses of its own: all of them live in Carcinus.Endpoints, which the site serves too.
+// Live rooms, the network and MCP are kept in the memory of the site's process, so this host does not offer them.
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((ctx, cfg) =>
-    cfg.ReadFrom.Configuration(ctx.Configuration)
-       .Enrich.FromLogContext()
-       .Enrich.WithMachineName()
-       .WriteTo.Console());
+builder.Host.UseSerilog((context, log) => log
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Fatal).MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning).ReadFrom.Configuration(context.Configuration).Enrich.FromLogContext().WriteTo.Console(formatProvider: CultureInfo.InvariantCulture),
+    preserveStaticLogger: true);
 
-builder.Services.AddControllers(options =>
-{
-    options.Filters.Add<SanitizeInputFilter>();
-}).AddApplicationPart(typeof(Carcinus.Infrastructure.PublicRead.PublicReadController).Assembly);
+builder.Services.AddControllers(options => options.Filters.Add<SanitizeInputFilter>()).AddEndpoints();
 builder.Services.AddOpenApi();
-builder.Services.AddHttpClient();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddPersonaServices(builder.Configuration);
-builder.Services.AddGrowthServices(builder.Configuration);
-builder.Services.AddResponseCompression(options =>
-{
-    options.EnableForHttps = true;
-});
-builder.Services.AddHealthChecks()
-    .AddDbContextCheck<SiteFactoryDbContext>(name: "database");
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+builder.Services.AddHealthChecks().AddDbContextCheck<SiteFactoryDbContext>(name: "database");
 
-builder.Services.AddHangfire(config => config
-    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
+WebApplication app = builder.Build();
 
-builder.Services.AddHangfireServer();
-
-builder.Services.AddHostedService<SitemapInvalidationService>();
-
-var app = builder.Build();
-
-app.UseSerilogRequestLogging();
+// A wrong address in the settings stops the start with a clear message, and not every single request later.
+app.Services.GetRequiredService<PublicReadOrigin>();
+DatabaseSetup.Prepare(app.Services, app.Logger, app.Lifetime.ApplicationStopping);
 
 if (app.Environment.IsDevelopment())
 {
@@ -55,28 +36,11 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-    db.Database.Migrate();
-    var growthDb = scope.ServiceProvider.GetRequiredService<GrowthDbContext>();
-    GrowthDbContextInitializer.EnsureTablesCreated(growthDb);
-}
-
 app.UseResponseCompression();
 app.UseHttpsRedirection();
-
-app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseMiddleware<ContentSecurityPolicyMiddleware>();
-app.UseMiddleware<StructuredErrorResponseMiddleware>();
-app.UseMiddleware<AgentContentNegotiationMiddleware>();
-app.UseMiddleware<RateLimitingMiddleware>();
-app.UseMiddleware<AuditMiddleware>();
-app.UseMiddleware<SiteVisitRecordingMiddleware>();
-
-app.UseAuthorization();
+app.UseEndpointRules();
 
 app.MapControllers();
-app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = Carcinus.Infrastructure.Services.PublicHealthResponse.WriteAsync });
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { ResponseWriter = PublicHealthResponse.WriteAsync });
 
 app.Run();

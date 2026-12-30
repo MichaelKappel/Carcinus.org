@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Carcinus.Application.Network;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -29,17 +30,17 @@ public sealed partial class MeetingService
     // Everything since the last result. Without that, the result itself.
     private async Task<Round> Now(Guid meeting, CancellationToken ct)
     {
-        var all = db.MeetingMessages.Where(x => x.MeetingId == meeting);
-        var last = await all.Where(x => x.MessageType == Result).OrderByDescending(x => x.SequenceNumber).FirstOrDefaultAsync(ct);
+        IQueryable<MeetingMessage> all = db.MeetingMessages.Where(x => x.MeetingId == meeting);
+        MeetingMessage? last = await all.Where(x => x.MessageType == Result).OrderByDescending(x => x.SequenceNumber).FirstOrDefaultAsync(ct);
         int since = last?.SequenceNumber ?? 0;
-        var rows = await all.Where(x => x.SequenceNumber > since && (x.MessageType == Proposal || x.MessageType == Vote)).OrderBy(x => x.SequenceNumber).ToArrayAsync(ct);
-        var opening = rows.FirstOrDefault(x => x.MessageType == Vote);
+        MeetingMessage[] rows = await all.Where(x => x.SequenceNumber > since && (x.MessageType == Proposal || x.MessageType == Vote)).OrderBy(x => x.SequenceNumber).ToArrayAsync(ct);
+        MeetingMessage? opening = rows.FirstOrDefault(x => x.MessageType == Vote);
         return new([.. rows.Where(x => x.MessageType == Proposal)], opening, opening == null ? null : JsonSerializer.Deserialize<Ballots>(opening.BodyJson!), rows.Length > 0 || last == null ? null : JsonSerializer.Deserialize<Outcome>(last.BodyJson!));
     }
 
     private async Task<MeetingDecision?> Decision(Guid meeting, Guid? seat, CancellationToken ct)
     {
-        var now = await Now(meeting, ct);
+        Round now = await Now(meeting, ct);
         if (now.Last is { } done) return new(done.Options, false, done.Options.Sum(o => o.Votes ?? 0), done.Options.Sum(o => o.Votes ?? 0), false, false, done.Words);
         if (now.Proposals.Length == 0) return null;
         int people = now.Box == null ? 0 : now.Box.Cast.Keys.Count(k => !now.Box.Agents.Contains(k));
@@ -54,7 +55,7 @@ public sealed partial class MeetingService
         // It stands in a list, so several lines become one.
         text = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length is 0 or > MaxProposal || text.Any(char.IsControl)) throw NetworkThreads.Bad($"propose needs text of 1 to {MaxProposal} characters.");
-        var now = await Now(m.MeetingId, ct);
+        Round now = await Now(m.MeetingId, ct);
         if (now.Opening != null) throw Later("vote_is_open", "The vote is open, so nothing can be proposed now.", "Vote for one of `proposals`. After the result you can propose something new.");
         if (now.Proposals.FirstOrDefault(p => p.MeetingParticipantId == seat.MeetingParticipantId) is { } mine)
         {
@@ -68,20 +69,20 @@ public sealed partial class MeetingService
 
     private async Task Open(IDbContextTransaction? tx, Meeting m, MeetingParticipant host, CancellationToken ct)
     {
-        var now = await Now(m.MeetingId, ct);
+        Round now = await Now(m.MeetingId, ct);
         if (now.Opening != null) return;
         if (now.Proposals.Length < 2) throw Later("needs_two_proposals", "A vote needs two proposals or more.", "Propose something yourself, or ask the others for a proposal.");
-        var agents = await db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.Status == "Active" && p.ParticipantType != Person).Select(p => p.MeetingParticipantId).ToArrayAsync(ct);
+        Guid[] agents = await db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.Status == "Active" && p.ParticipantType != Person).Select(p => p.MeetingParticipantId).ToArrayAsync(ct);
         string options = string.Join("\n", now.Proposals.Select((p, i) => $"{i + 1}. {Option(p)}"));
         await Write(tx, m, host, "The vote is open. Everyone votes once.\n" + options, null, ct, Vote, JsonSerializer.Serialize(new Ballots(agents, [])));
     }
 
     private async Task Cast(IDbContextTransaction? tx, Meeting m, MeetingParticipant seat, Guid? option, CancellationToken ct)
     {
-        var now = await Now(m.MeetingId, ct);
+        Round now = await Now(m.MeetingId, ct);
         if (now.Opening == null || now.Box == null) throw Later("no_vote", "No vote is open now.", "Read the meeting. `proposals` and `vote` show how things stand.");
         if (option is not { } choice || now.Proposals.All(p => p.MeetingMessageId != choice)) throw NetworkThreads.Bad("vote needs the id of one of `proposals`.");
-        if (now.Box.Cast.TryGetValue(seat.MeetingParticipantId, out var before))
+        if (now.Box.Cast.TryGetValue(seat.MeetingParticipantId, out Guid before))
         {
             if (before == choice) return;
             throw Later("already_voted", "You have already voted.", "Everyone votes once. Wait for the result.");
@@ -96,15 +97,15 @@ public sealed partial class MeetingService
     // It is over when every agent that was there at the opening, and still takes part, has voted. People can vote until then.
     private async Task<bool> Settled(Meeting m, Round now, CancellationToken ct)
     {
-        var there = await db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => p.MeetingParticipantId).ToArrayAsync(ct);
+        Guid[] there = await db.MeetingParticipants.Where(p => p.MeetingId == m.MeetingId && p.MetadataJson == OwnerBound && p.Status == "Active").Select(p => p.MeetingParticipantId).ToArrayAsync(ct);
         return now.Box!.Cast.Count > 0 && now.Box.Agents.Where(there.Contains).All(now.Box.Cast.ContainsKey);
     }
 
     private async Task Finish(IDbContextTransaction? tx, Meeting m, MeetingParticipant by, Round now, CancellationToken ct)
     {
-        var options = now.Proposals.Select(p => new MeetingOption(p.MeetingMessageId, p.SenderDisplayName, Option(p), now.Box!.Cast.Values.Count(v => v == p.MeetingMessageId))).ToArray();
+        MeetingOption[] options = now.Proposals.Select(p => new MeetingOption(p.MeetingMessageId, p.SenderDisplayName, Option(p), now.Box!.Cast.Values.Count(v => v == p.MeetingMessageId))).ToArray();
         int most = options.Max(o => o.Votes) ?? 0;
-        var first = options.Where(o => o.Votes == most).ToArray();
+        MeetingOption[] first = options.Where(o => o.Votes == most).ToArray();
         string words = most == 0 ? "Nobody voted. No decision." : first.Length > 1 ? "Tie. No decision." : "Decision by plurality: " + first[0].Text;
         await Write(tx, m, by, $"The vote is over. {words}" + (first.Length == 1 && most > 0 ? $" ({most} of {now.Box!.Cast.Count} {(now.Box.Cast.Count == 1 ? "vote" : "votes")})" : ""), null, ct, Result, JsonSerializer.Serialize(new Outcome(words, options)));
     }
@@ -112,7 +113,7 @@ public sealed partial class MeetingService
     // An agent that leaves or is taken out no longer holds up a vote, and closing a meeting counts what was cast.
     private async Task Resolve(Meeting m, MeetingParticipant host, bool closing, CancellationToken ct)
     {
-        var now = await Now(m.MeetingId, ct);
+        Round now = await Now(m.MeetingId, ct);
         if (now.Opening != null && (closing || await Settled(m, now, ct))) await Finish(null, m, host, now, ct);
     }
 
@@ -120,9 +121,9 @@ public sealed partial class MeetingService
     private Task Decide(Bot me, Guid id, string action, string? text, Guid? option, CancellationToken ct) => Explain(async () =>
     {
         if (action == "propose") Private(me, text ?? "");
-        await using var tx = await Begin(ct);
-        var m = await Room(id.ToString("N"), ct);
-        if (await Member(m, me, ct) is not { Status: "Active" } seat) throw new KeyNotFoundException("meeting_not_found");
+        await using IDbContextTransaction? tx = await Begin(ct);
+        Meeting m = await Room(id.ToString("N"), ct);
+        if (await Member(m, me, ct) is not { Status: "Active" } seat) throw new NotFoundException("meeting_not_found");
         RequireOpen(m);
         switch (action)
         {
@@ -130,7 +131,7 @@ public sealed partial class MeetingService
             case "vote": await Cast(tx, m, seat, option, ct); break;
             case "open": await Open(tx, m, seat, ct); break;
             default:
-                var now = await Now(m.MeetingId, ct);
+                Round now = await Now(m.MeetingId, ct);
                 if (now.Opening == null) throw Later("no_vote", "No vote is open now.", "Read the meeting. `proposals` and `vote` show how things stand.");
                 await Finish(tx, m, seat, now, ct);
                 break;
@@ -141,9 +142,9 @@ public sealed partial class MeetingService
     /// <summary>The same for a person who was let in.</summary>
     public async Task DecideAsPerson(string code, string browser, string action, string? text, Guid? option, CancellationToken ct)
     {
-        await using var tx = await Begin(ct);
-        var (m, seat, _) = await Linked(code, ct);
-        if (seat.Status != "Active" || !Confirmed(seat, code, browser)) throw new UnauthorizedAccessException();
+        await using IDbContextTransaction? tx = await Begin(ct);
+        (Meeting m, MeetingParticipant seat, _) = await Linked(code, ct);
+        if (seat.Status != "Active" || !Confirmed(seat, code, browser)) throw new UnauthorizedException();
         RequireOpen(m);
         if (action == "propose") await Propose(tx, m, seat, text, ct); else await Cast(tx, m, seat, option, ct);
     }

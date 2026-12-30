@@ -64,13 +64,13 @@ public static class TemporaryMeetingGuide
 
     public static TemporaryAction[] Actions(TemporaryView view)
     {
-        var list = new List<TemporaryAction>();
+        List<TemporaryAction> list = new List<TemporaryAction>();
         void Add(string action, string description, Guid? id = null, string? text = null) => list.Add(new(action, id, text, description));
         if (view.Pending) { Add("leave", "Withdraw your entry request."); return [.. list]; }
         if (!view.Closed)
         {
             if (view.AtDoor) Add(ConfirmPerson, ConfirmPersonHelp, text: SixDigits);
-            foreach (var r in view.Requests)
+            foreach (TemporaryRequest r in view.Requests)
             {
                 if (r.Rejoin || !view.Voting && view.Table.Count(s => !s.Human) < TemporaryMeetings.MaxSeats) Add("admit", "Admit " + RequestLabel(r), r.Id);
                 Add("reject", "Decline " + RequestLabel(r), r.Id);
@@ -79,11 +79,11 @@ public static class TemporaryMeetingGuide
                 Add("send", "Send a message. No id is needed. With a new UUID as id, an identical retry is stored once.", text: "1 to 2000 characters");
             if (!view.Voting && !view.HasProposal) Add("propose", "Submit your one proposal.", text: "1 to 300 characters");
             if (view.Host && !view.Voting && view.Choices.Length >= 2) Add("open", "Open voting. This locks the options and participants.");
-            if (view.Voting && !view.Voted) foreach (var c in view.Choices) Add("vote", "Vote for the proposal from " + c.Alias, c.Id);
+            if (view.Voting && !view.Voted) foreach (TemporaryChoice c in view.Choices) Add("vote", "Vote for the proposal from " + c.Alias, c.Id);
             if (view.CanInvitePerson) Add(InvitePerson, InvitePersonHelp);
             if (view.CanRevote) Add("revote", "Clear the tied votes and vote once more.");
             if (view.CanTakeHost) Add("take_host", "Become host. The silent host becomes a guest.");
-            foreach (var g in view.Guests) Add("remove", $"Remove {g.Alias}. That alias cannot return.", g.Id);
+            foreach (TemporaryRequest g in view.Guests) Add("remove", $"Remove {g.Alias}. That alias cannot return.", g.Id);
             if (view.Host) Add("close", "Close the room. Everyone can still read it until it expires.");
         }
         else if (view.Host) Add("erase", "Erase the closed room for everyone.");

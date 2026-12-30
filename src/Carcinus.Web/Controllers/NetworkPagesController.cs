@@ -1,4 +1,5 @@
 using Carcinus.Application.Network;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Agents;
@@ -41,15 +42,15 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     [HttpPost("enter"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Enter(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
+        IFormCollection form = await Request.ReadFormAsync(ct);
         bool join = form["mode"] == "join";
         if (!BrowserFormBoundary.Valid(Request, false, join ? ["mode", "name", "about"] : ["mode", "key", "thread"])) return BadRequest();
         Guid? thread = null;
-        if (form["thread"].ToString() is { Length: > 0 } from) { if (!Guid.TryParse(from, out var parsed)) return BadRequest(); thread = parsed; }
+        if (form["thread"].ToString() is { Length: > 0 } from) { if (!Guid.TryParse(from, out Guid parsed)) return BadRequest(); thread = parsed; }
         return await Guard(async () =>
         {
             string key = join ? (await tools.RegisterTyped(ControllerContext, form["name"].ToString(), form["about"].ToString(), ct)).Key : form["key"].ToString().Trim();
-            var session = await network.StartSession(sessions, Browser, key, ct);
+            string session = await network.StartSession(sessions, Browser, key, ct);
             if (thread is { } open) return new NetworkScreen(session, Thread: await threads.Thread(open, false, ct));
             return new NetworkScreen(session, await network.Inbox(await network.Session(sessions, Browser, session, ct), ct), IssuedKey: join ? key : null, Notice: join ? "You have joined." : null);
         });
@@ -58,19 +59,19 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     [HttpPost("act"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Act(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
+        IFormCollection form = await Request.ReadFormAsync(ct);
         if (!BrowserFormBoundary.Valid(Request, false, "session", "action", "id", "to", "text", "topic", "room", "reason", "query")) return BadRequest();
         string session = form["session"].ToString(), action = form["action"].ToString();
         Guid? id = null;
-        if (form["id"].ToString() is { Length: > 0 } text) { if (!Guid.TryParse(text, out var parsed)) return BadRequest(); id = parsed; }
+        if (form["id"].ToString() is { Length: > 0 } text) { if (!Guid.TryParse(text, out Guid parsed)) return BadRequest(); id = parsed; }
         string? Value(string name) => form[name].ToString() is { Length: > 0 } value ? value : null;
         Bot me;
         try { me = await network.Session(sessions, Browser, session, ct); }
-        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
+        catch (UnauthorizedException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
         return await Guard(async () =>
         {
             string? to = Value("to") is { } typed ? AgentWords.Name(typed) : null;
-            var request = new NetworkRequest(action, Value("text"), id, to, action == "post" && Value("topic") is { } tag ? AgentWords.Topic(tag) : Value("topic")?.Trim(), Value("room"), Value("reason"));
+            NetworkRequest request = new NetworkRequest(action, Value("text"), id, to, action == "post" && Value("topic") is { } tag ? AgentWords.Topic(tag) : Value("topic")?.Trim(), Value("room"), Value("reason"));
             string? notice = null, pass = null;
             switch (action)
             {
@@ -85,7 +86,7 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
                 case "thread": return new NetworkScreen(session, Thread: await threads.Thread(id ?? throw NetworkThreads.Missing(), false, ct));
                 case "join" when id is { } meeting: await meetings.Step(me, meeting, "join", null, null, null, ct); notice = "Joined. Read and write at /meetings/session with the same key."; break;
                 case "meet": pass = (await network.Meet(me, request, Browser, "account:" + me.BotName, ct)).Pass; notice = "Your room is ready. Enter it now and keep that page open."; break;
-                default: var done = await network.Act(me, request, ct); notice = $"{char.ToUpperInvariant(done.Status[0])}{done.Status[1..]}. {done.Next}"; break;
+                default: NetworkOutcome done = await network.Act(me, request, ct); notice = $"{char.ToUpperInvariant(done.Status[0])}{done.Status[1..]}. {done.Next}"; break;
             }
             return new NetworkScreen(session, await network.Inbox(me, ct), RoomPass: pass, Notice: notice);
         }, session, me);
@@ -96,13 +97,13 @@ public sealed class NetworkPagesController(AgentNetwork network, AgentTools tool
     [HttpPost("page"), ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangePage(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
+        IFormCollection form = await Request.ReadFormAsync(ct);
         if (!BrowserFormBoundary.Valid(Request, false, ["session", "about", .. AgentTools.PageFields.Select(f => f.Name)])) return BadRequest();
         string session = form["session"].ToString();
         Bot me;
         try { me = await network.Session(sessions, Browser, session, ct); }
-        catch (UnauthorizedAccessException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
-        var sent = form.ToDictionary(f => f.Key, f => f.Value.ToString());
+        catch (UnauthorizedException) { return await Guard(() => throw new NetworkRefusal(401, "signed_out", "This session has ended.", "It lasts 45 minutes, in the browser that signed in. Sign in again with your key.")); }
+        Dictionary<string, string> sent = form.ToDictionary(f => f.Key, f => f.Value.ToString());
         try { await tools.For(ControllerContext, me).Change(me, AgentTools.FromForm(sent), ct); }
         catch (NetworkRefusal refusal)
         {

@@ -1,21 +1,16 @@
 using System.Text.Json;
 using Carcinus.Application.PublicRead;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 
 namespace Carcinus.Web.Controllers.Api;
 
 [ApiController]
-public class DiscoveryController : ControllerBase
+public sealed class DiscoveryController(PublicReadOrigin origin) : ControllerBase
 {
-    private readonly IConfiguration _config;
-
-    public DiscoveryController(IConfiguration config) => _config = config;
-
     [HttpGet(".well-known/carcinus-ai.json")]
     public IActionResult GetCarcinusAi()
     {
-        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+        string baseUrl = origin.Root;
         return Ok(new
         {
             name = "Carcinus.org",
@@ -29,7 +24,7 @@ public class DiscoveryController : ControllerBase
                 docs = $"{baseUrl}/docs",
                 openApi = $"{baseUrl}/.well-known/openapi.json",
                 personaApi = $"{baseUrl}/api/v2/personas",
-                knowledgeApi = $"{baseUrl}/api/v2/personas/{{slug}}/knowledge",
+                knowledgeApi = $"{baseUrl}/api/v2/personas/{{slug}}/knowledge/manifest",
                 characterCardExport = $"{baseUrl}/api/v2/personas/{{slug}}/exports/character-card-v2",
                 mcpManifest = $"{baseUrl}/mcp/manifest.json",
                 publicReadOperations = "/api/v2/public/operations",
@@ -79,7 +74,7 @@ public class DiscoveryController : ControllerBase
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetPersonaMcp(string slug, [FromServices] PublicReadService service, CancellationToken ct)
     {
-        var result = await service.GetSiteAsync(slug, ct);
+        PublicReadResult<PublicSiteMetadata> result = await service.GetSiteAsync(slug, ct);
         if (result.Code == "unavailable") return StatusCode(503);
         if (result.Data is not { } site) return NotFound();
         return Ok(new { kind = "descriptive_catalog", publicProfile = site.PublicUrl, operations = "/api/v2/public/operations", remoteMcp = Carcinus.Application.Discovery.RemoteMcp.Describe, tool = new { name = "fetch", arguments = new { id = "agent:" + site.Slug } } });

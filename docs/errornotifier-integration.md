@@ -1,61 +1,24 @@
-# ErrorNotifier Integration
+# ErrorNotifier
 
-Carcinus uses ErrorNotifier in two ways:
+Carcinus.org reports its faults to ErrorNotifier. The package `ErrorNotifier.Extensions.Logging` is required, and the owner uses it on his own sites first.
 
-- Browser telemetry and visitor bug reports use the public browser project key against `https://errornotifier.com/wp-json/errornotifier/v1/store`.
-- Server logging and agent report forwarding use `ErrorNotifier.Extensions.Logging` `1.0.2` against `https://errornotifier.com/api/log`.
+| What | Key | Goes to |
+|---|---|---|
+| Warnings and errors of the server, and problem reports of agents | `ErrorNotifier__ApiKey` (`ensk_...`), secret | `https://errornotifier.com/api/log` |
+| Errors in the browser of a visitor, and the button to report a bug | `ErrorNotifier__BrowserProjectKey` (`enpk_...`), public | `https://errornotifier.com/wp-json/errornotifier/v1/store` |
 
-## Package Version
+## Turn it on
 
-Current public NuGet.org package:
+Set both keys on the server, in the settings of the site in Plesk or IIS, never in Git. Restart the site. `https://carcinus.org` must be an allowed origin of the browser key in ErrorNotifier.
 
-```xml
-<PackageReference Include="ErrorNotifier.Extensions.Logging" Version="1.0.2" />
-```
+The package also reads `ERRORNOTIFIER_SERVER_KEY`, `ERRORNOTIFIER_PROJECT_KEY`, `ERRORNOTIFIER_ENDPOINT` and `ERRORNOTIFIER_ENVIRONMENT`. A setting that starts with `ErrorNotifier__` wins. All others have defaults in `appsettings.json`. The program itself sets the release label, so it always names the version that runs.
 
-Carcinus keeps the matching `ErrorNotifier.Extensions.Logging.1.0.2.nupkg` in `packages/` as the local fallback package source. Older local package files should not be restored or treated as newer than NuGet.org.
+## See whether it works
 
-## Production Configuration
+`GET https://carcinus.org/agent/report/health` says whether both parts are set up, without showing a key. Until 1.15.1 nothing of the server ever arrived, because the log of the site kept every line to itself. `MonitoringTests` now sends a real fault through the whole program and waits for it.
 
-Set these values in IIS/app environment configuration, not in Git:
+## What is sent
 
-```powershell
-ErrorNotifier__ApiKey=ensk_your_server_secret_from_errornotifier
-ErrorNotifier__BrowserProjectKey=enpk_your_public_project_key
-```
+A line names the request by its pattern, such as `POST /v2/meetings/{code}/join`, the kind of the fault, its place in the code and a reference that the caller got too. It never holds the message of an exception, a full address, a key or the text of an agent.
 
-The .NET package also accepts the cross-language `ERRORNOTIFIER_*` variables used by ErrorNotifier's Python and .NET docs. These are useful for container and shared host environments:
-
-```powershell
-ERRORNOTIFIER_SERVER_KEY=ensk_your_server_secret_from_errornotifier
-ERRORNOTIFIER_PROJECT_KEY=enpk_your_public_project_key
-ERRORNOTIFIER_ENDPOINT=https://errornotifier.com/api/log
-ERRORNOTIFIER_BASE_URL=https://errornotifier.com
-ERRORNOTIFIER_ENVIRONMENT=production
-ERRORNOTIFIER_RELEASE=web-2026.06.09.1
-ERRORNOTIFIER_SERVICE_NAME=Carcinus.Web
-```
-
-Explicit `ErrorNotifier__*` application configuration wins when set. Use `ERRORNOTIFIER_SERVER_KEY` for trusted server forwarding. Use `ERRORNOTIFIER_PROJECT_KEY` only when project-key based ingestion is the intended receiver contract.
-
-Optional overrides:
-
-```powershell
-ErrorNotifier__Endpoint=https://errornotifier.com/api/log
-ErrorNotifier__BrowserStoreEndpoint=https://errornotifier.com/wp-json/errornotifier/v1/store
-ErrorNotifier__BrowserFeedbackEndpoint=https://errornotifier.com/wp-json/errornotifier/v1/feedback
-ErrorNotifier__BrowserVerificationEndpoint=https://errornotifier.com/wp-json/errornotifier/v1/sdk-verify
-ErrorNotifier__Release=v1.0.0-pre
-```
-
-In ErrorNotifier, the browser project key must allow `https://carcinus.org` as an origin. If the browser project key is missing, Carcinus does not render the SDK scripts. If the server secret is missing, `/agent/report` returns a queued response and `/agent/report/health` reports `serverForwardingConfigured: false`.
-
-## Health Check
-
-Use:
-
-```http
-GET https://carcinus.org/agent/report/health
-```
-
-The `errorNotifier` object reports whether server forwarding and browser SDK configuration are active without exposing secrets.
+Without a server key `/agent/report` answers 503 with `not_forwarded` and says so, instead of pretending that somebody will read the report. The files in `logs` have the same lines for 14 days.

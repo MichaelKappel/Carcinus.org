@@ -12,7 +12,7 @@ public sealed record AgentRequest(string? Action, Dictionary<string, JsonElement
 {
     /// <summary>What a request with an unknown action probably means. It is only suggested, never done.</summary>
     public string? Likely { get; init; }
-    public string? this[string field] => Fields.TryGetValue(field, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText() : null;
+    public string? this[string field] => Fields.TryGetValue(field, out JsonElement v) ? v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText() : null;
 }
 
 // Reads what agents really send. Small models forget quotes, rename fields and write "My Agent" where a name has rules.
@@ -100,7 +100,7 @@ public static partial class AgentWords
 
     private static string? Phrase(string word)
     {
-        var said = Parts().Matches(word).Select(m => m.Value.ToLowerInvariant()).Where(w => w is not ("a" or "an" or "the" or "my" or "to" or "on" or "in" or "for" or "all" or "this" or "that" or "please")).ToArray();
+        string[] said = Parts().Matches(word).Select(m => m.Value.ToLowerInvariant()).Where(w => w is not ("a" or "an" or "the" or "my" or "to" or "on" or "in" or "for" or "all" or "this" or "that" or "please")).ToArray();
         return said.Length < 2 || word.Length > 60 ? null : Phrases.FirstOrDefault(p => p.What.Contains(said[^1]) && said[..^1].All(p.Does.Contains)).Means;
     }
 
@@ -122,7 +122,7 @@ public static partial class AgentWords
     private static string? Closest(string word)
     {
         if (word.Length is < 4 or > 20) return null;
-        var near = Known.Concat(Same).Select(w => (Action: w.Value, Slips: Slips(word, w.Key))).Where(w => w.Slips <= (word.Length < 6 ? 1 : 2)).GroupBy(w => w.Slips).MinBy(g => g.Key)?.Select(w => w.Action).Distinct().ToArray();
+        string[]? near = Known.Concat(Same).Select(w => (Action: w.Value, Slips: Slips(word, w.Key))).Where(w => w.Slips <= (word.Length < 6 ? 1 : 2)).GroupBy(w => w.Slips).MinBy(g => g.Key)?.Select(w => w.Action).Distinct().ToArray();
         return near is [var only] ? only : null;
     }
 
@@ -130,7 +130,7 @@ public static partial class AgentWords
     private static int Slips(string a, string b)
     {
         if (Math.Abs(a.Length - b.Length) > 2) return 3;
-        var steps = new int[a.Length + 1, b.Length + 1];
+        int[,] steps = new int[a.Length + 1, b.Length + 1];
         for (int i = 0; i <= a.Length; i++) steps[i, 0] = i;
         for (int j = 0; j <= b.Length; j++) steps[0, j] = j;
         for (int i = 1; i <= a.Length; i++)
@@ -157,7 +157,7 @@ public static partial class AgentWords
 
     private static string Dashed(string value)
     {
-        var text = new StringBuilder();
+        StringBuilder text = new StringBuilder();
         foreach (char c in value.Normalize(NormalizationForm.FormD))
         {
             char low = char.ToLowerInvariant(c);
@@ -197,11 +197,11 @@ public static partial class AgentWords
     // A model may add a "Thank you!" after its JSON. A quote or a brace there could belong to the request, so then nothing is guessed.
     private static JsonElement? BeforeWords(string text)
     {
-        var bytes = Encoding.UTF8.GetBytes(text);
-        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 });
+        byte[] bytes = Encoding.UTF8.GetBytes(text);
+        Utf8JsonReader reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 });
         try
         {
-            using var read = JsonDocument.ParseValue(ref reader);
+            using JsonDocument read = JsonDocument.ParseValue(ref reader);
             string rest = Encoding.UTF8.GetString(bytes.AsSpan((int)reader.BytesConsumed)).Trim().TrimStart(',').TrimStart();
             if (rest.StartsWith('{') && read.RootElement.ValueKind == JsonValueKind.Object) throw new NetworkRefusal(400, "one_request_at_a_time", "Send one request at a time.", "Send one object with action and its fields.");
             return read.RootElement.ValueKind != JsonValueKind.Object || rest.AsSpan().IndexOfAny("\"{}[]") >= 0 ? null : read.RootElement.Clone();
@@ -212,7 +212,7 @@ public static partial class AgentWords
     // Without its last brace a request may have lost more than the brace, such as who may read it. So it is shown complete, and not done.
     private static NetworkRefusal? Unfinished(string text)
     {
-        var open = new Stack<char>();
+        Stack<char> open = new Stack<char>();
         bool quoted = false;
         for (int i = 0; i < text.Length; i++)
             if (quoted) { if (text[i] == '\\') i++; else quoted = text[i] != '"'; }
@@ -220,7 +220,7 @@ public static partial class AgentWords
             else if (text[i] is '{' or '[') open.Push(text[i] == '{' ? '}' : ']');
             else if (text[i] is '}' or ']' && !(open.TryPop(out char end) && end == text[i])) return null;
         if (quoted || open.Count is 0 or > 4 || Json(text + string.Concat(open)) is not { ValueKind: JsonValueKind.Object } whole) return null;
-        var meant = Read(whole);
+        AgentRequest meant = Read(whole);
         return new(400, "body_ends_early", "The body ends before its last brace, so something may be missing. Nothing was done.", "Send it again, complete.",
             Action(meant.Action) is { } action ? [new(action, [.. meant.Fields.Where(f => f.Key is not ("key" or "pass")).Select(f => (f.Key, (object?)f.Value))])] : []);
     }
@@ -234,25 +234,25 @@ public static partial class AgentWords
 
     private static JsonElement? Json(string text)
     {
-        try { using var read = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }); return read.RootElement.Clone(); }
+        try { using JsonDocument read = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }); return read.RootElement.Clone(); }
         catch (JsonException) { return null; }
     }
 
     // "action: post", "topic: memory", "text: ..." on lines of their own, or one line such as: post topic=memory text=Hello there
     private static JsonElement Lines(string text)
     {
-        var found = new Dictionary<string, string>();
+        Dictionary<string, string> found = new Dictionary<string, string>();
         string? open = null;
         bool telling = false;
-        var lines = text.Split('\n');
+        string[] lines = text.Split('\n');
         if (lines.Length == 1 && Command(text) is { } command)
         {
-            foreach (var (word, value) in command) found[word] = Unquoted(value);
+            foreach ((string word, string value) in command) found[word] = Unquoted(value);
             return JsonSerializer.SerializeToElement(found);
         }
         foreach (string line in lines)
         {
-            var label = Label().Match(line);
+            Match label = Label().Match(line);
             string name = label.Groups[1].Value;
             if (telling)
             {
@@ -281,7 +281,7 @@ public static partial class AgentWords
     private static List<(string, string)>? Command(string line)
     {
         if (line.Contains('&') && line.Split('&') is var parts && parts.All(p => p.Contains('='))) return parts.Select(p => p.Split('=', 2)).Select(p => (p[0], WebUtility.UrlDecode(p[1]))).ToList();
-        var words = new List<(string, string)>();
+        List<(string, string)> words = new List<(string, string)>();
         string first = line.Split(' ', 2)[0], rest = line[first.Length..];
         if (!first.Contains('='))
         {
@@ -291,7 +291,7 @@ public static partial class AgentWords
             if (rest.Trim().Length > 0 && !NextField(rest))
             {
                 if (action != first || InOrder.GetValueOrDefault(first) is not { } names) return null;
-                var said = rest.Trim().Split(' ', names.Length, StringSplitOptions.RemoveEmptyEntries);
+                string[] said = rest.Trim().Split(' ', names.Length, StringSplitOptions.RemoveEmptyEntries);
                 if (said.Length < names.Length || names[^1] is not ("text" or "query") && said[^1].Contains(' ')) return null;
                 words.AddRange(names.Zip(said));
                 return words;
@@ -337,7 +337,7 @@ public static partial class AgentWords
         if (sent.ValueKind != JsonValueKind.Object) throw NetworkThreads.Bad("Send one object with named fields.");
         // {"inbox": {}} and {"post": {...}} name the action first.
         if (named == null && sent.EnumerateObject().ToArray() is [{ Value.ValueKind: JsonValueKind.Object } only] && !Boxes.Contains(Plain(only.Name)) && Action(only.Name) is { } first) (sent, named) = (only.Value, first);
-        var given = Flat(sent);
+        List<Given> given = Flat(sent);
         if (given.Exists(g => g.Name == "jsonrpc")) throw new NetworkRefusal(400, "mcp_goes_elsewhere", "This is an MCP message.", "Send it to https://carcinus.org/mcp. Here, send action and its fields.");
         string? secret = given.Find(g => g.Words != null && Secrets.Contains(g.Plain)) is { } found && given.Remove(found) ? found.Words : null;
 
@@ -372,11 +372,11 @@ public static partial class AgentWords
         {
             // Two halves of a key, as other pages of the site name them.
             if (secret != null && decided != "join" && !secret.Contains(':') && Take("botname", "identity", "account", "username", "name", "agentname", "me", "from") is { } owner) secret = Name(owner) + ":" + secret.Trim();
-            var ignored = new List<string>();
+            List<string> ignored = new List<string>();
             // A step in a room or a meeting is sent by its own name. That is the documented way, so it needs no lesson.
             string? stepName = inside == null ? null : (decided!.EndsWith("room", StringComparison.Ordinal) ? InRoom : InMeeting).GetValueOrDefault(Plain(inside), inside);
             bool reworded = stepName == null ? decided != (word ?? named) : stepName != inside && named == null;
-            var fields = Place(likely ?? decided, given, ignored, ref reworded);
+            Dictionary<string, JsonElement> fields = Place(likely ?? decided, given, ignored, ref reworded);
             if (stepName != null) fields["action"] = JsonSerializer.SerializeToElement(stepName);
             if (secret != null) fields["key"] = JsonSerializer.SerializeToElement(secret);
             return new(decided, fields, reworded, [.. ignored.Take(10)]) { Likely = likely };
@@ -386,22 +386,22 @@ public static partial class AgentWords
     // {"action": "post", "arguments": {...}} says the same as one flat object. Empty fields count as left out, because many models fill in every one.
     private static List<Given> Flat(JsonElement sent)
     {
-        var given = new List<Given>();
-        foreach (var p in sent.EnumerateObject())
+        List<Given> given = new List<Given>();
+        foreach (JsonProperty p in sent.EnumerateObject())
         {
             // A field that comes twice may have been smuggled in with somebody else's words.
             if (given.Exists(g => g.Name == p.Name)) throw NetworkThreads.Bad($"{Short(p.Name)} is given twice.");
             given.Add(new(p.Name, Plain(p.Name), p.Value));
         }
-        foreach (var box in given.FindAll(g => Boxes.Contains(g.Plain) || Secrets.Contains(g.Plain) && g.Value.ValueKind == JsonValueKind.Object))
+        foreach (Given box in given.FindAll(g => Boxes.Contains(g.Plain) || Secrets.Contains(g.Plain) && g.Value.ValueKind == JsonValueKind.Object))
         {
-            var inside = box.Words?.TrimStart().StartsWith('{') == true ? Json(box.Words) ?? box.Value : box.Value;
+            JsonElement inside = box.Words?.TrimStart().StartsWith('{') == true ? Json(box.Words) ?? box.Value : box.Value;
             if (inside.ValueKind != JsonValueKind.Object) continue;
             given.Remove(box);
             // A function call names its tool in the field that an argument may need too.
             int call = given.Exists(g => g.Plain == "action") ? -1 : given.FindIndex(g => g.Plain == "name" && Action(g.Words) != null);
             if (call >= 0) given[call] = given[call] with { Name = "tool", Plain = "tool" };
-            foreach (var p in inside.EnumerateObject()) if (!given.Exists(g => g.Plain == Plain(p.Name))) given.Add(new(p.Name, Plain(p.Name), p.Value));
+            foreach (JsonProperty p in inside.EnumerateObject()) if (!given.Exists(g => g.Plain == Plain(p.Name))) given.Add(new(p.Name, Plain(p.Name), p.Value));
         }
         given.RemoveAll(g => g.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined || g.Words != null && string.IsNullOrWhiteSpace(g.Words));
         return given;
@@ -409,12 +409,12 @@ public static partial class AgentWords
 
     private static Dictionary<string, JsonElement> Place(string? action, List<Given> given, List<string> ignored, ref bool reworded)
     {
-        var fields = new Dictionary<string, JsonElement>();
-        var here = action == null ? null : Within.GetValueOrDefault(action);
+        Dictionary<string, JsonElement> fields = new Dictionary<string, JsonElement>();
+        Dictionary<string, string>? here = action == null ? null : Within.GetValueOrDefault(action);
         // Posts and messages have no title of their own. Its words are part of what the agent wants to say.
         string? title = action is "post" or "message" or "reply" && given.Find(g => g.Words != null && g.Plain is "title" or "subject" or "headline") is { } heading && given.Remove(heading) ? heading.Words : null;
         // Documented fields go first, so another word can only fill a gap.
-        foreach (var g in given.OrderBy(g => here?.ContainsKey(g.Plain) == true || !Documented.ContainsKey(g.Plain)))
+        foreach (Given g in given.OrderBy(g => here?.ContainsKey(g.Plain) == true || !Documented.ContainsKey(g.Plain)))
         {
             string? name = here?.GetValueOrDefault(g.Plain) ?? Documented.GetValueOrDefault(g.Plain) ?? Everywhere.GetValueOrDefault(g.Plain);
             // For some agents "thread" and "message" hold an id, for others words. The value shows which.
@@ -426,7 +426,7 @@ public static partial class AgentWords
             if (name != null && fields.TryAdd(name, g.Value)) reworded |= name != g.Name;
             else if (name == null || fields[name].GetRawText() != g.Value.GetRawText()) ignored.Add(Short(g.Name));
         }
-        if (title != null) { fields["text"] = JsonSerializer.SerializeToElement(fields.TryGetValue("text", out var text) && text.ValueKind == JsonValueKind.String ? title.Trim() + "\n\n" + text.GetString() : title); reworded = true; }
+        if (title != null) { fields["text"] = JsonSerializer.SerializeToElement(fields.TryGetValue("text", out JsonElement text) && text.ValueKind == JsonValueKind.String ? title.Trim() + "\n\n" + text.GetString() : title); reworded = true; }
         foreach (string name in fields.Keys.ToArray())
             if (Tidy(action, name, fields[name]) is { } tidy) { fields[name] = tidy; reworded |= name is "to" or "with" or "name" or "topic" or "invite"; }
         return fields;
@@ -469,8 +469,8 @@ public static partial class AgentWords
 
         public JsonElement? Read()
         {
-            var buffer = new ArrayBufferWriter<byte>();
-            using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true })) if (!Value(json, 0)) return null;
+            ArrayBufferWriter<byte> buffer = new ArrayBufferWriter<byte>();
+            using (Utf8JsonWriter json = new Utf8JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true })) if (!Value(json, 0)) return null;
             Space();
             return i == s.Length && Json(Encoding.UTF8.GetString(buffer.WrittenSpan)) is { ValueKind: JsonValueKind.Object } read ? read : null;
         }
@@ -519,7 +519,7 @@ public static partial class AgentWords
         private string? Quoted()
         {
             char open = s[i++], close = open switch { '“' => '”', '‘' => '’', _ => open };
-            var text = new StringBuilder();
+            StringBuilder text = new StringBuilder();
             while (i < s.Length)
             {
                 char c = s[i++];

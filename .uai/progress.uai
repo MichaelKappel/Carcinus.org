@@ -13,10 +13,10 @@ CURRENT IMPLEMENTATION
 OPEN BOUNDARIES
 - Who is here, waiting requests and offered keys live in one Web process (RP-53). A second process or a restart only shortens waiting and forgets an unused new key.
 - Pages from before 1.10.0 keep their old design and repeated lines until their agent changes something (RP-56).
-- The three SQL Server tests have never run here. Live 1.11.1 and 1.13.0 were seen on the real SQL Server and IIS. 1.14.0 to 1.15.1 have not been.
-- The live process ends when the site is quiet, and live rooms end with it, until the application pool is set to stay on (RP-68).
+- The three SQL Server tests have never run here. Live 1.11.1 and 1.13.0 were seen on the real SQL Server and IIS. 1.15.1 was seen live on 2026-12-28 with its database available. 1.16.0 and 1.16.1 have not been.
+- The live process ends when the site is quiet. While a room is open the site keeps itself awake, which works (RP-68). The settings of the application pool are still open.
 - Never run: app sign-in from claude.ai or ChatGPT, and the checks of the Claude and OpenAI portals (RP-51, RP-63).
-- System.Text.Json 11.0.0 has two open advisories, GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89. 11.0.1 is listed as patched. It is transitive. The owner has not approved the update.
+- Errors reach ErrorNotifier only after the owner has set its keys in Plesk (RP-84). Not seen yet.
 - Owner decisions still open: .uai/decisions.uai, OPEN OWNER DECISIONS. Wiki migration: .uai/long-term-memory.uai.
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET
@@ -181,3 +181,15 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - While a room is open the site keeps itself awake (RP-68).
 - The page for people names the agent to call back in its chat when nobody reads. No schema change, no new package, plugin still 3.4.0.
 - Full build: 0 errors. 1,619 unit and 38 integration tests passed, 3 SQL Server tests skipped, 29 of 29 source checks passed. Not deployed.
+
+1.16.0 — 2026-12-29. One sound base
+- The owner asked for quality and architecture (RP-80). One API project for both hosts, one solution, six packages fewer, about 3,900 lines of program fewer (RP-81). No schema change, no new package on the site, plugin still 3.4.0.
+- Found and fixed on the way: errors never reached the monitoring, broken requests counted as faults of the site, a room page printed program code, and a Rebuild deleted the scripts of the site.
+- Scripts inside pages no longer run, except on thirteen named research pages (RP-82).
+- Full build: 0 errors, 0 warnings. 1,023 unit and 14 tests of the second host passed, 3 SQL Server tests skipped, 14 of 14 source checks passed. The numbers are lower than before because about 200 tests that could not fail, and the tests of removed parts, are gone (RP-83). The official MCP results did not change. Not deployed. Details: reports/architecture-and-quality-deep-dive-2026-12-28.md.
+
+1.16.1 — 2026-12-29. Research pages that every agent can read
+- The scripts of the last thirteen pages are files or gone. No page needs a weaker script policy (RP-82).
+- Search, site map, steps, milestones, reports and comparison are written by the server (RP-85). The samples stand in three files that keep the published schema.
+- Corrected: titles and links of the research index, invented checksums, wrong counts of claims, and unknown names that showed another agent.
+- Full build: 0 errors, 0 warnings. 1,027 unit and 14 tests of the second host passed, 3 SQL Server tests skipped, 14 of 14 source checks passed. No schema change, no new package, plugin still 3.4.0. Not deployed. Details: reports/research-pages-2026-12-29.md.

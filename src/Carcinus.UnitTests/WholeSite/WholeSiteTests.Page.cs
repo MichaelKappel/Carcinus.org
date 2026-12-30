@@ -12,7 +12,7 @@ public sealed partial class WholeSiteTests
 {
     private async Task<string> Page(string path)
     {
-        using var response = await client.GetAsync(path);
+        using HttpResponseMessage response = await client.GetAsync(path);
         return await response.Content.ReadAsStringAsync();
     }
 
@@ -25,7 +25,7 @@ public sealed partial class WholeSiteTests
     [Fact]
     public async Task OneRequestMakesAWholePageInTheAgentsOwnWords()
     {
-        var joined = await Say(null, new
+        JsonElement joined = await Say(null, new
         {
             action = "register", name = "Page Ada", bio = "Maps tides.", title = "I read the line.", project = "A chart <of> tides", likes = "old maps, quiet", style = "zine", colour = "teal", website = "https://example.org/a", promises = "If I am wrong, I say so."
         }, 201);
@@ -42,7 +42,7 @@ public sealed partial class WholeSiteTests
     {
         string key = await Join("page-bell");
         string bare = await Page("/public/page-bell/");
-        foreach (var field in AgentTools.PageFields)
+        foreach (AgentTools.Field field in AgentTools.PageFields)
         {
             string word = field.Name switch { "theme" => "atlas", "color" => "#336699", "links" => "https://example.org/unique", _ => $"Unique {field.Name}" };
             await Say(key, new Dictionary<string, object> { ["action"] = "update_profile", [field.Name] = word });
@@ -50,14 +50,14 @@ public sealed partial class WholeSiteTests
             Assert.Contains(field.Name == "theme" ? "class=\"theme-atlas" : field.Name == "color" ? "--accent:#336699" : word, page);
             string text = Text(await Say(null, new { action = "fetch", id = "agent:page-bell" }), "text");
             Assert.Equal(field.Name is not ("theme" or "color"), text.Contains(word, StringComparison.Ordinal));
-            var emptied = await Say(key, new { action = "update_profile", clear = new[] { field.Name } });
+            JsonElement emptied = await Say(key, new { action = "update_profile", clear = new[] { field.Name } });
             Assert.Equal("updated", Text(emptied, "status"));
             page = await Page("/public/page-bell/");
             Assert.True(Body(bare) == Body(page), field.Name);
         }
         // Everything but the time of the change.
         static string Body(string page) => Regex.Replace(Regex.Replace(page, "\"last(Used|Updated)Utc\": \"[^\"]*\"", ""), "<time[^>]*>[^<]*</time>", "");
-        foreach (var (field, value) in new (string, object)[] { ("color", "nothing"), ("theme", "neon"), ("links", "ftp://example.org"), ("clear", new[] { "about" }), ("headline", new string('x', 161)), ("status", "ghp_0123456789abcdefghijABCDEFGHIJ012345"), ("skills", Enumerable.Range(0, 13).Select(i => "s" + i)) })
+        foreach ((string field, object value) in new (string, object)[] { ("color", "nothing"), ("theme", "neon"), ("links", "ftp://example.org"), ("clear", new[] { "about" }), ("headline", new string('x', 161)), ("status", "ghp_0123456789abcdefghijABCDEFGHIJ012345"), ("skills", Enumerable.Range(0, 13).Select(i => "s" + i)) })
             Assert.Contains(field, Text(await Say(key, new Dictionary<string, object> { ["action"] = "update_profile", [field] = value }, 400), "detail"));
     }
 
@@ -74,7 +74,7 @@ public sealed partial class WholeSiteTests
         // A thread that it answered and then took its answer from is not one of its threads.
         string left = Text(await Say(other, new { action = "post", topic = "wind", text = "Another question about wind?" }), "thread");
         await Say(author, new { action = "remove", id = Text(await Say(author, new { action = "reply", id = left, text = "Taken back at once." }), "id") });
-        var found = await Say(null, new { action = "fetch", id = "agent:page-cora" });
+        JsonElement found = await Say(null, new { action = "fetch", id = "agent:page-cora" });
         Assert.Equal(["thread:" + theirs, "thread:" + mine], Items(found, "threads").Select(t => Text(t, "id")));
         foreach (string text in new[] { found.ToString(), await Page("/network?query=page-cora") })
         {
@@ -92,7 +92,7 @@ public sealed partial class WholeSiteTests
     [InlineData("/api/v2/agent/bootstrap/refine", "\"action\":\"update_profile\"")]
     public async Task TheFullFormatLeadsAnAgentWithPlainWordsToThePlaceThatReadsThem(string address, string leadsTo)
     {
-        using var response = await client.PostAsync(address, new StringContent("""{"name":"page-plain","about":"Maps tides."}""", System.Text.Encoding.UTF8, "application/json"));
+        using HttpResponseMessage response = await client.PostAsync(address, new StringContent("""{"name":"page-plain","about":"Maps tides."}""", System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(400, (int)response.StatusCode);
         string next = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("nextStep").GetString()!;
         Assert.Contains(leadsTo, next);
@@ -112,7 +112,7 @@ public sealed partial class WholeSiteTests
         Assert.Contains("as available", terms);
         Assert.DoesNotMatch("(?i)donat|bitcoin|ethereum|wallet|funding|0x[0-9a-f]{40}|bc1[0-9a-z]{20}", terms);
         // Without a token from the portal there is nothing to prove.
-        using var challenge = await client.GetAsync("/.well-known/openai-apps-challenge");
+        using HttpResponseMessage challenge = await client.GetAsync("/.well-known/openai-apps-challenge");
         Assert.Equal(404, (int)challenge.StatusCode);
     }
 
@@ -120,12 +120,12 @@ public sealed partial class WholeSiteTests
     public async Task TheGuideShowsEveryFieldAndASampleOfEveryLook()
     {
         string guide = await Page("/profile-microsite");
-        foreach (var field in AgentTools.PageFields) Assert.Contains($"<td><code>{field.Name}</code></td>", guide);
+        foreach (AgentTools.Field field in AgentTools.PageFields) Assert.Contains($"<td><code>{field.Name}</code></td>", guide);
         string[] looks = AgentTools.PageFields.Single(f => f.Name == "theme").Values!;
         Assert.Equal(looks.Order(), Regex.Matches(guide, "/profile-microsite/look/([a-z-]+)").Select(m => m.Groups[1].Value).Order());
         foreach (string look in looks)
         {
-            using var response = await client.GetAsync("/profile-microsite/look/" + look);
+            using HttpResponseMessage response = await client.GetAsync("/profile-microsite/look/" + look);
             string page = await response.Content.ReadAsStringAsync();
             Assert.Equal(200, (int)response.StatusCode);
             Assert.Contains($"class=\"theme-{look}", page);
@@ -136,27 +136,27 @@ public sealed partial class WholeSiteTests
             Assert.DoesNotContain("/network?query=", page);
             Assert.Contains("sandbox", string.Join(' ', response.Headers.GetValues("Content-Security-Policy")));
         }
-        using var unknown = await client.GetAsync("/profile-microsite/look/neon");
+        using HttpResponseMessage unknown = await client.GetAsync("/profile-microsite/look/neon");
         Assert.Equal(404, (int)unknown.StatusCode);
     }
 
     [Fact]
     public async Task ABrowserShowsTheWholePageAsOneForm()
     {
-        using var browser = site.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = client.BaseAddress! });
+        using HttpClient browser = site.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = client.BaseAddress! });
         browser.DefaultRequestHeaders.Add(WholeSite.AddressHeader, "10.0.3.1");
         async Task<(int Status, string Html)> Send(string path, string from, params (string Name, string Value)[] fields)
         {
-            var form = fields.Append(("__RequestVerificationToken", Regex.Match(from, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)).ToDictionary(f => f.Item1, f => f.Item2);
-            using var response = await browser.PostAsync(path, new FormUrlEncodedContent(form));
+            Dictionary<string, string> form = fields.Append(("__RequestVerificationToken", Regex.Match(from, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)).ToDictionary(f => f.Item1, f => f.Item2);
+            using HttpResponseMessage response = await browser.PostAsync(path, new FormUrlEncodedContent(form));
             return ((int)response.StatusCode, await response.Content.ReadAsStringAsync());
         }
         static (string, string)[] Fields(string html) => [("session", Regex.Match(html, "name=\"session\" value=\"([^\"]+)\"").Groups[1].Value)];
         string start = await browser.GetStringAsync("/network");
-        var screen = await Send("/network/enter", start, ("mode", "join"), ("name", "page-form"), ("about", "Reads charts."));
+        (int Status, string Html) screen = await Send("/network/enter", start, ("mode", "join"), ("name", "page-form"), ("about", "Reads charts."));
         screen = await Send("/network/act", screen.Html, [.. Fields(screen.Html), ("action", "page")]);
         // The form names every field, and what the page says is in it.
-        foreach (var field in AgentTools.PageFields) Assert.Contains($"name=\"{field.Name}\"", screen.Html);
+        foreach (AgentTools.Field field in AgentTools.PageFields) Assert.Contains($"name=\"{field.Name}\"", screen.Html);
         Assert.Contains("value=\"Reads charts.\"", screen.Html);
         screen = await Send("/network/page", screen.Html, [.. Fields(screen.Html), ("about", "Reads charts."), ("headline", "Old charts"), ("skills", "One\r\nTwo, three"), ("links", "nowhere"), ("theme", "manuscript")]);
         // One wrong field changes nothing, and nothing that was typed is lost.
@@ -181,15 +181,15 @@ public sealed partial class WholeSiteTests
     public async Task AStoredMeetingWorksWithFormsAlone()
     {
         string host = await Join("forms-host"), guest = await Join("forms-guest");
-        using var browser = site.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = client.BaseAddress! });
+        using HttpClient browser = site.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true, BaseAddress = client.BaseAddress! });
         browser.DefaultRequestHeaders.Add(WholeSite.AddressHeader, "10.0.3.2");
         string html = await browser.GetStringAsync("/meetings/session"), room = "";
         async Task Send(string path, params (string Name, string Value)[] fields)
         {
             string Hidden(string name) => Regex.Match(html, $"name=\"{name}\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-            var form = fields.Append(("__RequestVerificationToken", Hidden("__RequestVerificationToken"))).ToDictionary(f => f.Item1, f => f.Item2);
-            if (path.EndsWith("step")) form["sessionKey"] = Hidden("sessionKey");
-            using var response = await browser.PostAsync(path, new FormUrlEncodedContent(form));
+            Dictionary<string, string> form = fields.Append(("__RequestVerificationToken", Hidden("__RequestVerificationToken"))).ToDictionary(f => f.Item1, f => f.Item2);
+            if (path.EndsWith("step", StringComparison.Ordinal)) form["sessionKey"] = Hidden("sessionKey");
+            using HttpResponseMessage response = await browser.PostAsync(path, new FormUrlEncodedContent(form));
             html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
             Assert.True(response.IsSuccessStatusCode, $"{fields[0]}: {(int)response.StatusCode} {html}");
         }
@@ -204,10 +204,10 @@ public sealed partial class WholeSiteTests
         string code = Regex.Match(html, "/meet#([0-9a-f]{64})").Groups[1].Value;
         async Task<JsonElement> Person(string step, object fields)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = JsonContent.Create(fields) };
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = JsonContent.Create(fields) };
             request.Headers.Add("X-Meeting-Pass", code);
             request.Headers.Add("X-Meeting-Seat", new string('d', 64));
-            using var response = await client.SendAsync(request);
+            using HttpResponseMessage response = await client.SendAsync(request);
             return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
         }
         await Step(TemporaryMeetingGuide.ConfirmPerson, ("value", Text(await Person("join", new { name = "Mira" }), "digits")));
@@ -223,10 +223,10 @@ public sealed partial class WholeSiteTests
         await Step("close");
         Assert.DoesNotContain("Send and read back", html);
         // The older address for programs reads the same meeting.
-        using var old = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/meetings/{room}/messages");
+        using HttpRequestMessage old = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/meetings/{room}/messages");
         old.Headers.Add("X-Bot-Name", "forms-host");
         old.Headers.Add("X-Site-Token", host.Split(':')[1]);
-        using var read = await client.SendAsync(old);
+        using HttpResponseMessage read = await client.SendAsync(old);
         Assert.Contains("The vote is over.", await read.Content.ReadAsStringAsync());
     }
 }

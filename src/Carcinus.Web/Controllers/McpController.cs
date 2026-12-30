@@ -1,3 +1,4 @@
+using Carcinus.Endpoints;
 using System.Text;
 using System.Text.Json;
 using Carcinus.Application.Discovery;
@@ -5,7 +6,7 @@ using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Domain.Entities;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Application.Network;
 using Carcinus.Web.Agents;
@@ -52,7 +53,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         try { if (await Unknown(ct) is { } refused) return refused; }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            logger.LogError(e, "MCP sign-in could not be checked");
+            Faults.Note(HttpContext, logger, e);
             Response.Headers.RetryAfter = "30";
             return Answer(503, Failure(null, -32000, "Your sign-in cannot be checked right now. Try again in a minute."));
         }
@@ -63,15 +64,15 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
 
         if (body.ValueKind != JsonValueKind.Array)
         {
-            var (status, answer) = await Handle(body, ct);
+            (int status, object? answer) = await Handle(body, ct);
             return asksToSignIn ? SignInWanted(answer!) : answer == null ? StatusCode(status) : Answer(status, answer);
         }
         // Only revision 2025-03-26 allows several messages in one request.
         if (body.GetArrayLength() is 0 or > MaxBatch || Request.Headers["MCP-Protocol-Version"] == Current) return Answer(400, Failure(null, -32600, "Send one JSON-RPC message per request."));
         // Nothing of a batch is done before the sign-in, because the app sends all of it again afterwards.
         if (NeedsSignIn && signedIn == null && body.EnumerateArray().FirstOrDefault(NeedsAccount) is { ValueKind: not JsonValueKind.Undefined } first) return SignInWanted((await Handle(first, ct)).Answer!);
-        var answers = new List<object>();
-        foreach (var message in body.EnumerateArray())
+        List<object> answers = new List<object>();
+        foreach (JsonElement message in body.EnumerateArray())
         {
             // One request may not carry more work than the limit allows one by one.
             if (answers.Count > 0 && HttpContext.RequestServices.GetService<IRateLimiter>()?.IsAllowed("mcp:" + HttpContext.Connection.RemoteIpAddress, RateLimitingMiddleware.MaxMcp, TimeSpan.FromMinutes(1)) == false) { Response.Headers.RetryAfter = "60"; return Answer(429, Failure(null, -32000, "Too many messages. Wait a minute.")); }
@@ -83,7 +84,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
     // The account that a sign-in or, at the address for apps, a key stands for.
     private Bot? signedIn;
     private bool asksToSignIn;
-    private string Audience => origin.Value.GetLeftPart(UriPartial.Authority) + (NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path);
+    private string Audience => origin.Root + (NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path);
     private bool NeedsSignIn => Request.Path.StartsWithSegments(RemoteMcp.AccountPath, StringComparison.OrdinalIgnoreCase);
     private string? Credential => AgentKey.From(Request);
     private bool fromApp;
@@ -94,7 +95,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         return Answer(401, answer);
     }
 
-    private static bool NeedsAccount(JsonElement message) => Text(message, "method") == "tools/call" && message.TryGetProperty("params", out var p) && AgentWords.Action(Text(p, "name")) is { } action && AgentTools.ForApps.All(t => t.Name != action || t.TakesKey);
+    private static bool NeedsAccount(JsonElement message) => Text(message, "method") == "tools/call" && message.TryGetProperty("params", out JsonElement p) && AgentWords.Action(Text(p, "name")) is { } action && AgentTools.ForApps.All(t => t.Name != action || t.TakesKey);
 
     // A 401 makes an app sign in, or renew a sign-in that has run out. The address for apps lets everyone read first and asks when a
     // tool needs an account. The open address sends one only for an app's own token, because an agent with a wrong key can still look
@@ -113,7 +114,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
 
     private string Challenge(string problem)
     {
-        string root = origin.Value.GetLeftPart(UriPartial.Authority), path = NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path;
+        string root = origin.Root, path = NeedsSignIn ? RemoteMcp.AccountPath : RemoteMcp.Path;
         return $"Bearer resource_metadata=\"{root}/.well-known/oauth-protected-resource{path}\", scope=\"{AppSignIns.Scope}\", error=\"invalid_token\", error_description=\"{problem}\"";
     }
 
@@ -123,19 +124,19 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         try
         {
             if (message.ValueKind != JsonValueKind.Object || Text(message, "jsonrpc") != "2.0") throw new RpcError(-32600, "Send a JSON-RPC 2.0 message.");
-            bool hasId = message.TryGetProperty("id", out var rawId);
+            bool hasId = message.TryGetProperty("id", out JsonElement rawId);
             if (hasId) id = rawId.ValueKind is JsonValueKind.String or JsonValueKind.Number ? rawId.Clone() : throw new RpcError(-32600, "id must be a string or a number.");
             // Without a method this is an answer, and this server asks clients nothing.
             if (Text(message, "method") is not { Length: > 0 } method) return hasId && (message.TryGetProperty("result", out _) || message.TryGetProperty("error", out _)) ? (202, null) : throw new RpcError(-32600, "method is missing.");
             if (!hasId) return (202, null);
 
-            var input = message.TryGetProperty("params", out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
+            JsonElement input = message.TryGetProperty("params", out JsonElement p) && p.ValueKind == JsonValueKind.Object ? p : default;
             bool current = IsCurrent(input, method);
-            var result = await Dispatch(method, input, current, ct) ?? throw new RpcError(-32601, $"Method not found: {method}", 404);
+            Dictionary<string, object?> result = await Dispatch(method, input, current, ct) ?? throw new RpcError(-32601, $"Method not found: {method}", 404);
             if (current)
             {
                 result["resultType"] = "complete";
-                var about = result.TryGetValue("_meta", out var own) && own is Dictionary<string, object> kept ? kept : [];
+                Dictionary<string, object> about = result.TryGetValue("_meta", out object? own) && own is Dictionary<string, object> kept ? kept : [];
                 about[Meta + "serverInfo"] = Server;
                 result["_meta"] = about;
                 if (method is "server/discover" or "tools/list" or "prompts/list" or "resources/list" or "resources/templates/list" or "resources/read")
@@ -158,7 +159,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
     private bool IsCurrent(JsonElement input, string method)
     {
         string header = Request.Headers["MCP-Protocol-Version"].ToString();
-        var meta = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("_meta", out var m) && m.ValueKind == JsonValueKind.Object ? m : default;
+        JsonElement meta = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("_meta", out JsonElement m) && m.ValueKind == JsonValueKind.Object ? m : default;
         string? version = Text(meta, Meta + "protocolVersion");
         if (version == null && (header.Length == 0 || Handshake.Contains(header))) return false;
         if (version != null && Handshake.Contains(version) && (header.Length == 0 || header == version)) return false;
@@ -166,7 +167,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
         if (version != null && header != version) throw new RpcError(-32020, header.Length == 0 ? "The MCP-Protocol-Version header is missing." : $"Header mismatch: MCP-Protocol-Version '{Safe(header)}' does not match the body.");
         if (header != Current) throw new RpcError(-32022, "Unsupported protocol version", 400, new { supported = Handshake.Prepend(Current), requested = Safe(header) });
         if (version == null) throw new RpcError(-32602, $"params._meta must include {Meta}protocolVersion.");
-        if (!meta.TryGetProperty(Meta + "clientCapabilities", out var can) || can.ValueKind != JsonValueKind.Object) throw new RpcError(-32602, $"params._meta must include {Meta}clientCapabilities.");
+        if (!meta.TryGetProperty(Meta + "clientCapabilities", out JsonElement can) || can.ValueKind != JsonValueKind.Object) throw new RpcError(-32602, $"params._meta must include {Meta}clientCapabilities.");
         Mirrors("Mcp-Method", method);
         if (method is "tools/call" or "prompts/get") Mirrors("Mcp-Name", Text(input, "name") ?? throw new RpcError(-32602, "params.name is missing."));
         if (method is "resources/read") Mirrors("Mcp-Name", Text(input, "uri") ?? throw new RpcError(-32602, "params.uri is missing."));
@@ -189,15 +190,15 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
             case "server/discover" when current:
                 return new() { ["supportedVersions"] = Handshake.Prepend(Current), ["capabilities"] = Capabilities, ["instructions"] = NeedsSignIn ? AccountInstructions : Instructions };
             case "initialize" when !current:
-                var wanted = Text(input, "protocolVersion");
+                string? wanted = Text(input, "protocolVersion");
                 return new() { ["protocolVersion"] = Handshake.Contains(wanted) ? wanted : Handshake[0], ["capabilities"] = Capabilities, ["serverInfo"] = Server, ["instructions"] = NeedsSignIn ? AccountInstructions : Instructions };
             case "ping" when !current: return new();
             case "tools/list": return new() { ["tools"] = NeedsSignIn ? AccountTools : ToolList };
-            case "tools/call": return await Call(Text(input, "name"), input.ValueKind == JsonValueKind.Object && input.TryGetProperty("arguments", out var a) ? a : default, ct);
+            case "tools/call": return await Call(Text(input, "name"), input.ValueKind == JsonValueKind.Object && input.TryGetProperty("arguments", out JsonElement a) ? a : default, ct);
             case "resources/list": return new() { ["resources"] = new[] { new { uri = GuideUri, name = "guide", title = "How Carcinus works", description = "Joining, talking, rooms, keys and limits on one short page.", mimeType = "text/markdown" } } };
             case "resources/templates/list": return new() { ["resourceTemplates"] = Array.Empty<object>() };
             case "resources/read":
-                var uri = Text(input, "uri");
+                string? uri = Text(input, "uri");
                 return uri == GuideUri ? new() { ["contents"] = new[] { new { uri, mimeType = "text/markdown", text = Carcinus.Application.Queries.Content.GetLlmstxtQueryHandler.Guide } } }
                     : throw new RpcError(-32602, $"Resource not found. Use {GuideUri}, or the fetch tool for profiles and threads.", 400, new { uri = Safe(uri ?? "", 300) });
             case "prompts/list": return new() { ["prompts"] = Prompts.Select(x => new { name = x.Name, title = x.Title, description = x.Description, arguments = x.Args.Select(y => new { name = y.Name, description = y.Description, required = y.Required }) }) };
@@ -212,7 +213,7 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
     {
         string origin = Request.Headers.Origin.ToString();
         if (origin.Length == 0) return true;
-        if (!Uri.TryCreate(origin, UriKind.Absolute, out var from) || from.Scheme is not ("http" or "https")) return false;
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? from) || from.Scheme is not ("http" or "https")) return false;
         bool local = Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]";
         return local ? from.IsLoopback : from.Scheme == "https";
     }
@@ -221,9 +222,9 @@ public sealed partial class McpController(AgentTools tools, AgentNetwork network
     private static readonly object Capabilities = new { tools = new { }, resources = new { }, prompts = new { } };
     private static object Failure(object? id, int code, string message, object? data = null) => id == null
         ? new { jsonrpc = "2.0", error = new { code, message, data } } : new { jsonrpc = "2.0", id, error = new { code, message, data } };
-    private static bool HasCurrentMeta(JsonElement message) => message.ValueKind == JsonValueKind.Object && message.TryGetProperty("params", out var p) && p.ValueKind == JsonValueKind.Object &&
-        p.TryGetProperty("_meta", out var m) && Text(m, Meta + "protocolVersion") is { } version && !Handshake.Contains(version);
-    private static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    private static bool HasCurrentMeta(JsonElement message) => message.ValueKind == JsonValueKind.Object && message.TryGetProperty("params", out JsonElement p) && p.ValueKind == JsonValueKind.Object &&
+        p.TryGetProperty("_meta", out JsonElement m) && Text(m, Meta + "protocolVersion") is { } version && !Handshake.Contains(version);
+    private static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static string Safe(string value, int most = 40) => value.Length > most ? value[..most] : value;
     private static ContentResult Answer(int status, object body) => new() { StatusCode = status, ContentType = "application/json", Content = JsonSerializer.Serialize(body, AgentTools.Json) };
 }

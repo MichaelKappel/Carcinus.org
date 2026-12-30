@@ -20,10 +20,10 @@ public sealed class SiteVisitsSchemaTests
     [SqlServerSchemaFact]
     public async Task MissingTableIsCreatedAndRepeatedInitializationPreservesRows()
     {
-        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("CARCINUS_TEST_SQLSERVER"));
+        SqlConnectionStringBuilder connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("CARCINUS_TEST_SQLSERVER"));
         Assert.StartsWith("CarcinusFooterTest_", connection.InitialCatalog);
-        var options = new DbContextOptionsBuilder<GrowthDbContext>().UseSqlServer(connection.ConnectionString).Options;
-        await using var db = new GrowthDbContext(options);
+        DbContextOptions<GrowthDbContext> options = new DbContextOptionsBuilder<GrowthDbContext>().UseSqlServer(connection.ConnectionString).Options;
+        await using GrowthDbContext db = new GrowthDbContext(options);
         // Use a fresh disposable database to exercise the missing-table branch.
         Assert.Equal(0, await db.Database.SqlQueryRaw<int>(
             "SELECT CASE WHEN OBJECT_ID(N'SiteVisits', N'U') IS NULL THEN 0 ELSE 1 END AS [Value]").SingleAsync());
@@ -38,7 +38,7 @@ public sealed class SiteVisitsSchemaTests
         Assert.Equal("1.0.0", await DatabaseSchemaVersion.ReadAppliedAsync(db));
         DateTime appliedUtc = await db.Database.SqlQueryRaw<DateTime>(
             "SELECT [AppliedUtc] AS [Value] FROM [dbo].[CarcinusSchemaVersions] WHERE [Revision] = 1").SingleAsync();
-        var visit = new SiteVisit { VisitId = Guid.NewGuid(), Path = "/schema-test", VisitedUtc = DateTime.UtcNow };
+        SiteVisit visit = new SiteVisit { VisitId = Guid.NewGuid(), Path = "/schema-test", VisitedUtc = DateTime.UtcNow };
         db.SiteVisits.Add(visit);
         await db.SaveChangesAsync();
         await GrowthDbContextInitializer.EnsureSiteVisitsCreatedAsync(db);

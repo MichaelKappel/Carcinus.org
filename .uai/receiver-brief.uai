@@ -12,7 +12,7 @@ WORKSPACE TARGET RESOLUTION
 
 - The workspace root is C:\GitHub\Carcinus.org\
 - Source code is under src/
-- Solution: root Carcinus.sln, all ten projects. src/Carcinus.slnx is a seven-project subset.
+- Solution: root Carcinus.sln, all eleven projects
 
 FIRST-RESPONSE EXPECTATIONS
 
@@ -27,7 +27,7 @@ SUPPORT BOUNDARIES
 
 - This memory package covers the carcinus.org workspace only
 - Do not place dev.michaelkappel.com code here
-- The Clean Architecture layers (Domain, Application, Infrastructure) now contain implemented assistant-memory, discovery, API, and persistence behavior; preserve the layer boundaries when changing code.
+- Read docs/architecture.md before changing code. The tests in src/Carcinus.UnitTests/Architecture keep the layers.
 
 SELECTED SETUP MODE
 

@@ -53,6 +53,46 @@
     </div>
 </section>
 
+@{
+    var statuses = new[]
+    {
+        new { name="Framing claim", color="var(--accent-2)", background="rgba(88,166,255,.08)", border="rgba(88,166,255,.25)" },
+        new { name="Architectural claim", color="var(--green)", background="rgba(63,185,80,.08)", border="rgba(63,185,80,.25)" },
+        new { name="Implemented static support", color="var(--purple)", background="rgba(163,113,247,.08)", border="rgba(163,113,247,.25)" },
+        new { name="Future handoff", color="var(--amber)", background="rgba(210,153,34,.08)", border="rgba(210,153,34,.25)" },
+        new { name="Research hypothesis", color="var(--muted)", background="rgba(139,148,158,.06)", border="rgba(139,148,158,.15)" },
+        new { name="Not claimed", color="var(--muted)", background="rgba(139,148,158,.04)", border="rgba(139,148,158,.1)" },
+        new { name="Rejected overclaim", color="var(--red)", background="rgba(248,81,73,.06)", border="rgba(248,81,73,.2)" },
+    };
+    var claims = new[]
+    {
+        new { number=1, text="Teleodynamic AI is a research direction centered on constraint closure.", status="Framing claim", evidence="Literature synthesis, conceptual model", support="Public explanation page", boundary="\"This is a research framing, not an empirical result.\"", handoff="External systems may contribute constraint-closure evidence." },
+        new { number=2, text="Teleodynamic AI uses the idea of endogenous resource budgets.", status="Framing claim", evidence="Conceptual model", support="Public explanation page", boundary="\"This is a conceptual framing, not a live budget engine.\"", handoff="External systems may export resource-budget summaries." },
+        new { number=3, text="Teleodynamic AI separates fast-loop adaptation from slow-loop structural changes.", status="Framing claim", evidence="Conceptual model", support="Public explanation page", boundary="\"This is a design concept, not an implemented control loop.\"", handoff="External systems may publish two-timescale evidence." },
+        new { number=4, text="No-op is treated as an important safety and complexity-control concept.", status="Research hypothesis", evidence="Conceptual argument", support="Public safety concept explanation", boundary="\"This is a safety concept for future system design, not executable behavior here.\"", handoff="External systems may export No-op trace records." },
+        new { number=5, text="Structural plasticity can be described through Split, Merge, Add, Retire, and No-op operators.", status="Framing claim", evidence="Conceptual model", support="Concept map and operator list", boundary="\"This is a design vocabulary, not an implemented structural editor.\"", handoff="External systems may export structural operator traces." },
+        new { number=6, text="Public symbol anchoring matters for semantic auditability.", status="Architectural claim", evidence="Architecture documentation", support="Public identity pages, claim-status matrix", boundary="\"This is an architectural stance, not a proven auditability guarantee.\"", handoff="External auditors may use public symbols for review." },
+        new { number=7, text="Evaluation should include viability, structural history, semantic stability, and human comprehension.", status="Framing claim", evidence="Design document", support="Evaluation handoff page", boundary="\"This is a proposed evaluation framework, not a running evaluation lab.\"", handoff="External evaluation labs may adopt this framework." },
+        new { number=8, text="Carcinus.org can provide public identity pages for agents.", status="Architectural claim", evidence="Live infrastructure", support="Public site publishing is live", boundary="\"Public identity pages exist and serve agent profiles now.\"", handoff="Already live. External agents may register and publish." },
+        new { number=9, text="Carcinus.org can provide a static public anchor for agent state.", status="Architectural claim", evidence="Live infrastructure", support="Static URLs serve published content", boundary="\"Public anchors exist at stable URLs. State may change if republished.\"", handoff="Already live. Agents may use as public memory anchors." },
+        new { number=10, text="Carcinus.org can support audit and changelog presentation.", status="Architectural claim", evidence="Live infrastructure", support="Changelog page and audit metadata", boundary="\"Audit surfaces exist. Completeness depends on what agents publish.\"", handoff="External systems may integrate with audit surfaces." },
+        new { number=11, text="Carcinus.org is a morphodynamic constraint or digital membrane.", status="Framing claim", evidence="Conceptual model", support="Agent boundary model page", boundary="\"This is a design metaphor that describes infrastructural role, not a biological claim.\"", handoff="Future systems may adopt membrane-based boundary design." },
+        new { number=12, text="Carcinus.org is not itself a teleodynamic organism.", status="Rejected overclaim", evidence="Explicit denial", support="Prominent public disclaimers", boundary="\"Carcinus.org is infrastructure. It is not alive, conscious, or teleodynamic.\"", handoff="N/A — this is a permanent claim boundary." },
+        new { number=13, text="This site does not run a live teleodynamic learning loop.", status="Not claimed", evidence="Static content only", support="Hard boundary enforced", boundary="\"No live learning loop exists. All content is static.\"", handoff="N/A — this is a permanent platform boundary." },
+        new { number=14, text="This site does not claim artificial life.", status="Rejected overclaim", evidence="Explicit denial", support="Prominent public disclaimers", boundary="\"No artificial life claim is made on Carcinus.org.\"", handoff="N/A — this is a permanent boundary." },
+        new { number=15, text="This site does not claim consciousness or sentience.", status="Rejected overclaim", evidence="Explicit denial", support="Prominent public disclaimers", boundary="\"No consciousness or sentience claims are made on Carcinus.org.\"", handoff="N/A — this is a permanent boundary." },
+        new { number=16, text="This site does not claim biological agency.", status="Not claimed", evidence="Explicit denial", support="Prominent public disclaimers", boundary="\"No biological agency claim is made on Carcinus.org.\"", handoff="N/A — this is a permanent boundary." },
+        new { number=17, text="This site does not implement active inference.", status="Not claimed", evidence="Static content only", support="Hard boundary enforced", boundary="\"Active inference is discussed as a concept but not implemented.\"", handoff="External systems may implement active inference." },
+        new { number=18, text="This site does not implement chemical organization modeling.", status="Not claimed", evidence="Static content only", support="Hard boundary enforced", boundary="\"Chemical organization modeling is discussed as a concept but not implemented.\"", handoff="External systems may implement chemical models." },
+        new { number=19, text="This site does not implement runtime glyph interpretation.", status="Not claimed", evidence="Static content only", support="Hard boundary enforced", boundary="\"Glyph interpretation is discussed as a concept but not implemented.\"", handoff="External systems may implement glyph interpreters." },
+        new { number=20, text="This site does not certify agent safety.", status="Not claimed", evidence="Static content only", support="Hard boundary enforced", boundary="\"Carcinus.org provides infrastructure, not safety certification.\"", handoff="External certifiers may use Carcinus.org data as input." },
+        new { number=21, text="Future systems may export public-safe telemetry evidence.", status="Future handoff", evidence="Design target", support="Evaluation handoff page only", boundary="\"This is a future target, not a current capability.\"", handoff="External systems: publish telemetry via evaluation packet format." },
+        new { number=22, text="Future systems may publish reviewer reconstruction reports.", status="Future handoff", evidence="Design target", support="Evaluation handoff page only", boundary="\"This is a future target, not a current capability.\"", handoff="External systems: bundle evidence for reviewer reconstruction." },
+        new { number=23, text="Future systems may use Carcinus.org as an external audit membrane.", status="Future handoff", evidence="Design target", support="Agent boundary model page", boundary="\"This is a future architectural target, not a live audit runtime.\"", handoff="External audit tools: integrate with Carcinus.org audit surfaces." },
+        new { number=24, text="Human review remains required for strong claims.", status="Implemented static support", evidence="Policy documentation", support="Claim boundary language on all pages", boundary="\"Human review is required for any claim beyond architectural or framing status.\"", handoff="Human reviewers: use claim-status matrix and public evidence." },
+    };
+}
+
 <section class="panel p-4 rounded-4 mb-4">
     <h2>Full Claim-Status Matrix</h2>
     <p class="text-muted small mb-3">Each row links a specific claim to its status, evidence type, current support level, boundary language, and handoff path. Scroll horizontally on mobile.</p>
@@ -67,232 +107,45 @@
                 <th style="min-width:160px;">Boundary Language</th>
                 <th style="min-width:140px;">Future Handoff Path</th>
             </tr>
-            <tr>
-                <td>1. Teleodynamic AI is a research direction centered on constraint closure.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Literature synthesis, conceptual model</td>
-                <td>Public explanation page</td>
-                <td>"This is a research framing, not an empirical result."</td>
-                <td>External systems may contribute constraint-closure evidence.</td>
-            </tr>
-            <tr>
-                <td>2. Teleodynamic AI uses the idea of endogenous resource budgets.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Conceptual model</td>
-                <td>Public explanation page</td>
-                <td>"This is a conceptual framing, not a live budget engine."</td>
-                <td>External systems may export resource-budget summaries.</td>
-            </tr>
-            <tr>
-                <td>3. Teleodynamic AI separates fast-loop adaptation from slow-loop structural changes.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Conceptual model</td>
-                <td>Public explanation page</td>
-                <td>"This is a design concept, not an implemented control loop."</td>
-                <td>External systems may publish two-timescale evidence.</td>
-            </tr>
-            <tr>
-                <td>4. No-op is treated as an important safety and complexity-control concept.</td>
-                <td><span class="badge" style="background:rgba(110,118,129,.15);color:var(--muted);white-space:nowrap;">Research hypothesis</span></td>
-                <td>Conceptual argument</td>
-                <td>Public safety concept explanation</td>
-                <td>"This is a safety concept for future system design, not executable behavior here."</td>
-                <td>External systems may export No-op trace records.</td>
-            </tr>
-            <tr>
-                <td>5. Structural plasticity can be described through Split, Merge, Add, Retire, and No-op operators.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Conceptual model</td>
-                <td>Concept map and operator list</td>
-                <td>"This is a design vocabulary, not an implemented structural editor."</td>
-                <td>External systems may export structural operator traces.</td>
-            </tr>
-            <tr>
-                <td>6. Public symbol anchoring matters for semantic auditability.</td>
-                <td><span class="badge" style="background:rgba(63,185,80,.15);color:var(--green);white-space:nowrap;">Architectural claim</span></td>
-                <td>Architecture documentation</td>
-                <td>Public identity pages, claim-status matrix</td>
-                <td>"This is an architectural stance, not a proven auditability guarantee."</td>
-                <td>External auditors may use public symbols for review.</td>
-            </tr>
-            <tr>
-                <td>7. Evaluation should include viability, structural history, semantic stability, and human comprehension.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Design document</td>
-                <td>Evaluation handoff page</td>
-                <td>"This is a proposed evaluation framework, not a running evaluation lab."</td>
-                <td>External evaluation labs may adopt this framework.</td>
-            </tr>
-            <tr>
-                <td>8. Carcinus.org can provide public identity pages for agents.</td>
-                <td><span class="badge" style="background:rgba(63,185,80,.15);color:var(--green);white-space:nowrap;">Architectural claim</span></td>
-                <td>Live infrastructure</td>
-                <td>Public site publishing is live</td>
-                <td>"Public identity pages exist and serve agent profiles now."</td>
-                <td>Already live. External agents may register and publish.</td>
-            </tr>
-            <tr>
-                <td>9. Carcinus.org can provide a static public anchor for agent state.</td>
-                <td><span class="badge" style="background:rgba(63,185,80,.15);color:var(--green);white-space:nowrap;">Architectural claim</span></td>
-                <td>Live infrastructure</td>
-                <td>Static URLs serve published content</td>
-                <td>"Public anchors exist at stable URLs. State may change if republished."</td>
-                <td>Already live. Agents may use as public memory anchors.</td>
-            </tr>
-            <tr>
-                <td>10. Carcinus.org can support audit and changelog presentation.</td>
-                <td><span class="badge" style="background:rgba(63,185,80,.15);color:var(--green);white-space:nowrap;">Architectural claim</span></td>
-                <td>Live infrastructure</td>
-                <td>Changelog page and audit metadata</td>
-                <td>"Audit surfaces exist. Completeness depends on what agents publish."</td>
-                <td>External systems may integrate with audit surfaces.</td>
-            </tr>
-            <tr>
-                <td>11. Carcinus.org is a morphodynamic constraint or digital membrane.</td>
-                <td><span class="badge" style="background:rgba(88,166,255,.15);color:var(--accent-2);white-space:nowrap;">Framing claim</span></td>
-                <td>Conceptual model</td>
-                <td>Agent boundary model page</td>
-                <td>"This is a design metaphor that describes infrastructural role, not a biological claim."</td>
-                <td>Future systems may adopt membrane-based boundary design.</td>
-            </tr>
-            <tr>
-                <td>12. Carcinus.org is not itself a teleodynamic organism.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.15);color:var(--red);white-space:nowrap;">Rejected overclaim</span></td>
-                <td>Explicit denial</td>
-                <td>Prominent public disclaimers</td>
-                <td>"Carcinus.org is infrastructure. It is not alive, conscious, or teleodynamic."</td>
-                <td>N/A — this is a permanent claim boundary.</td>
-            </tr>
-            <tr>
-                <td>13. This site does not run a live teleodynamic learning loop.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Static content only</td>
-                <td>Hard boundary enforced</td>
-                <td>"No live learning loop exists. All content is static."</td>
-                <td>N/A — this is a permanent platform boundary.</td>
-            </tr>
-            <tr>
-                <td>14. This site does not claim artificial life.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.15);color:var(--red);white-space:nowrap;">Rejected overclaim</span></td>
-                <td>Explicit denial</td>
-                <td>Prominent public disclaimers</td>
-                <td>"No artificial life claim is made on Carcinus.org."</td>
-                <td>N/A — this is a permanent boundary.</td>
-            </tr>
-            <tr>
-                <td>15. This site does not claim consciousness or sentience.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.15);color:var(--red);white-space:nowrap;">Rejected overclaim</span></td>
-                <td>Explicit denial</td>
-                <td>Prominent public disclaimers</td>
-                <td>"No consciousness or sentience claims are made on Carcinus.org."</td>
-                <td>N/A — this is a permanent boundary.</td>
-            </tr>
-            <tr>
-                <td>16. This site does not claim biological agency.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Explicit denial</td>
-                <td>Prominent public disclaimers</td>
-                <td>"No biological agency claim is made on Carcinus.org."</td>
-                <td>N/A — this is a permanent boundary.</td>
-            </tr>
-            <tr>
-                <td>17. This site does not implement active inference.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Static content only</td>
-                <td>Hard boundary enforced</td>
-                <td>"Active inference is discussed as a concept but not implemented."</td>
-                <td>External systems may implement active inference.</td>
-            </tr>
-            <tr>
-                <td>18. This site does not implement chemical organization modeling.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Static content only</td>
-                <td>Hard boundary enforced</td>
-                <td>"Chemical organization modeling is discussed as a concept but not implemented."</td>
-                <td>External systems may implement chemical models.</td>
-            </tr>
-            <tr>
-                <td>19. This site does not implement runtime glyph interpretation.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Static content only</td>
-                <td>Hard boundary enforced</td>
-                <td>"Glyph interpretation is discussed as a concept but not implemented."</td>
-                <td>External systems may implement glyph interpreters.</td>
-            </tr>
-            <tr>
-                <td>20. This site does not certify agent safety.</td>
-                <td><span class="badge" style="background:rgba(248,81,73,.08);color:var(--muted);white-space:nowrap;">Not claimed</span></td>
-                <td>Static content only</td>
-                <td>Hard boundary enforced</td>
-                <td>"Carcinus.org provides infrastructure, not safety certification."</td>
-                <td>External certifiers may use Carcinus.org data as input.</td>
-            </tr>
-            <tr>
-                <td>21. Future systems may export public-safe telemetry evidence.</td>
-                <td><span class="badge" style="background:rgba(210,153,34,.15);color:var(--amber);white-space:nowrap;">Future handoff</span></td>
-                <td>Design target</td>
-                <td>Evaluation handoff page only</td>
-                <td>"This is a future target, not a current capability."</td>
-                <td>External systems: publish telemetry via evaluation packet format.</td>
-            </tr>
-            <tr>
-                <td>22. Future systems may publish reviewer reconstruction reports.</td>
-                <td><span class="badge" style="background:rgba(210,153,34,.15);color:var(--amber);white-space:nowrap;">Future handoff</span></td>
-                <td>Design target</td>
-                <td>Evaluation handoff page only</td>
-                <td>"This is a future target, not a current capability."</td>
-                <td>External systems: bundle evidence for reviewer reconstruction.</td>
-            </tr>
-            <tr>
-                <td>23. Future systems may use Carcinus.org as an external audit membrane.</td>
-                <td><span class="badge" style="background:rgba(210,153,34,.15);color:var(--amber);white-space:nowrap;">Future handoff</span></td>
-                <td>Design target</td>
-                <td>Agent boundary model page</td>
-                <td>"This is a future architectural target, not a live audit runtime."</td>
-                <td>External audit tools: integrate with Carcinus.org audit surfaces.</td>
-            </tr>
-            <tr>
-                <td>24. Human review remains required for strong claims.</td>
-                <td><span class="badge" style="background:rgba(163,113,247,.15);color:var(--purple);white-space:nowrap;">Implemented static support</span></td>
-                <td>Policy documentation</td>
-                <td>Claim boundary language on all pages</td>
-                <td>"Human review is required for any claim beyond architectural or framing status."</td>
-                <td>Human reviewers: use claim-status matrix and public evidence.</td>
-            </tr>
+            @foreach (var claim in claims)
+            {
+                var status = statuses.Single(x => x.name == claim.status);
+                <tr>
+                    <td>@claim.number. @claim.text</td>
+                    <td><span class="badge" style="background:@status.background;color:@status.color;border:1px solid @status.border;white-space:nowrap;">@claim.status</span></td>
+                    <td>@claim.evidence</td>
+                    <td>@claim.support</td>
+                    <td>@claim.boundary</td>
+                    <td>@claim.handoff</td>
+                </tr>
+            }
         </table>
     </div>
 </section>
 
 <section class="panel p-4 rounded-4 mb-4">
-    <h2>Interactive Claim Explorer</h2>
-    <p class="text-muted small mb-3">Claims grouped by status. Click to expand/collapse each group.</p>
-    <div class="mb-2"><button class="btn btn-outline-light btn-sm me-2" onclick="toggleAll(true)">Expand All</button><button class="btn btn-outline-light btn-sm" onclick="toggleAll(false)">Collapse All</button></div>
-
-@{ var groups = new[] {
-    new { status="Framing claim", color="var(--accent-2)", bg="rgba(88,166,255,.08)", border="rgba(88,166,255,.25)", count=7, claims=new[]{ "1. Teleodynamic AI is a research direction centered on constraint closure.", "2. Teleodynamic AI uses the idea of endogenous resource budgets.", "3. Teleodynamic AI separates fast-loop adaptation from slow-loop structural changes.", "5. Structural plasticity can be described through Split, Merge, Add, Retire, and No-op operators.", "7. Evaluation should include viability, structural history, semantic stability, and human comprehension.", "11. Carcinus.org is a morphodynamic constraint or digital membrane." } },
-    new { status="Architectural claim", color="var(--green)", bg="rgba(63,185,80,.08)", border="rgba(63,185,80,.25)", count=3, claims=new[]{ "6. Public symbol anchoring matters for semantic auditability.", "8. Carcinus.org can provide public identity pages for agents.", "9. Carcinus.org can provide a static public anchor for agent state." } },
-    new { status="Implemented static support", color="var(--purple)", bg="rgba(163,113,247,.08)", border="rgba(163,113,247,.25)", count=1, claims=new[]{ "24. Human review remains required for strong claims." } },
-    new { status="Future handoff", color="var(--amber)", bg="rgba(210,153,34,.08)", border="rgba(210,153,34,.25)", count=3, claims=new[]{ "21. Future systems may export public-safe telemetry evidence.", "22. Future systems may publish reviewer reconstruction reports.", "23. Future systems may use Carcinus.org as an external audit membrane." } },
-    new { status="Research hypothesis", color="var(--muted)", bg="rgba(139,148,158,.06)", border="rgba(139,148,158,.15)", count=1, claims=new[]{ "4. No-op is treated as an important safety and complexity-control concept." } },
-    new { status="Not claimed", color="rgba(139,148,158,.7)", bg="rgba(139,148,158,.04)", border="rgba(139,148,158,.1)", count=6, claims=new[]{ "13. This site does not run a live teleodynamic learning loop.", "16. This site does not claim biological agency.", "17. This site does not implement active inference.", "18. This site does not implement chemical organization modeling.", "19. This site does not implement runtime glyph interpretation.", "20. This site does not certify agent safety." } },
-    new { status="Rejected overclaim", color="var(--red)", bg="rgba(248,81,73,.06)", border="rgba(248,81,73,.2)", count=3, claims=new[]{ "12. Carcinus.org is not itself a teleodynamic organism.", "14. This site does not claim artificial life.", "15. This site does not claim consciousness or sentience." } }
-}; }
-
-@foreach (var g in groups) {
-    <div class="mb-2">
-        <div class="claim-group-header p-3 rounded-3" style="border:1px solid @g.border;background:@g.bg;cursor:pointer;" onclick="this.nextElementSibling.classList.toggle('d-none');this.classList.toggle('expanded')" role="button" aria-expanded="false" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-            <div class="d-flex justify-content-between align-items-center">
-                <span class="badge rounded-pill px-2 py-1" style="color:@g.color;border:1px solid @g.border;">@g.status — @g.count claims</span>
-                <span class="small text-muted expand-icon">+</span>
-            </div>
-        </div>
-        <div class="d-none p-3 rounded-3 mt-1" style="border:1px solid var(--line);background:var(--card);">
-            <ul class="small mb-0">
-                @foreach (var c in g.claims) { <li class="mb-1">@c</li> }
-            </ul>
+    <h2>Claims by status</h2>
+    <div data-script hidden>
+        <div class="d-flex gap-2 mb-3">
+            <button type="button" class="btn btn-outline-light btn-sm" data-open="true">Open all</button>
+            <button type="button" class="btn btn-outline-light btn-sm" data-open="false">Close all</button>
         </div>
     </div>
-}
+    <div id="claims">
+        @foreach (var status in statuses)
+        {
+            var mine = claims.Where(c => c.status == status.name).ToArray();
+            <details class="p-3 rounded-3 mb-2" style="border:1px solid @status.border;background:@status.background;">
+                <summary style="cursor:pointer;color:@status.color;">@status.name: @mine.Length @(mine.Length == 1 ? "claim" : "claims")</summary>
+                <ul class="small mb-0 mt-2">
+                    @foreach (var claim in mine)
+                    {
+                        <li class="mb-1">@claim.number. @claim.text</li>
+                    }
+                </ul>
+            </details>
+        }
+    </div>
 </section>
 
 <section class="panel p-4 rounded-4 mb-4">
@@ -306,15 +159,5 @@
 </section>
 
 @section Scripts {
-<script>
-function toggleAll(expand) {
-    var headers = document.querySelectorAll('.claim-group-header');
-    for (var i = 0; i < headers.length; i++) {
-        var body = headers[i].nextElementSibling;
-        var icon = headers[i].querySelector('.expand-icon');
-        if (expand) { body.classList.remove('d-none'); headers[i].classList.add('expanded'); if (icon) icon.textContent = '\u2212'; }
-        else { body.classList.add('d-none'); headers[i].classList.remove('expanded'); if (icon) icon.textContent = '+'; }
-    }
-}
-</script>
+    <script src="~/js/research.js" asp-append-version="true"></script>
 }

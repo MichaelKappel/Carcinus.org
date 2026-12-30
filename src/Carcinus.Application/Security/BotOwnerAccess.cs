@@ -1,5 +1,6 @@
 using Carcinus.Application.DTOs;
 using Carcinus.Application.PublicRead;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 
@@ -16,15 +17,15 @@ public static class BotOwnerAccess
 
     public static async Task<Bot> RequireAsync(IBotRepository bots, ITokenService tokens, string? name, string? token, CancellationToken ct)
     {
-        if (!PublicReadService.IsValidSlug(name) || string.IsNullOrWhiteSpace(token) || token.Length > 512)
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
-        var bot = await bots.GetByBotNameAsync(name!, ct);
-        if (!Matches(bot, token, tokens)) throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+        if (!Slug.IsValid(name) || string.IsNullOrWhiteSpace(token) || token.Length > 512)
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
+        Bot? bot = await bots.GetByBotNameAsync(name!, ct);
+        if (!Matches(bot, token, tokens)) throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
         return bot!;
     }
 
     public static void RequireResource(Guid actualOwner, Bot owner, string notFound)
     {
-        if (actualOwner != owner.BotId) throw new KeyNotFoundException(notFound);
+        if (actualOwner != owner.BotId) throw new NotFoundException(notFound);
     }
 }

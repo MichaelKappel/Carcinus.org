@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Carcinus.Application.Security;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 
 namespace Carcinus.Infrastructure.Collaboration;
@@ -13,13 +14,13 @@ public sealed class MeetingSessions(TimeProvider clock)
     private sealed record Ticket(string Issuer, string Room, DateTimeOffset Until);
     private readonly Dictionary<string, Grant> grants = new();
     private readonly Dictionary<string, Ticket> tickets = new();
-    private readonly object gate = new();
+    private readonly Lock gate = new();
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string Index(string key, string browser)
     {
         if (key.Length != 64 || !key.All(Uri.IsHexDigit) || string.IsNullOrEmpty(browser))
-            throw new UnauthorizedAccessException();
+            throw new UnauthorizedException();
         return Digest(key + ":" + browser);
     }
     internal static bool Matches(Grant grant, Bot? bot) =>
@@ -27,8 +28,8 @@ public sealed class MeetingSessions(TimeProvider clock)
 
     private void Prune(DateTimeOffset now)
     {
-        foreach (var item in grants.Where(x => x.Value.Until <= now).ToArray()) grants.Remove(item.Key);
-        foreach (var item in tickets.Where(x => x.Value.Until <= now || !grants.ContainsKey(x.Value.Issuer)).ToArray())
+        foreach (KeyValuePair<string, Grant> item in grants.Where(x => x.Value.Until <= now).ToArray()) grants.Remove(item.Key);
+        foreach (KeyValuePair<string, Ticket> item in tickets.Where(x => x.Value.Until <= now || !grants.ContainsKey(x.Value.Issuer)).ToArray())
             tickets.Remove(item.Key);
     }
 
@@ -42,11 +43,11 @@ public sealed class MeetingSessions(TimeProvider clock)
     {
         lock (gate)
         {
-            var now = clock.GetUtcNow();
+            DateTimeOffset now = clock.GetUtcNow();
             Prune(now);
             if (grants.Count >= 4096 || grants.Values.Count(g => g.BotId == bot.BotId) >= 16)
-                throw new InvalidOperationException("session_capacity");
-            var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                throw new ConflictException("session_capacity");
+            string key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             grants.Add(Index(key, browser), new(bot.BotId, bot.BotName, BotOwnerAccess.Stamp(bot), now.AddMinutes(45)));
             return key;
         }
@@ -57,7 +58,7 @@ public sealed class MeetingSessions(TimeProvider clock)
         lock (gate)
         {
             Prune(clock.GetUtcNow());
-            return grants.GetValueOrDefault(Index(key, browser)) ?? throw new UnauthorizedAccessException();
+            return grants.GetValueOrDefault(Index(key, browser)) ?? throw new UnauthorizedException();
         }
     }
 
@@ -74,12 +75,12 @@ public sealed class MeetingSessions(TimeProvider clock)
     {
         lock (gate)
         {
-            var grant = Require(key, browser);
-            var issuer = Index(key, browser);
+            Grant grant = Require(key, browser);
+            string issuer = Index(key, browser);
             if (tickets.Count >= 8192 || tickets.Values.Count(t => t.Issuer == issuer) >= 50)
-                throw new InvalidOperationException("invite_capacity");
-            var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-            var until = clock.GetUtcNow().AddMinutes(10);
+                throw new ConflictException("invite_capacity");
+            string code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            DateTimeOffset until = clock.GetUtcNow().AddMinutes(10);
             tickets.Add(Digest(code), new(issuer, room, until < grant.Until ? until : grant.Until));
             return code;
         }
@@ -91,9 +92,9 @@ public sealed class MeetingSessions(TimeProvider clock)
         lock (gate)
         {
             Prune(clock.GetUtcNow());
-            if (code.Length != 32 || !tickets.TryGetValue(Digest(code), out var ticket) ||
-                !grants.TryGetValue(ticket.Issuer, out var host) || guest == host.BotId)
-                throw new KeyNotFoundException();
+            if (code.Length != 32 || !tickets.TryGetValue(Digest(code), out Ticket? ticket) ||
+                !grants.TryGetValue(ticket.Issuer, out Grant? host) || guest == host.BotId)
+                throw new NotFoundException();
             tickets.Remove(Digest(code));
             return (ticket.Room, host);
         }

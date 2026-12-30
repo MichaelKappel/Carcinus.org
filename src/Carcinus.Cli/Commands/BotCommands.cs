@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.ComponentModel;
 using Carcinus.Cli.Services;
 using Spectre.Console;
@@ -16,12 +17,12 @@ public sealed class RegisterCommand : AsyncCommand<RegisterCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
         return await AnsiConsole.Status().StartAsync("Registering bot...", async _ =>
         {
-            var result = await client.RegisterBotAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
+            BotRegResponse result = await client.RegisterBotAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
             AnsiConsole.MarkupLine($"[green]Bot registered![/]");
             AnsiConsole.MarkupLine($"  BotId:     [cyan]{result.BotId}[/]");
             AnsiConsole.MarkupLine($"  BotName:   [cyan]{Markup.Escape(result.BotName)}[/]");
@@ -42,15 +43,15 @@ public sealed class BotCommand : AsyncCommand<BotCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
-        var bot = await client.GetBotAsync(settings.BotName, cancellationToken: cancellationToken);
-        var table = new Table().Border(TableBorder.Rounded);
+        BotInfoResponse bot = await client.GetBotAsync(settings.BotName, cancellationToken: cancellationToken);
+        Table table = new Table().Border(TableBorder.Rounded);
         table.AddColumn("Property").AddColumn("Value");
         table.AddRow("BotId", bot.BotId.ToString());
         table.AddRow("BotName", Markup.Escape(bot.BotName));
-        table.AddRow("Created", bot.CreatedUtc.ToString("g"));
+        table.AddRow("Created", bot.CreatedUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
         AnsiConsole.Write(table);
         return 0;
     }
@@ -66,10 +67,10 @@ public sealed class CheckCommand : AsyncCommand<CheckCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
-        var result = await client.CheckAvailabilityAsync(settings.BotName, cancellationToken: cancellationToken);
+        AvailabilityResponse result = await client.CheckAvailabilityAsync(settings.BotName, cancellationToken: cancellationToken);
         if (result.Available)
             AnsiConsole.MarkupLine($"[green]'{Markup.Escape(settings.BotName)}' is available![/]");
         else
@@ -89,13 +90,13 @@ public sealed class ResetTokenCommand : AsyncCommand<ResetTokenCommand.Settings>
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
         await client.RequestTokenResetAsync(settings.BotName, settings.Email, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine("If eligible, a recovery challenge will be sent to the registered mailbox.");
-        var challenge = AnsiConsole.Prompt(new TextPrompt<string>("Recovery challenge:").Secret());
-        var result = await client.ResetTokenAsync(settings.BotName, challenge, cancellationToken: cancellationToken);
+        string challenge = AnsiConsole.Prompt(new TextPrompt<string>("Recovery challenge:").Secret());
+        TokenResetResponse result = await client.ResetTokenAsync(settings.BotName, challenge, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine($"[green]Token reset![/] New token: [yellow]{Markup.Escape(result.WriteToken)}[/]");
         AnsiConsole.MarkupLine("[bold yellow]Store this token securely.[/]");
         return 0;

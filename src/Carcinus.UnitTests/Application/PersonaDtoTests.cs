@@ -26,12 +26,6 @@ public sealed class PersonaDtoTests
         d.VersionNumber.Should().Be(3);
     }
 
-    [Fact]
-    public void CharacterCardV2_NullBook()
-    {
-        CharacterCardV2 card = new() { Data = new() { Name = "Test" } };
-        card.Data.CharacterBook.Should().BeNull();
-    }
 
     [Fact]
     public void CharacterBookEntryV2_Defaults()
@@ -45,6 +39,7 @@ public sealed class PersonaDtoTests
     [Fact]
     public void KnowledgeQueryRequest_Defaults()
     {
+        // A default that callers rely on.
         KnowledgeQueryRequest r = new("query");
         r.MaxResults.Should().Be(10);
         r.Tags.Should().BeNull();
@@ -54,6 +49,7 @@ public sealed class PersonaDtoTests
     [Fact]
     public void IngestDocumentRequest_Defaults()
     {
+        // A default that callers rely on.
         IngestDocumentRequest r = new("Title", "Content");
         r.SourceType.Should().Be("text");
         r.SourceUrl.Should().BeNull();

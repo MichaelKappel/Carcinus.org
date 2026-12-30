@@ -1,5 +1,7 @@
+using Carcinus.Endpoints;
 using System.Text;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Application.Security;
 using Carcinus.Domain.Interfaces;
@@ -31,11 +33,11 @@ public sealed class EvidenceBrowserController(IPersonaRepository personas, IBotR
         if (Request.Query.Count != 0 || !ModelState.IsValid || offset < 0 || offset > 10000) return Receipt(400, new { code = "invalid_input" });
         try
         {
-            var persona = await PersonaAccess.OwnedAsync(personas, bots, tokens, slug, botName, writeToken, ct);
+            Persona? persona = await PersonaAccess.OwnedAsync(personas, bots, tokens, slug, botName, writeToken, ct);
             if (persona is null) return Receipt(404, new { code = "not_found" });
             if (!BrowserFormBoundary.Valid(Request, false, "slug", "botName", "writeToken", "operation", "documentId", "query", "offset"))
                 return Receipt(400, new { code = "invalid_input" });
-            var kb = await knowledge.GetByPersonaIdAsync(persona.PersonaId, ct);
+            KnowledgeBase? kb = await knowledge.GetByPersonaIdAsync(persona.PersonaId, ct);
             if (kb is not null && (kb.PersonaId != persona.PersonaId || !kb.IsActive)) return Receipt(404, new { code = "not_found" });
             switch (operation)
             {
@@ -44,20 +46,20 @@ public sealed class EvidenceBrowserController(IPersonaRepository personas, IBotR
                 case "fetch":
                 case "download":
                     if (documentId is null || documentId == Guid.Empty) return Receipt(400, new { code = "invalid_document_id" });
-                    var artifact = kb is null ? null : await ingestion.FetchAsync(kb.KnowledgeBaseId, documentId.Value, ct);
+                    KnowledgeArtifact? artifact = kb is null ? null : await ingestion.FetchAsync(kb.KnowledgeBaseId, documentId.Value, ct);
                     if (artifact is null) return Receipt(404, new { code = "not_found" });
                     return operation == "download" ? Download(artifact, documentId.Value) : Receipt(200, artifact);
                 case "query":
-                    var request = new KnowledgeQueryRequest(query ?? "", 10);
+                    KnowledgeQueryRequest request = new KnowledgeQueryRequest(query ?? "", 10);
                     if (!KnowledgeIngestionService.ValidQuery(request)) return Receipt(400, new { code = "invalid_query" });
                     return Receipt(200, kb is null ? new KnowledgeQueryResponse(request.Query, []) : await ingestion.QueryAsync(kb.KnowledgeBaseId, request, ct));
                 default: return Receipt(400, new { code = "invalid_operation" });
             }
         }
-        catch (UnauthorizedAccessException) { return Receipt(404, new { code = "not_found" }); }
-        catch (InvalidOperationException e) when (e.Message == "exact_readback_unavailable") { return Receipt(409, new { code = "exact_readback_unavailable" }); }
+        catch (UnauthorizedException) { return Receipt(404, new { code = "not_found" }); }
+        catch (ConflictException e) when (e.Message == "exact_readback_unavailable") { return Receipt(409, new { code = "exact_readback_unavailable" }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return Receipt(503, new { code = "unavailable" }); }
+        catch (Exception fault) { this.Note(fault); return Receipt(503, new { code = "unavailable" }); }
     }
 
     private IActionResult Download(KnowledgeArtifact artifact, Guid requestedId)

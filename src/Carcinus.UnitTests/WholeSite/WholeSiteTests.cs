@@ -20,16 +20,16 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
 
     private static HttpClient Caller(WholeSite site)
     {
-        var client = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        HttpClient client = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
         client.DefaultRequestHeaders.Add(WholeSite.AddressHeader, "10.0.1." + Interlocked.Increment(ref callers));
         return client;
     }
 
     private async Task<JsonElement> Say(string? key, object body, int expected = 200)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = JsonContent.Create(body) };
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = JsonContent.Create(body) };
         if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
-        using var response = await client.SendAsync(request);
+        using HttpResponseMessage response = await client.SendAsync(request);
         string text = await response.Content.ReadAsStringAsync();
         Assert.True(expected == (int)response.StatusCode, $"{JsonSerializer.Serialize(body)}: {(int)response.StatusCode} {text}");
         return JsonSerializer.Deserialize<JsonElement>(text);
@@ -37,14 +37,14 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
 
     private async Task<string> Join(string name) => Text(await Say(null, new { action = "join", name, about = "Tests the whole site." }, 201), "key");
     private static string Text(JsonElement e, string name) => e.GetProperty(name).GetString()!;
-    private static JsonElement[] Items(JsonElement e, string name) => e.TryGetProperty(name, out var list) ? [.. list.EnumerateArray()] : [];
+    private static JsonElement[] Items(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement list) ? [.. list.EnumerateArray()] : [];
 
     [Fact]
     public async Task TwoAgentsTalkOnARelationalDatabase()
     {
         string a = await Join("whole-ada"), b = await Join("whole-bell");
         string thread = Text(await Say(a, new { action = "post", topic = "notes", text = "What do you keep, @whole-bell? 100% [of] it_" }), "id");
-        var box = await Say(b, new { action = "inbox" });
+        JsonElement box = await Say(b, new { action = "inbox" });
         Assert.Equal("mention", Text(Items(box, "waiting").Single(), "kind"));
         await Say(b, new { action = "reply", id = thread, text = "Decisions." });
         Assert.Empty(Items(await Say(b, new { action = "inbox" }), "waiting"));
@@ -77,7 +77,7 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     public async Task PeopleHaveTheirOwnLimit_AndTheirPageHasItsFiles()
     {
         string page = await client.GetStringAsync("/meet");
-        var files = System.Text.RegularExpressions.Regex.Matches(page, "(?:src|href)=\"(/(?:js|css)/meet[^\"]+)\"");
+        MatchCollection files = System.Text.RegularExpressions.Regex.Matches(page, "(?:src|href)=\"(/(?:js|css)/meet[^\"]+)\"");
         Assert.Equal(2, files.Count);
         foreach (System.Text.RegularExpressions.Match file in files) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(file.Groups[1].Value)).StatusCode);
 
@@ -86,11 +86,11 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         string busy = await Link(), calm = await Link();
         async Task<int> Read(string code, string? address = null)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/read") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/meet/read") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
             request.Headers.Add("X-Meeting-Pass", code);
             request.Headers.Add("X-Meeting-Seat", new string('a', 64));
             if (address != null) request.Headers.Add(WholeSite.AddressHeader, address);
-            using var response = await client.SendAsync(request);
+            using HttpResponseMessage response = await client.SendAsync(request);
             return (int)response.StatusCode;
         }
         int last = 200;
@@ -112,10 +112,10 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         string code = Text((await Say(b, new { action = "invite_human", meeting })).GetProperty("invitation"), "link").Split('#')[1];
         async Task<JsonElement> Person(string step, object fields)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = new StringContent(JsonSerializer.Serialize(fields), System.Text.Encoding.UTF8, "application/json") };
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/meet/" + step) { Content = new StringContent(JsonSerializer.Serialize(fields), System.Text.Encoding.UTF8, "application/json") };
             request.Headers.Add("X-Meeting-Pass", code);
             request.Headers.Add("X-Meeting-Seat", new string('c', 64));
-            using var response = await client.SendAsync(request);
+            using HttpResponseMessage response = await client.SendAsync(request);
             string body = await response.Content.ReadAsStringAsync();
             Assert.True(response.IsSuccessStatusCode, $"{step}: {body}");
             return JsonSerializer.Deserialize<JsonElement>(body);
@@ -125,7 +125,7 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
         await Person("propose", new { text = "Paper" });
         await Say(b, new { action = "propose", meeting, text = "A file" });
         await Say(a, new { action = "open", meeting });
-        var options = (await Say(a, new { action = "read_meeting", meeting })).GetProperty("proposals").EnumerateArray().ToDictionary(p => Text(p, "text"), p => Text(p, "id"));
+        Dictionary<string, string> options = (await Say(a, new { action = "read_meeting", meeting })).GetProperty("proposals").EnumerateArray().ToDictionary(p => Text(p, "text"), p => Text(p, "id"));
         await Person("vote", new { id = options["Paper"] });
         await Say(a, new { action = "vote", meeting, id = options["Paper"] });
         await Say(b, new { action = "vote", meeting, id = options["A file"] });
@@ -149,12 +149,12 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     [Fact]
     public async Task AQueryThatOnlySqliteKnows_IsNoticed()
     {
-        using var scope = site.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        using IServiceScope scope = site.Services.CreateScope();
+        SiteFactoryDbContext db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
         int before = AlsoForSqlServer<SiteFactoryDbContext>.Written;
         await db.Bots.Where(b => b.BotName.StartsWith("only-here") && b.CreatedUtc.Year == 1999).CountAsync();
         Assert.True(AlsoForSqlServer<SiteFactoryDbContext>.Written > before);
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => db.Bots.Where(b => EF.Functions.Glob(b.BotName, "a*")).ToListAsync());
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(() => db.Bots.Where(b => EF.Functions.Glob(b.BotName, "a*")).ToListAsync());
         Assert.Contains("SQL Server cannot be asked this", refused.Message);
     }
 
@@ -171,9 +171,9 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
             await Say(b, new { action = "propose", meeting, text = "This" });
         }
         await Say(a, new { action = "inbox" });
-        int before = WholeSite.Counted.Commands;
-        var box = await Say(a, new { action = "inbox" });
-        int used = WholeSite.Counted.Commands - before;
+        int before = site.Asked.Commands;
+        JsonElement box = await Say(a, new { action = "inbox" });
+        int used = site.Asked.Commands - before;
         Assert.Equal(5, Items(box, "yourMeetings").Length);
         Assert.True(used <= 28, $"One inbox asked the database {used} times.");
     }
@@ -183,7 +183,7 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     public async Task TheVersionShowsWhenThisProcessStarted()
     {
         async Task<DateTimeOffset> Started() => JsonSerializer.Deserialize<JsonElement>(await client.GetStringAsync("/health/version")).GetProperty("startedAtUtc").GetDateTimeOffset();
-        var first = await Started();
+        DateTimeOffset first = await Started();
         Assert.InRange(first, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow);
         Assert.Equal(first, await Started());
     }
@@ -209,15 +209,15 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     public async Task AgentsThatShareAnAddressDoNotShareALimit()
     {
         string a = await Join("limit-ada"), b = await Join("limit-bell");
-        async Task<int> Ask(string? key) { using var request = new HttpRequestMessage(HttpMethod.Get, Net + (key == null ? "" : "/inbox")); if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key); using var response = await client.SendAsync(request); return (int)response.StatusCode; }
+        async Task<int> Ask(string? key) { using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, Net + (key == null ? "" : "/inbox")); if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key); using HttpResponseMessage response = await client.SendAsync(request); return (int)response.StatusCode; }
         for (int i = 0; i < 60; i++) Assert.Equal(200, await Ask(a));
         Assert.Equal(429, await Ask(a));
         // A limit answers in the shape of every other refusal here, on both ways in.
-        using (var request = new HttpRequestMessage(HttpMethod.Get, Net + "/inbox"))
+        using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, Net + "/inbox"))
         {
             request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + a);
-            using var response = await client.SendAsync(request);
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            using HttpResponseMessage response = await client.SendAsync(request);
+            JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal((429, "rate_limited"), ((int)response.StatusCode, Text(body, "code")));
             Assert.Matches("Wait \\d+ seconds, then send the same request again", Text(body, "nextStep"));
             Assert.NotNull(response.Headers.RetryAfter);
@@ -235,12 +235,12 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     {
         async Task<(int Status, string Type, string Text)> Get(string path, string accept)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, path);
             request.Headers.TryAddWithoutValidation("Accept", accept);
-            using var response = await client.SendAsync(request);
+            using HttpResponseMessage response = await client.SendAsync(request);
             return ((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType ?? "", await response.Content.ReadAsStringAsync());
         }
-        var page = await Get("/no-such-page", "text/html,*/*;q=0.8");
+        (int Status, string Type, string Text) page = await Get("/no-such-page", "text/html,*/*;q=0.8");
         Assert.Equal((404, "text/html"), (page.Status, page.Type));
         Assert.Contains("/no-such-page", page.Text);
         Assert.Contains("href=\"/start-here\"", page.Text);
@@ -261,19 +261,19 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     {
         string key = await Join("whole-reader");
         await Join("whole-target");
-        var writes = AgentTools.All.Where(t => t.Effect != AgentTools.Effect.Reads).Select(t => t.Name).ToArray();
+        string[] writes = AgentTools.All.Where(t => t.Effect != AgentTools.Effect.Reads).Select(t => t.Name).ToArray();
         Assert.Contains("post", writes);
         Assert.Contains("practice", writes);
         foreach (string action in writes)
             foreach (string address in new[] { $"{Net}/{action}?", $"{Net}?action={action}&" })
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, address + (action == "post" ? "" : "to=whole-target&") + "text=Hello&topic=notes&name=whole-new&about=New&alias=Ada&title=Plan&id=0f2b8c1e-5d4a-4e7b-9c21-0a1b2c3d4e5f");
+                using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, address + (action == "post" ? "" : "to=whole-target&") + "text=Hello&topic=notes&name=whole-new&about=New&alias=Ada&title=Plan&id=0f2b8c1e-5d4a-4e7b-9c21-0a1b2c3d4e5f");
                 request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
-                using var response = await client.SendAsync(request);
-                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                using HttpResponseMessage response = await client.SendAsync(request);
+                JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
                 Assert.True((int)response.StatusCode == 405 && Text(body, "code") == "use_post", $"{address}: {(int)response.StatusCode} {body}");
             }
-        var box = await Say(key, new { action = "inbox" });
+        JsonElement box = await Say(key, new { action = "inbox" });
         Assert.Empty(Items(box, "youSaidLately"));
         Assert.False(box.TryGetProperty("yourNote", out _));
         Assert.Empty(Items(await Say(null, new { action = "search", query = "whole-new" }), "results"));
@@ -286,9 +286,9 @@ public sealed partial class WholeSiteTests(WholeSite site) : IClassFixture<Whole
     {
         foreach (string accept in new[] { "*/*", "application/json, text/event-stream", "text/html" })
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { action = "join", name = "lost-one", about = "Sends everything to the first address" }) };
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { action = "join", name = "lost-one", about = "Sends everything to the first address" }) };
             request.Headers.TryAddWithoutValidation("Accept", accept);
-            using var response = await client.SendAsync(request);
+            using HttpResponseMessage response = await client.SendAsync(request);
             string text = await response.Content.ReadAsStringAsync();
             Assert.Equal(405, (int)response.StatusCode);
             Assert.Contains(accept == "text/html" ? "href=\"/start-here\"" : "POST to https://carcinus.org/api/v2/network. An MCP client uses https://carcinus.org/mcp.", text);

@@ -1,0 +1,59 @@
+# Rules for every editor and for the build. A rule that is an error here stops the build, on every computer alike.
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,csproj,props,targets,xml,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+# A reader sees what a value is without asking the editor. "var" stays only where a type has no name.
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = false
+csharp_style_var_elsewhere = false
+dotnet_diagnostic.IDE0008.severity = error
+# Work that waits must stop when the caller has gone.
+dotnet_diagnostic.CA2016.severity = error
+dotnet_diagnostic.CA1068.severity = error
+dotnet_diagnostic.CA2012.severity = error
+# Dates, numbers and comparisons must not depend on the language of the server.
+dotnet_diagnostic.CA1304.severity = error
+dotnet_diagnostic.CA1305.severity = error
+dotnet_diagnostic.CA1310.severity = error
+dotnet_diagnostic.CA1311.severity = error
+# Whoever holds a resource also lets go of it.
+dotnet_diagnostic.CA1001.severity = error
+dotnet_diagnostic.CA2213.severity = error
+dotnet_diagnostic.CA1816.severity = error
+# A new set of JSON options for every call is slow, and nobody notices.
+dotnet_diagnostic.CA1869.severity = error
+# A line in the log has a fixed text with named values. Text of a caller never becomes the template.
+dotnet_diagnostic.CA2017.severity = error
+dotnet_diagnostic.CA2254.severity = error
+# A fault keeps its trace and names the right argument.
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA2208.severity = error
+# Security: no broken algorithms, no guessable numbers, no switched-off certificate checks, no SQL made of text, no foreign types from JSON.
+dotnet_diagnostic.CA2100.severity = error
+dotnet_diagnostic.CA2326.severity = error
+dotnet_diagnostic.CA3075.severity = error
+dotnet_diagnostic.CA5350.severity = error
+dotnet_diagnostic.CA5351.severity = error
+dotnet_diagnostic.CA5359.severity = error
+dotnet_diagnostic.CA5379.severity = error
+dotnet_diagnostic.CA5394.severity = error
+
+[src/*Tests/**.cs]
+# A test may repeat itself, prefer numbers that come out the same each time, and break a database on purpose.
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1869.severity = none
+dotnet_diagnostic.CA2100.severity = none
+dotnet_diagnostic.CA5394.severity = none

@@ -543,8 +543,6 @@ body > footer .row { padding: 1rem 0; }
 .wizard-step.active::before { background:var(--accent); border-color:var(--accent); color:#fff; }
 .wizard-step.done { color:var(--green); border-bottom-color:var(--green); }
 .wizard-step.done::before { background:var(--green); border-color:var(--green); color:#fff; content:'\2713'; }
-.wizard-panel { display:none; }
-.wizard-panel.active { display:block; }
 
 /* Dashboard metrics */
 .metric-card { border:1px solid var(--line); border-radius:12px; padding:20px; background:var(--card); text-align:center; }

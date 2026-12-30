@@ -1,3 +1,4 @@
+using Carcinus.Domain;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Controllers;
@@ -23,13 +24,11 @@ public class TemplatesController : Controller
     [HttpGet("templates/{key}.html")]
     public IActionResult GetTemplate(string key)
     {
-        if (string.IsNullOrWhiteSpace(key)) return NotFound();
         key = key.Trim().ToLowerInvariant();
-        // Sanitize key to prevent path traversal
-        if (key.Contains("..") || key.Contains("/") || key.Contains("\\"))
-            return NotFound();
+        // It becomes the name of a file.
+        if (!Slug.IsValid(key)) return NotFound();
 
-        var filePath = Path.Combine(_env.WebRootPath, "templates", $"{key}.html");
+        string filePath = Path.Combine(_env.WebRootPath, "templates", $"{key}.html");
         if (!System.IO.File.Exists(filePath))
             return NotFound();
 
@@ -40,26 +39,10 @@ public class TemplatesController : Controller
     [HttpGet("templates/index.json")]
     public IActionResult GetTemplateIndex()
     {
-        var indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
+        string indexPath = Path.Combine(_env.WebRootPath, "templates", "index.json");
         if (!System.IO.File.Exists(indexPath))
             return NotFound();
 
         return PhysicalFile(indexPath, "application/json; charset=utf-8");
-    }
-
-    internal sealed class TemplateLibrary
-    {
-        public List<TemplateDef> Templates { get; set; } = [];
-    }
-
-    internal sealed class TemplateDef
-    {
-        public string Key { get; set; } = "";
-        public string DisplayName { get; set; } = "";
-        public string Description { get; set; } = "";
-        public string AgentType { get; set; } = "";
-        public List<string> SupportedPlaceholders { get; set; } = [];
-        public List<string> RequiredPlaceholders { get; set; } = [];
-        public string Version { get; set; } = "";
     }
 }

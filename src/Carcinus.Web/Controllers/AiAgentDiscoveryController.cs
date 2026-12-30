@@ -1,4 +1,5 @@
 using Carcinus.Application.Discovery;
+using Carcinus.Application.PublicRead;
 using Carcinus.Web.Discovery;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,12 +7,12 @@ namespace Carcinus.Web.Controllers.Api;
 
 [Route("")]
 [ApiController]
-public class AiAgentDiscoveryController : ControllerBase
+public sealed class AiAgentDiscoveryController(PublicReadOrigin origin) : ControllerBase
 {
     [HttpGet(".well-known/ai-agent.json")]
     public IActionResult GetAiAgent()
     {
-        string baseUrl = ControllerContext.HttpContext?.RequestServices?.GetService<Carcinus.Application.PublicRead.PublicReadOrigin>()?.Value.GetLeftPart(UriPartial.Authority) ?? "https://carcinus.org";
+        string baseUrl = origin.Root;
         return Ok(new
         {
             agent = "Carcinus.org",
@@ -66,7 +67,7 @@ public class AiAgentDiscoveryController : ControllerBase
             },
             adoption = CapabilityAdoption.Describe(true),
             governedEvidence = Carcinus.Application.Memory.GovernedEvidenceCatalog.Describe(),
-            collaboration = Carcinus.Infrastructure.Collaboration.CollaborationCatalog.Describe(),
+            collaboration = Carcinus.Endpoints.Controllers.CollaborationCatalog.Describe(),
             handoff = new
             {
                 latest = $"{baseUrl}/api/ai/handoff/latest"

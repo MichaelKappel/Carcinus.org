@@ -1,4 +1,5 @@
 using Carcinus.Application.Commands.Sites;
+using Carcinus.Domain;
 using FluentValidation;
 
 namespace Carcinus.Application.Validators;
@@ -9,7 +10,7 @@ public sealed class CreateSiteCommandValidator : AbstractValidator<CreateSiteCom
     {
         RuleFor(x => x.BotName)
             .NotEmpty().WithMessage("BotName is required.")
-            .Must(Carcinus.Application.PublicRead.PublicReadService.IsValidSlug).WithMessage("Invalid bot name.");
+            .Must(Slug.IsValid).WithMessage("Invalid bot name.");
 
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required.")

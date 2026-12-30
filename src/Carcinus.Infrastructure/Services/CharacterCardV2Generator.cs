@@ -1,20 +1,16 @@
+using System.Globalization;
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
-using Microsoft.Extensions.Configuration;
 
 namespace Carcinus.Infrastructure.Services;
 
 /// <summary>Generates Character Card V2 JSON for personae.</summary>
-public sealed class CharacterCardV2Generator
+public sealed class CharacterCardV2Generator(PublicReadOrigin origin)
 {
-    private readonly IConfiguration _config;
-
-    public CharacterCardV2Generator(IConfiguration config) => _config = config;
-
     public CharacterCardV2 Generate(Persona persona, List<CharacterBookEntry>? bookEntries = null)
     {
-        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+        string baseUrl = origin.Root;
 
         CharacterCardV2 card = new()
         {
@@ -30,7 +26,7 @@ public sealed class CharacterCardV2Generator
                 PostHistoryInstructions = persona.PostHistoryInstructions ?? string.Empty,
                 Tags = persona.GetTagsArray().ToList(),
                 Creator = "Carcinus.org",
-                CharacterVersion = persona.VersionNumber.ToString(),
+                CharacterVersion = persona.VersionNumber.ToString(CultureInfo.InvariantCulture),
                 Extensions = new Dictionary<string, object>
                 {
                     ["carcinus:personaUrl"] = $"{baseUrl}/api/v2/personas/{persona.Slug}",

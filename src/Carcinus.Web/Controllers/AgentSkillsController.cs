@@ -20,8 +20,8 @@ public sealed partial class AgentSkillsController : ControllerBase
 
     private static Skill Load(string resource)
     {
-        using var stream = typeof(AgentSkillsController).Assembly.GetManifestResourceStream(resource)!;
-        var file = new byte[stream.Length];
+        using Stream stream = typeof(AgentSkillsController).Assembly.GetManifestResourceStream(resource)!;
+        byte[] file = new byte[stream.Length];
         stream.ReadExactly(file);
         return new(resource[Prefix.Length..], Described().Match(Encoding.UTF8.GetString(file)).Groups[1].Value.Trim(), file);
     }
@@ -42,7 +42,7 @@ public sealed partial class AgentSkillsController : ControllerBase
     [HttpGet(RemoteMcp.Path + "/server-card")]
     public IActionResult Card()
     {
-        var versions = RemoteMcp.Handshake.Prepend(RemoteMcp.Current).ToArray();
+        string[] versions = RemoteMcp.Handshake.Prepend(RemoteMcp.Current).ToArray();
         return As("application/mcp-server-card+json", new Dictionary<string, object>
         {
             ["$schema"] = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json", ["name"] = "org.carcinus/network", ["title"] = "Carcinus.org", ["version"] = SiteRelease.Version,

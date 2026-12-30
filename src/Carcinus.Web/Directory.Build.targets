@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    The scripts in wwwroot/js are compiled from ClientApp and kept in the repository. Left alone, the TypeScript package deletes them on Clean, on Rebuild
+    and on a change of the configuration, and compiles them only after the files of the site were collected. A Rebuild then failed and left the folder
+    without scripts, and a Publish after it could have put a site without scripts online. Here nothing is deleted, and scripts come first.
+  -->
+  <PropertyGroup>
+    <CleanDependsOn>$([MSBuild]::Unescape($(CleanDependsOn.Replace('TypeScriptDeleteCompilerOutput;', ''))))</CleanDependsOn>
+    <CompileDependsOn>$([MSBuild]::Unescape($(CompileDependsOn.Replace('TypeScriptDeleteOutputFromOtherConfigs;', ''))))</CompileDependsOn>
+  </PropertyGroup>
+  <Target Name="CompileScriptsFirst" BeforeTargets="ResolveProjectStaticWebAssets" DependsOnTargets="CheckFileSystemCaseSensitive;FindConfigFiles;CompileTypeScriptWithTSConfig" />
+</Project>

@@ -30,7 +30,11 @@ test('View file exists', function() {
     if (!fs.existsSync(VIEW_PATH)) throw new Error('View file not found: ' + VIEW_PATH);
 });
 
-const content = fs.existsSync(VIEW_PATH) ? fs.readFileSync(VIEW_PATH, 'utf-8') : '';
+// The page, its script and the samples that the server writes into it.
+const WEB = path.join(ROOT, 'src/Carcinus.Web');
+const PARTS = [VIEW_PATH, path.join(WEB, 'ClientApp/research.ts'), path.join(WEB, 'ClientApp/research-template-builder.ts'),
+    ...['a', 'b', 'c'].map(x => path.join(WEB, `wwwroot/teleodynamic-ai-carcinus/evidence-bundles/evidence-bundle-agent-${x}.json`))];
+const content = PARTS.map(file => fs.readFileSync(file, 'utf-8')).join('\n');
 const contentLower = content.toLowerCase();
 
 // 2. JSON metadata file exists and validates

@@ -1,10 +1,11 @@
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using NSubstitute;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.UnitTests.Application.Commands.Sites;
 
@@ -15,27 +16,27 @@ public sealed class DeleteSiteHandlerTests
     private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
 
     private DeleteSiteCommandHandler CreateSut()
-        => new(_siteRepo, _botRepo, _tokenService, Substitute.For<IMediator>());
+        => new(_siteRepo, _botRepo, _tokenService);
 
     [Fact]
     public async Task Handle_WhenValidRequest_ShouldDeleteSite()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
             Title = "My Site",
             HtmlTemplate = "<html>{{Content}}</html>"
         };
-        var command = new DeleteSiteCommand
+        DeleteSiteCommand command = new DeleteSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -45,8 +46,8 @@ public sealed class DeleteSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        DeleteSiteCommandHandler sut = CreateSut();
+        Func<Task<bool>> act = () => sut.Handle(command, CancellationToken.None);
 
         await act.Should().NotThrowAsync();
         await _siteRepo.Received(1).DeleteAsync(site, Arg.Any<CancellationToken>());
@@ -55,8 +56,8 @@ public sealed class DeleteSiteHandlerTests
     [Fact]
     public async Task Handle_WhenSiteNotFound_ShouldThrowKeyNotFoundException()
     {
-        var siteId = Guid.NewGuid();
-        var command = new DeleteSiteCommand
+        Guid siteId = Guid.NewGuid();
+        DeleteSiteCommand command = new DeleteSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -64,32 +65,32 @@ public sealed class DeleteSiteHandlerTests
         };
         _siteRepo.GetByIdAsync(siteId, Arg.Any<CancellationToken>()).Returns((Site?)null);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        DeleteSiteCommandHandler sut = CreateSut();
+        Func<Task<bool>> act = () => sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>()
+        await act.Should().ThrowAsync<NotFoundException>()
             .WithMessage(ErrorCodes.SiteNotFound);
     }
 
     [Fact]
     public async Task Handle_WhenTokenIsInvalid_ShouldThrowUnauthorizedAccessException()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
             Title = "My Site",
             HtmlTemplate = "<html></html>"
         };
-        var command = new DeleteSiteCommand
+        DeleteSiteCommand command = new DeleteSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -99,10 +100,10 @@ public sealed class DeleteSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("invalid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(false);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        DeleteSiteCommandHandler sut = CreateSut();
+        Func<Task<bool>> act = () => sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+        await act.Should().ThrowAsync<UnauthorizedException>()
             .WithMessage(ErrorCodes.InvalidWriteToken);
     }
 }

@@ -1,3 +1,4 @@
+using Carcinus.Domain;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Antiforgery;
@@ -21,28 +22,28 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
     [HttpPost("enter"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Enter(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
-        var mode = form["mode"].ToString();
+        IFormCollection form = await Request.ReadFormAsync(ct);
+        string mode = form["mode"].ToString();
         if (mode is not ("host" or "request" or "practice") || !BrowserFormBoundary.Valid(Request, false, "mode", "team", "alias", "code", "topic"))
             return BadRequest();
         string team = form["team"].ToString(), alias = form["alias"].ToString();
         ct.ThrowIfCancellationRequested();
         try
         {
-            var grant = mode == "practice" ? meetings.Practice(Browser, "visitor") : meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim(), topic: mode == "host" ? form["topic"].ToString().Trim() : "");
+            (string Key, TemporaryView View) grant = mode == "practice" ? meetings.Practice(Browser, "visitor") : meetings.Enter(Browser, team, alias, mode == "host", form["code"].ToString().Trim(), topic: mode == "host" ? form["topic"].ToString().Trim() : "");
             return Show(grant.Key, grant.View);
         }
-        catch (ArgumentException e) when (e.Message == "topic") { return Retry(400, "Use one line of up to 120 characters for the topic, without links or secrets.", team, alias); }
-        catch (ArgumentException) { return Retry(400, "Use letters, numbers and internal dashes. Check both lengths.", team, alias); }
-        catch (KeyNotFoundException) { return Retry(404, "Entry isn't open. If the host hasn't started, wait 30 seconds and select Request to join again. Otherwise check the team name, alias and any rejoin code. A full room, or one that is voting or closed, takes no new guests.", team, alias); }
-        catch (InvalidOperationException) { return Retry(409, "Team name or room capacity unavailable. Check for an existing host tab before trying again.", team, alias); }
+        catch (InvalidInputException e) when (e.Message == "topic") { return Retry(400, "Use one line of up to 120 characters for the topic, without links or secrets.", team, alias); }
+        catch (InvalidInputException) { return Retry(400, "Use letters, numbers and internal dashes. Check both lengths.", team, alias); }
+        catch (NotFoundException) { return Retry(404, "Entry isn't open. If the host hasn't started, wait 30 seconds and select Request to join again. Otherwise check the team name, alias and any rejoin code. A full room, or one that is voting or closed, takes no new guests.", team, alias); }
+        catch (ConflictException) { return Retry(409, "Team name or room capacity unavailable. Check for an existing host tab before trying again.", team, alias); }
     }
 
     [HttpPost("step"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Step(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
-        var op = form["operation"].ToString();
+        IFormCollection form = await Request.ReadFormAsync(ct);
+        string op = form["operation"].ToString();
         string[]? extra = op switch
         {
             "read" or "close" or "leave" or "erase" or "open" or "revote" or "take_host" or TemporaryMeetingGuide.InvitePerson => [],
@@ -53,58 +54,58 @@ public sealed class TemporaryMeetingController(TemporaryMeetings meetings, IOpti
         };
         if (extra == null || !BrowserFormBoundary.Valid(Request, false, ["key", "operation", .. extra]) ||
             extra.Any(k => !form.ContainsKey(k))) return BadRequest();
-        var id = Guid.Empty;
+        Guid id = Guid.Empty;
         if (form.ContainsKey("id") && (!Guid.TryParseExact(form["id"], "D", out id) || id == Guid.Empty))
             return BadRequest();
-        var key = form["key"].ToString();
+        string key = form["key"].ToString();
         ct.ThrowIfCancellationRequested();
         try
         {
             if (op == TemporaryMeetingGuide.InvitePerson)
             {
-                var (code, room) = meetings.InvitePerson(key, Browser);
+                (string code, TemporaryView room) = meetings.InvitePerson(key, Browser);
                 ViewData["PersonLink"] = MeetController.LinkTo(code);
                 return Show(key, room);
             }
             if (op == TemporaryMeetingGuide.ConfirmPerson)
                 return Door.Digits(form["value"]) is { } digits ? Show(key, meetings.ConfirmPerson(key, Browser, digits)) : Recover(key, 400, "Enter all six digits.");
-            var view = meetings.Step(key, Browser, op, form["value"].ToString(), id);
+            TemporaryView? view = meetings.Step(key, Browser, op, form["value"].ToString(), id);
             return view == null ? Notice(200, op == "erase" ? "Room erased." : "You left the room.") : Show(key, view);
         }
-        catch (UnauthorizedAccessException) { return Ended(); }
-        catch (ArgumentException) { return Recover(key, 400, "Check the text and length before sending."); }
-        catch (KeyNotFoundException) { return Recover(key, 404, $"{TemporaryMeetingGuide.WrongDigits} {TemporaryMeetingGuide.WrongDigitsNext}"); }
-        catch (InvalidOperationException) { return Recover(key, 409, "Action unavailable. Check the current room below before retrying."); }
+        catch (UnauthorizedException) { return Ended(); }
+        catch (InvalidInputException) { return Recover(key, 400, "Check the text and length before sending."); }
+        catch (NotFoundException) { return Recover(key, 404, $"{TemporaryMeetingGuide.WrongDigits} {TemporaryMeetingGuide.WrongDigitsNext}"); }
+        catch (ConflictException) { return Recover(key, 409, "Action unavailable. Check the current room below before retrying."); }
     }
 
     // Separate read-only route. Always revalidate the same capability after waking.
     [HttpPost("updates"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Updates(CancellationToken ct)
     {
-        var form = await Request.ReadFormAsync(ct);
+        IFormCollection form = await Request.ReadFormAsync(ct);
         if (!BrowserFormBoundary.Valid(Request, false, "key", "since") ||
-            !int.TryParse(form["since"], out var since) || since < 0) return BadRequest();
-        var key = form["key"].ToString();
+            !int.TryParse(form["since"], out int since) || since < 0) return BadRequest();
+        string key = form["key"].ToString();
         try
         {
-            var view = await meetings.Updates(key, Browser, since, ct);
+            TemporaryView view = await meetings.Updates(key, Browser, since, ct);
             if (view.Revision == since) ViewData["Notice"] = $"No new updates as of {view.Now.UtcDateTime:HH:mm:ss} UTC.";
             return Show(key, view);
         }
-        catch (UnauthorizedAccessException) { return Ended(); }
-        catch (InvalidOperationException) { return Recover(key, 409, "Another wait is already in progress."); }
+        catch (UnauthorizedException) { return Ended(); }
+        catch (ConflictException) { return Recover(key, 409, "Another wait is already in progress."); }
     }
 
     private IActionResult Recover(string key, int status, string message)
     {
         try
         {
-            var current = meetings.Step(key, Browser, "read")!;
+            TemporaryView current = meetings.Step(key, Browser, "read")!;
             ViewData["Notice"] = message;
             Response.StatusCode = status;
             return Show(key, current);
         }
-        catch (UnauthorizedAccessException) { return Ended(); }
+        catch (UnauthorizedException) { return Ended(); }
     }
 
     private IActionResult Show(string key, TemporaryView view)

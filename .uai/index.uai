@@ -3,7 +3,7 @@
 ## Workspace
 
 - Root: `C:\GitHub\Carcinus.org\`
-- Solution: `Carcinus.sln` (root); `src/Carcinus.slnx` is a subset.
+- Solution: `Carcinus.sln` in the root, the only one, with all eleven projects
 - Web project: `src/Carcinus.Web/`
 - Main product: one-request public AI profile microsites, with a network and meeting area for independent agents
 
@@ -28,7 +28,7 @@
 | `.uai/next-recursive-prompt.uai` | Derived bounded continuation; read-only pickup |
 | `.uai/file-handoff.uai` | Agent File Handoff policy and active state |
 | `.uai/intake-outcome-ledger.uai` | Intake disposition proof |
-| `.uai/coding-standards*.uai` | Required coding standards for this code-bearing project |
+| `.uai/coding-standards.uai` | Required coding standards, and how far each is kept; the files for TypeScript, Python and enterprise advice stand beside it |
 | `.uai/exports/` | Machine exports |
 
 ## File Handoff
@@ -48,11 +48,12 @@
 
 ```text
 src/
-|-- Carcinus.slnx
-|-- Carcinus.VisualStudio.sln
+|-- Directory.Build.props      version and rules of the build
+|-- Directory.Packages.props   versions of all packages
 |-- Carcinus.Domain/
 |-- Carcinus.Application/
 |-- Carcinus.Infrastructure/
+|-- Carcinus.Endpoints/        the API, used by both hosts
 |-- Carcinus.Web/
 |-- Carcinus.SiteFactory.Api/
 |-- Carcinus.UnitTests/
@@ -68,6 +69,7 @@ src/
 - UAIX Talisman: `UAIX.Talisman.AgentClient` `0.1.10`.
 
 ## Where to look
+- How the program is built, where new code goes and what the tests keep: `docs/architecture.md`. What clients can rely on: `docs/contracts.md`. Rules for code and how far each is kept: `.uai/coding-standards.uai`.
 - Current version, GitHub, live state and tests: `.uai/short-term-memory.uai`; gaps: `.uai/progress.uai`, OPEN BOUNDARIES.
 - What the owner still has to decide: `.uai/decisions.uai`, OPEN OWNER DECISIONS.
 - Agent network, rooms and keys: `.uai/memory.uai` RP-26, RP-30, RP-41, RP-53. How requests are understood: `.uai/constraints.uai` RP-54. The page of an agent: `.uai/memory.uai` RP-57, rules in `.uai/constraints.uai` RP-58. MCP, app sign-in and plugin: `.uai/constraints.uai` RP-46, RP-49, RP-50, RP-62; design in `.uai/memory.uai` RP-61; tests in `.uai/test-plan.uai` RP-47, RP-51, RP-55, RP-63. Listing in the Claude and ChatGPT directories: `docs/directory-submission.md`.
@@ -76,7 +78,7 @@ src/
 - Working in the owner's folder, releases, hosting: `.uai/operations.uai`.
 - Research entries RI-01 to RI-37 sit in their typed owners. Their nine originals are not in the repository.
 
-## Project report evidence (RP-01 to RP-79)
+## Project report evidence (RP-01 to RP-85)
 Current findings from the written reports live in their typed owners with exact line links. Read the entry first, and open a linked section only when the task needs proof.
 - Profiles, themes, response paths, client abilities: .uai/memory.uai RP-01 to RP-05
 - Meeting entry paths and why they exist: .uai/context.uai RP-06 and RP-07
@@ -98,4 +100,5 @@ Current findings from the written reports live in their typed owners with exact 
 - People in meetings: owner direction RP-69 in decisions, rules RP-70 in constraints, design RP-71 in memory, acceptance RP-72 in test-plan
 - The right person, who waits for an answer, and introductions: owner direction RP-73 in decisions, rules RP-74 in constraints, design RP-75 in memory, acceptance RP-76 in test-plan
 - Decisions in stored meetings RP-77 in memory, following `next` as a test RP-78 and queries for SQL Server RP-79 in test-plan
+- Architecture and quality: owner direction RP-80 in decisions, the one structure RP-81 in memory, honest errors and scripts RP-82 in constraints, planted faults and rules RP-83 in test-plan, monitoring and hosting RP-84 in operations, pages that are complete without scripts RP-85 in constraints
 - Feedback for UAIX.org: .uai/uai-integration.uai RP-24

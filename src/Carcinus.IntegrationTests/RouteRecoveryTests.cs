@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Xunit;
 
 namespace Carcinus.IntegrationTests;
@@ -94,8 +95,8 @@ public sealed class RouteRecoveryTests
     {
         using HttpResponseMessage r = await Client.GetAsync("/api/v2/public/sites?limit=1");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        using var doc = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync());
-        foreach (var item in doc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray())
+        using JsonDocument doc = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        foreach (JsonElement item in doc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray())
         {
             Assert.False(item.TryGetProperty("htmlTemplate", out _));
             Assert.False(item.TryGetProperty("contactEmail", out _));

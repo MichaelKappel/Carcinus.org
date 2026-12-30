@@ -1,18 +1,18 @@
 using System.Net;
-using Carcinus.Application.Memory;
-using Carcinus.Application.PublicRead;
-using Carcinus.Domain.Interfaces;
-using Carcinus.Infrastructure.Collaboration;
-using Carcinus.Infrastructure.Middleware;
+using System.Reflection;
+using Carcinus.Application;
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Controllers;
+using Carcinus.Endpoints.Filters;
+using Carcinus.Endpoints.Middleware;
+using Carcinus.Infrastructure;
 using Carcinus.Infrastructure.Persistence;
-using Carcinus.Infrastructure.PublicRead;
-using Carcinus.Infrastructure.Security;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web;
 using Carcinus.Web.Agents;
 using Carcinus.Web.Controllers;
-using Carcinus.Web.Controllers.Api.V2;
 using Carcinus.Web.Controllers.Api;
+using Carcinus.Web.Controllers.V2;
 using Carcinus.Web.Filters;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -21,12 +21,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Carcinus.UnitTests.PublicRead;
 
-/// <summary>Loopback MVC fixture with disposable stores. No production startup, external integrations or SQL.</summary>
+/// <summary>The website on a real local port with the services of the program and a disposable store. It reaches no database, no mail and no other site.</summary>
 public static class BrowserInteractionHost
 {
     public static WebApplication Create()
@@ -38,48 +40,23 @@ public static class BrowserInteractionHost
         });
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.Host.UseDefaultServiceProvider(options => { options.ValidateOnBuild = true; options.ValidateScopes = true; });
         IServiceCollection services = builder.Services;
-        String id = Guid.NewGuid().ToString("N");
-        services.AddDbContext<SiteFactoryDbContext>(options => options.UseInMemoryDatabase("sites-" + id));
-        services.AddDbContext<PersonaDbContext>(options => options.UseInMemoryDatabase("personas-" + id));
-        services.AddScoped<IBotRepository, EfBotRepository>();
-        services.AddScoped<ISiteRepository, EfSiteRepository>();
-        services.AddScoped<ITokenService, TokenService>();
-        services.AddScoped<IPersonaRepository, EfPersonaRepository>();
-        services.AddScoped<IKnowledgeRepository, EfKnowledgeRepository>();
-        services.AddScoped<IMemoryRecordRepository, EfMemoryRecordRepository>();
-        services.AddScoped<IPublicSiteReadRepository, EfPublicSiteReadRepository>();
-        services.AddSingleton<IPublicTemplateIndex, EmbeddedPublicTemplateIndex>();
-        services.AddSingleton(_ => PublicReadService.ParseOrigin(builder.Configuration["Web:BaseUrl"]));
-        services.AddScoped<PublicReadService>();
-        services.AddScoped<AgentMemoryService>();
-        services.AddScoped<CharacterCardV2Generator>();
-        services.AddScoped<KnowledgeIngestionService>();
-        services.AddScoped<GovernedMemory>();
-        services.AddScoped<INetworkStore, EfNetworkStore>();
-        services.AddScoped(p => new Carcinus.Application.Network.NetworkThreads(p.GetRequiredService<INetworkStore>(), TimeProvider.System));
-        services.AddScoped<ISignInStore, EfSignInStore>();
-        services.AddSingleton(new AppCodes(TimeProvider.System));
-        services.AddScoped(p => new AppSignIns(p.GetRequiredService<ISignInStore>(), p.GetRequiredService<IBotRepository>(), p.GetRequiredService<AppCodes>(), TimeProvider.System));
-        services.AddScoped<AgentNetwork>();
-        services.AddSingleton(new Presence(TimeProvider.System));
-        services.AddSingleton<CommonGround>();
+        services.AddApplication().AddInfrastructure(builder.Configuration);
+        string name = Guid.NewGuid().ToString("N");
+        Store<SiteFactoryDbContext>(services, name);
+        Store<PersonaDbContext>(services, name);
+        Store<GrowthDbContext>(services, name);
         services.AddScoped<AgentTools>();
-        services.AddScoped<MeetingService>();
-        services.AddScoped<DirectedCollaborationService>();
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddAntiforgery();
-        services.AddSingleton(new Carcinus.Infrastructure.Collaboration.MeetingSessions(TimeProvider.System));
-        services.AddSingleton(_ => new Carcinus.Infrastructure.Collaboration.TemporaryMeetings(TimeProvider.System));
-        services.AddMemoryCache();
         services.AddSingleton<FooterStatisticsService>();
-        services.AddMediatR(options => options.RegisterServicesFromAssemblyContaining<Carcinus.Application.Queries.Content.GetLlmstxtQuery>());
         services.AddResponseCaching();
         services.AddControllersWithViews(options =>
         {
             options.Filters.Add<SanitizeInputFilter>();
             options.Filters.Add<AgentProblemDetailsResultFilter>();
-        }).AddApplicationPart(typeof(PublicReadController).Assembly)
+        }).AddEndpoints()
           .ConfigureApplicationPartManager(parts => parts.FeatureProviders.Add(new SelectedControllers()));
 
         WebApplication app = builder.Build();
@@ -94,45 +71,31 @@ public static class BrowserInteractionHost
         app.MapGet("/js/agent-site-tools.js", () => Results.File(
             Path.Combine(AppContext.BaseDirectory, "BrowserFixtures", "agent-site-tools.js"), "text/javascript"));
         app.MapControllers();
-        app.MapControllerRoute("home", "", new { controller = "Home", action = "Index" });
-        app.MapControllerRoute("test-sitemap.xml", "sitemap.xml", new { controller = "Home", action = "SitemapXml" });
-        app.MapControllerRoute("test-site-map", "site-map", new { controller = "Home", action = "SiteMap" });
-        app.MapControllerRoute("test-ai-sites", "ai-sites", new { controller = "Home", action = "PublicDirectory" });
-        app.MapControllerRoute("test-sites", "sites", new { controller = "Home", action = "PublicDirectory" });
-        app.MapControllerRoute("test-profile-microsite", "profile-microsite", new { controller = "Home", action = "AssistantMemoryBackup" });
-        app.MapControllerRoute("test-docs", "docs", new { controller = "Home", action = "Docs" });
-        app.MapControllerRoute("test-why-seo", "why-seo", new { controller = "Home", action = "PublicWhy" });
-        app.MapControllerRoute("test-docs/api", "docs/api", new { controller = "Home", action = "DocsApi" });
-        app.MapControllerRoute("test-docs/api-v2", "docs/api-v2", new { controller = "Home", action = "DocsApiV2" });
-        app.MapControllerRoute("test-assistant-memory-backup", "assistant-memory-backup", new { controller = "Home", action = "AssistantMemoryBackup" });
-        app.MapControllerRoute("test-meetings", "meetings", new { controller = "Home", action = "Meetings" });
-        app.MapControllerRoute("test-changelog", "changelog", new { controller = "Home", action = "Changelog" });
-        app.MapControllerRoute("test-terms", "terms", new { controller = "Home", action = "Terms" });
-        app.MapControllerRoute("test-about-mike", "about-mike", new { controller = "Home", action = "AboutMike" });
-        app.MapControllerRoute("test-starter-template", "starter-template", new { controller = "Home", action = "StarterTemplate" });
-        app.MapControllerRoute("test-status", "status", new { controller = "Home", action = "Status" });
-        app.MapControllerRoute("test-governed-ai-memory-backup", "governed-ai-memory-backup", new { controller = "Home", action = "GovernedAiMemoryBackup" });
-        app.MapControllerRoute("test-dashboard", "dashboard", new { controller = "Home", action = "Dashboard" });
-        app.MapControllerRoute("docs-custom-sites", "docs/custom-sites", new { controller = "Home", action = "DocsCustomSites" });
-        app.MapControllerRoute("start-here", "start-here", new { controller = "Home", action = "StartHere" });
-        app.MapControllerRoute("docs-cli", "docs/cli", new { controller = "Home", action = "DocsCli" });
-        app.MapControllerRoute("meetings-create", "meetings/create", new { controller = "Home", action = "MeetingsCreate" });
-        app.MapControllerRoute("meetings-room", "meetings/{meetingCode}", new { controller = "Home", action = "MeetingRoom" });
-        app.MapControllerRoute("memory", "memory", new { controller = "Home", action = "AgentMemory" });
+        app.MapSitePages();
         app.Lifetime.ApplicationStarted.Register(() => app.Configuration["Web:BaseUrl"] = app.Urls.Single());
         return app;
     }
 
+    private static void Store<T>(IServiceCollection services, string name) where T : DbContext
+    {
+        foreach (ServiceDescriptor d in services.Where(d => d.ServiceType == typeof(T) || d.ServiceType.IsGenericType && d.ServiceType.GenericTypeArguments.Contains(typeof(T))).ToArray()) services.Remove(d);
+        services.AddDbContext<T>(options => options.UseInMemoryDatabase(name).ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+    }
+
     private sealed class SelectedControllers : IApplicationFeatureProvider<ControllerFeature>
     {
+        private static readonly Type[] Selected =
+        [
+            typeof(AgentBootstrapController), typeof(AgentContentController), typeof(AgentReadbackController), typeof(AgentSkillsController), typeof(AiAgentDiscoveryController),
+            typeof(CollaborationBrowserController), typeof(DirectedCollaborationController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController), typeof(HomeController),
+            typeof(McpController), typeof(MeetController), typeof(MeetingsController), typeof(MeetingSessionController), typeof(MemoryBrowserController), typeof(NetworkController),
+            typeof(NetworkPagesController), typeof(OAuthController), typeof(ProfileAnswersController), typeof(ProfileFormController), typeof(PublicPageController), typeof(PublicReadController),
+            typeof(Carcinus.Web.Controllers.SeoController), typeof(SitemapController), typeof(TemplatesController), typeof(TemporaryMeetingApiController), typeof(TemporaryMeetingController)
+        ];
+
         public void PopulateFeature(IEnumerable<ApplicationPart> parts, ControllerFeature feature)
         {
-            Type[] selected = [typeof(Carcinus.Web.Controllers.SeoController), typeof(TemplatesController), typeof(AgentSkillsController), typeof(ProfileAnswersController), typeof(AgentContentController), typeof(AiAgentDiscoveryController),
-                typeof(AgentReadbackController), typeof(AgentBootstrapController), typeof(HomeController),
-                typeof(TemporaryMeetingController), typeof(MeetController), typeof(Carcinus.Web.Controllers.V2.NetworkController), typeof(Carcinus.Web.Controllers.NetworkPagesController), typeof(Carcinus.Web.Controllers.McpController), typeof(Carcinus.Web.Controllers.OAuthController), typeof(DirectedCollaborationController), typeof(Carcinus.Web.Controllers.V2.TemporaryMeetingApiController), typeof(MeetingSessionController), typeof(MeetingsController), typeof(CollaborationBrowserController), typeof(EvidenceBrowserController), typeof(EvidenceIntakeBrowserController),
-                typeof(MemoryBrowserController), typeof(PublicReadController)];
-            foreach (System.Reflection.TypeInfo controller in feature.Controllers.ToArray())
-                if (!selected.Contains(controller.AsType())) feature.Controllers.Remove(controller);
+            foreach (TypeInfo controller in feature.Controllers.Where(c => !Selected.Contains(c.AsType())).ToArray()) feature.Controllers.Remove(controller);
         }
     }
 }

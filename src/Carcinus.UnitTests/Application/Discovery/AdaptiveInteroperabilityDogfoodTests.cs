@@ -77,50 +77,6 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
     }
 
     [Fact]
-    public void SourceDiscovery_TextSurfacesAdaptiveInteroperabilityRoutes()
-    {
-        string root = FindRepositoryRoot();
-        string program = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "Program.cs"));
-        string aiAgentDiscovery = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "Controllers", "AiAgentDiscoveryController.cs"));
-        string llms = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Application", "Queries", "Content", "GetLlmstxt.cs"));
-        string llmsFull = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Application", "Queries", "Content", "GetLlmstxtFull.cs"));
-
-        program.Should().Contain("AddUaixAdaptiveInteroperability");
-        program.Should().Contain("MapUaixAdaptiveInteroperability");
-        aiAgentDiscovery.Should().Contain("adaptiveInteroperability");
-        String webProject = Path.Combine(root, "src", "Carcinus.Web", "Carcinus.Web.csproj");
-        String? version = System.Xml.Linq.XDocument.Load(webProject).Descendants("PackageReference")
-            .Single(p => (String?)p.Attribute("Include") == AdaptiveInteropConstants.PackageId).Attribute("Version")?.Value;
-        version.Should().NotBeNullOrWhiteSpace();
-        llms.Should().Contain("/llms-full.txt");
-        llmsFull.Should().Contain($"`{AdaptiveInteropConstants.PackageId}` version `{version}`");
-        llmsFull.Should().Contain(AdaptiveInteropConstants.DecisionRoute);
-        llmsFull.Should().Contain(AdaptiveInteropConstants.CapabilityProfileRoute);
-        llmsFull.Should().Contain("https://carcinus.org/mcp");
-    }
-
-    [Fact]
-    public void SourceDiscovery_UsesOfficialUaixAndErrorNotifierPackages()
-    {
-        string root = FindRepositoryRoot();
-        string webProject = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "Carcinus.Web.csproj"));
-        string applicationProject = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Application", "Carcinus.Application.csproj"));
-        string program = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "Program.cs"));
-        string layout = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "Views", "Shared", "_Layout.cshtml"));
-
-        webProject.Should().Contain("ErrorNotifier.Extensions.Logging");
-        webProject.Should().Contain("UAIX.AdaptiveInteroperability");
-        webProject.Should().Contain("UAIX.UAI");
-        applicationProject.Should().Contain("UAIX.Talisman.AgentClient");
-        applicationProject.Should().Contain("Version=\"0.1.10\"");
-        program.Should().Contain("AddErrorNotifier");
-        program.Should().Contain("AddUaixAdaptiveInteroperability");
-        program.Should().Contain("MapUaixAdaptiveInteroperability");
-        layout.Should().Contain("carcinus-errornotifier-config");
-        layout.Should().Contain("errornotifier-init.js");
-    }
-
-    [Fact]
     public void CapabilityEnvelope_ValidatesAgainstOfficialUaixUaiPackage()
     {
         CapabilityController controller = new()
@@ -142,18 +98,5 @@ public sealed class AdaptiveInteroperabilityDogfoodTests
         validation.Profile.Should().Be(UaiProfiles.CapabilityStatement);
         validation.IsValid.Should().BeTrue(string.Join("; ", validation.Errors));
         validation.Errors.Should().BeEmpty();
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null &&
-            !(File.Exists(Path.Combine(directory.FullName, "Carcinus.sln")) &&
-              File.Exists(Path.Combine(directory.FullName, "src", "Directory.Build.props"))))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new DirectoryNotFoundException("Could not locate Carcinus repository root.");
     }
 }

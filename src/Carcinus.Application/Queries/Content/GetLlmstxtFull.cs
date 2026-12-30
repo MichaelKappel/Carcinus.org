@@ -1,11 +1,11 @@
 using Carcinus.Application.DTOs;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Queries.Content;
 
-public sealed record GetLlmstxtFullQuery : IRequest<LLMTextResponse>;
+public sealed record GetLlmstxtFullQuery : IQuery<LLMTextResponse>;
 
 public sealed class GetLlmstxtFullQueryHandler
     : IRequestHandler<GetLlmstxtFullQuery, LLMTextResponse>
@@ -16,9 +16,9 @@ public sealed class GetLlmstxtFullQueryHandler
 
     public async Task<LLMTextResponse> Handle(GetLlmstxtFullQuery query, CancellationToken ct)
     {
-        var page = await _publicRead.ListSitesAsync(0, PublicReadCatalog.MaxPageSize, ct);
-        var sites = page.Data?.Items ?? [];
-        var lines = new List<string>
+        PublicReadResult<PublicSitePage> page = await _publicRead.ListSitesAsync(0, PublicReadCatalog.MaxPageSize, ct);
+        IReadOnlyList<PublicSiteMetadata> sites = page.Data?.Items ?? [];
+        List<string> lines = new List<string>
         {
             "# Carcinus — Complete Reference",
             "> See /llms.txt for the one-request example and /.well-known/openapi.json for request and response schemas.",
@@ -160,7 +160,7 @@ public sealed class GetLlmstxtFullQueryHandler
             ""
         };
 
-        foreach (var site in sites)
+        foreach (PublicSiteMetadata site in sites)
         {
             string slug = site.Slug;
             lines.Add($"- {PublicText.Escape(site.Title)}");

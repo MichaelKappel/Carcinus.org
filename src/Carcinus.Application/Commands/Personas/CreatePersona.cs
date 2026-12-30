@@ -1,13 +1,14 @@
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Commands.Personas;
 
-public sealed record CreatePersonaCommand : IRequest<PersonaDto>
+public sealed record CreatePersonaCommand : ICommand<PersonaDto>
 {
     public string BotName { get; init; } = string.Empty;
     public string Slug { get; init; } = string.Empty;
@@ -44,18 +45,18 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
     public async Task<PersonaDto> Handle(CreatePersonaCommand command, CancellationToken ct)
     {
         string slug = command.Slug?.Trim().ToLowerInvariant() ?? "";
-        if (!PublicReadService.IsValidSlug(slug)) throw new ArgumentException("Invalid persona slug.");
+        if (!Slug.IsValid(slug)) throw new InvalidInputException("Invalid persona slug.");
         PersonaInput.Validate(command.DisplayName, command.RoleTitle, command.ShortDescription, command.AvatarUrl,
             command.LongDescription, command.SystemPrompt, command.PostHistoryInstructions, command.Greeting,
             command.ExampleDialogues, command.PublicProfileHtml, command.Tags, command.Capabilities, command.SameAsLinks);
         Bot bot = await _botRepo.GetByBotNameAsync(command.BotName, ct)
-            ?? throw new KeyNotFoundException(ErrorCodes.BotNotFound);
+            ?? throw new NotFoundException(ErrorCodes.BotNotFound);
 
         if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
 
         if (await _personaRepo.ExistsBySlugAsync(slug, ct))
-            throw new InvalidOperationException("PERSONA_SLUG_EXISTS");
+            throw new ConflictException("PERSONA_SLUG_EXISTS");
 
         Persona persona = new()
         {
@@ -84,13 +85,6 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
         if (command.SameAsLinks is not null) persona.SetSameAs(command.SameAsLinks);
 
         await _personaRepo.AddAsync(persona, ct);
-        return MapToDto(persona, command.BotName);
+        return PersonaDto.Of(persona, command.BotName);
     }
-
-    internal static PersonaDto MapToDto(Persona p, string botName) => new(
-        p.PersonaId, p.BotId, botName, p.Slug, p.DisplayName, p.RoleTitle,
-        p.ShortDescription, p.LongDescription, p.AvatarUrl,
-        p.GetTagsArray(), p.GetCapabilitiesArray(), p.GetSameAsArray(),
-        p.IsPublished, p.IsListed, p.VersionNumber, p.DateCreatedUtc, p.DateModifiedUtc
-    );
 }

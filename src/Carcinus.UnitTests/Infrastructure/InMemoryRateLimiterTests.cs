@@ -5,68 +5,40 @@ namespace Carcinus.UnitTests.Infrastructure;
 
 public sealed class InMemoryRateLimiterTests : IDisposable
 {
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     private readonly InMemoryRateLimiter _sut = new();
 
     [Fact]
-    public void IsAllowed_FirstRequest_ReturnsTrue()
+    public void The_limit_is_the_last_request_that_passes_and_each_caller_has_its_own()
     {
-        var result = _sut.IsAllowed("test-key", 5, TimeSpan.FromMinutes(1));
-        result.Should().BeTrue();
+        Enumerable.Range(0, 5).Select(_ => _sut.IsAllowed("a", 5, Minute)).Should().OnlyContain(allowed => allowed);
+        _sut.IsAllowed("a", 5, Minute).Should().BeFalse();
+        _sut.IsAllowed("b", 5, Minute).Should().BeTrue();
     }
 
     [Fact]
-    public void IsAllowed_WithinLimit_ReturnsTrue()
+    public void Only_requests_that_passed_are_counted()
     {
-        for (int i = 0; i < 4; i++)
-            _sut.IsAllowed("test-key", 5, TimeSpan.FromMinutes(1));
-
-        var result = _sut.IsAllowed("test-key", 5, TimeSpan.FromMinutes(1));
-        result.Should().BeTrue();
+        _sut.GetCurrentCount("a").Should().Be(0);
+        for (int i = 0; i < 4; i++) _sut.IsAllowed("a", 3, Minute);
+        _sut.GetCurrentCount("a").Should().Be(3);
     }
 
     [Fact]
-    public void IsAllowed_ExceedsLimit_ReturnsFalse()
+    public async Task A_caller_may_go_on_when_its_time_is_over()
     {
-        for (int i = 0; i < 5; i++)
-            _sut.IsAllowed("test-key", 5, TimeSpan.FromMinutes(1));
-
-        var result = _sut.IsAllowed("test-key", 5, TimeSpan.FromMinutes(1));
-        result.Should().BeFalse();
+        TimeSpan window = TimeSpan.FromMilliseconds(40);
+        _sut.IsAllowed("a", 1, window).Should().BeTrue();
+        _sut.IsAllowed("a", 1, window).Should().BeFalse();
+        await Task.Delay(120);
+        _sut.IsAllowed("a", 1, window).Should().BeTrue();
     }
 
     [Fact]
-    public void IsAllowed_DifferentKeys_AreIndependent()
-    {
-        for (int i = 0; i < 5; i++)
-            _sut.IsAllowed("key-a", 5, TimeSpan.FromMinutes(1));
-
-        var result = _sut.IsAllowed("key-b", 5, TimeSpan.FromMinutes(1));
-        result.Should().BeTrue();
-    }
-
-    [Fact]
-    public void GetCurrentCount_ReturnsZeroForNewKey()
-    {
-        var count = _sut.GetCurrentCount("nonexistent");
-        count.Should().Be(0);
-    }
-
-    [Fact]
-    public void GetCurrentCount_ReturnsCorrectCount()
-    {
-        _sut.IsAllowed("count-key", 10, TimeSpan.FromMinutes(1));
-        _sut.IsAllowed("count-key", 10, TimeSpan.FromMinutes(1));
-        _sut.IsAllowed("count-key", 10, TimeSpan.FromMinutes(1));
-
-        var count = _sut.GetCurrentCount("count-key");
-        count.Should().Be(3);
-    }
-
-    [Fact]
-    public async Task Cleanup_ForgetsCallersThatStoppedCalling_AndKeepsActiveOnes()
+    public async Task Cleaning_up_forgets_callers_that_stopped_calling_and_keeps_active_ones()
     {
         _sut.IsAllowed("gone", 5, TimeSpan.FromMilliseconds(20));
-        _sut.IsAllowed("active", 5, TimeSpan.FromMinutes(1));
+        _sut.IsAllowed("active", 5, Minute);
         await Task.Delay(100);
         _sut.Cleanup();
         _sut.TrackedKeys.Should().Be(1);

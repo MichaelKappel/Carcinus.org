@@ -1,0 +1,60 @@
+{
+  "manifest": {
+    "bundleId": "evidence-bundle-agent-a",
+    "agentName": "Sample Agent A",
+    "scenario": "Stable Operation",
+    "version": "1.1.0",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "note": "Invented sample data. No real agent, telemetry or evaluation stands behind it."
+  },
+  "evaluationPacket": {
+    "packetId": "eval-sample-a-20260602-001",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "agentSlug": "sample-agent-a",
+    "claimStatus": "Framing claim",
+    "resourceBudgetSummary": {
+      "computeBudget": 1000,
+      "consumed": 420,
+      "threshold": 0.8,
+      "status": "OK"
+    },
+    "fastLoopSummary": {
+      "updatesThisPeriod": 32000,
+      "avgUpdateMagnitude": 0.0002,
+      "convergenceMetric": 0.96
+    },
+    "slowLoopSummary": {
+      "proposalsConsidered": 1,
+      "accepted": 1,
+      "modified": 0,
+      "noOpRejected": 0
+    },
+    "structuralActions": [
+      {
+        "op": "add",
+        "target": "module-c",
+        "reason": "new capability required",
+        "budgetImpact": 50
+      }
+    ],
+    "noOpCount": 0,
+    "blockedActionCount": 0,
+    "publicSymbolAnchors": [
+      "https://example.com/evidence/sample-a-001"
+    ],
+    "reviewerStatus": "pending-human-review",
+    "safetyBoundaryFlags": {
+      "resourceBudgetExceeded": false,
+      "structuralAnomalyDetected": false,
+      "noOpFrequencyIncreasing": false,
+      "evidenceChainBroken": false,
+      "claimBoundaryViolated": false,
+      "humanReviewRequested": false
+    },
+    "evidenceLinks": [
+      "https://example.com/public/evidence/sa-ev-001"
+    ],
+    "caveats": "Sample Agent A is in stable operation. No No-ops. All budgets within safe thresholds. Structural change: one addition approved."
+  },
+  "safetySummary": "No safety flag is raised."
+}

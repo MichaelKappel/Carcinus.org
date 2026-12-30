@@ -12,7 +12,7 @@ public static class UaixPackageEnvelopeValidator
     public static UaixPackageEnvelopeValidation ValidateEnvelopeShape(UaiEnvelope envelope)
     {
         string json = JsonSerializer.Serialize(envelope, UaiEnvelopeFactory.JsonOptions);
-        var serializer = new UaiJsonSerializer();
+        UaiJsonSerializer serializer = new UaiJsonSerializer();
 
         UaiMessage message = serializer.Deserialize<UaiMessage>(json);
         IReadOnlyList<string> errors = message.Validate();

@@ -1,5 +1,7 @@
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Carcinus.Infrastructure.Collaboration;
 
@@ -20,54 +22,54 @@ public sealed partial class MeetingService
     {
         ct.ThrowIfCancellationRequested();
         CheckPage(offset, 20);
-        var grant = sessions.Require(key, browser);
-        var actor = await bots.GetByBotNameAsync(grant.Name, ct);
+        MeetingSessions.Grant grant = sessions.Require(key, browser);
+        Bot? actor = await bots.GetByBotNameAsync(grant.Name, ct);
         if (actor == null || !MeetingSessions.Matches(grant, actor))
         {
             sessions.End(key, browser);
-            throw new UnauthorizedAccessException();
+            throw new UnauthorizedException();
         }
-        var notice = "Latest saved state";
+        string notice = "Latest saved state";
         string? inviteCode = null, personCode = null;
         if (operation is not ("rooms" or "read")) offset = 0;
         switch (operation)
         {
             case "rooms": code = ""; break;
-            case "read": if (code.Length == 0) throw new ArgumentException(); break;
+            case "read": if (code.Length == 0) throw new InvalidInputException(); break;
             case "create":
                 code = (await Create(actor, value, null, false, 50, ct)).MeetingCode;
                 notice = "Private room created";
                 break;
             case "issue":
-                var room = await Room(code, ct);
+                Meeting room = await Room(code, ct);
                 RequireOwner(room, actor);
                 RequireOpen(room);
-                if (room.IsPublic) throw new InvalidOperationException();
+                if (room.IsPublic) throw new ConflictException();
                 inviteCode = sessions.Issue(key, browser, room.MeetingCode);
                 notice = "One guest can request entry with this code";
                 break;
             case TemporaryMeetingGuide.InvitePerson:
-                personCode = await InvitePerson(actor, Guid.TryParseExact(code, "N", out var kept) ? kept : throw new KeyNotFoundException(), ct);
+                personCode = await InvitePerson(actor, Guid.TryParseExact(code, "N", out Guid kept) ? kept : throw new NotFoundException(), ct);
                 notice = "One person can join with this link, once you have confirmed who it is";
                 break;
             case TemporaryMeetingGuide.ConfirmPerson:
-                await ConfirmPerson(actor, Guid.TryParseExact(code, "N", out var met) ? met : throw new KeyNotFoundException(), value, ct);
+                await ConfirmPerson(actor, Guid.TryParseExact(code, "N", out Guid met) ? met : throw new NotFoundException(), value, ct);
                 notice = "The person is in the meeting";
                 break;
             case "request":
-                var ticket = sessions.Claim(value.Trim(), actor.BotId);
-                var host = await bots.GetByBotNameAsync(ticket.Host.Name, ct);
-                if (!MeetingSessions.Matches(ticket.Host, host)) throw new KeyNotFoundException();
+                (string Room, MeetingSessions.Grant Host) ticket = sessions.Claim(value.Trim(), actor.BotId);
+                Bot? host = await bots.GetByBotNameAsync(ticket.Host.Name, ct);
+                if (!MeetingSessions.Matches(ticket.Host, host)) throw new NotFoundException();
                 await RequestEntry(ticket.Room, actor, host!, ct);
                 code = "";
                 notice = "Request recorded. Refresh My rooms after the host admits you.";
                 break;
             case "admit":
-                await Admit(code, actor, id ?? throw new ArgumentException(), ct);
+                await Admit(code, actor, id ?? throw new InvalidInputException(), ct);
                 notice = "Guest admitted";
                 break;
             case "propose" or "open" or "vote" or EndVote:
-                await Step(actor, Guid.TryParseExact(code, "N", out var deciding) ? deciding : throw new KeyNotFoundException(), operation, value, null, id, ct);
+                await Step(actor, Guid.TryParseExact(code, "N", out Guid deciding) ? deciding : throw new NotFoundException(), operation, value, null, id, ct);
                 notice = operation switch { "propose" => "Proposal saved", "open" => "The vote is open", "vote" => "Your vote counts", _ => "The vote is over" };
                 break;
             case "invite":
@@ -79,7 +81,7 @@ public sealed partial class MeetingService
                 notice = "Joined room";
                 break;
             case "send":
-                await Send(code, actor, value, ct, id ?? throw new ArgumentException());
+                await Send(code, actor, value, ct, id ?? throw new InvalidInputException());
                 notice = "Message saved. Check the numbered conversation below.";
                 break;
             case "close":
@@ -89,13 +91,13 @@ public sealed partial class MeetingService
                 if (operation == "leave") code = "";
                 notice = "Room updated";
                 break;
-            default: throw new ArgumentException("invalid_operation");
+            default: throw new InvalidInputException("invalid_operation");
         }
 
         if (code.Length == 0)
         {
-            var who = Identity(actor);
-            var choices = await AccessibleRooms(who).OrderByDescending(m => m.UpdatedAtUtc)
+            string who = Identity(actor);
+            RoomChoice[] choices = await AccessibleRooms(who).OrderByDescending(m => m.UpdatedAtUtc)
                 .ThenBy(m => m.MeetingId).Skip(offset).Take(21)
                 .Select(m => new RoomChoice(m.MeetingCode, m.Title, m.Status,
                     m.CreatedByBotId == who ? "Owner" : db.MeetingParticipants.Any(p => p.MeetingId == m.MeetingId &&
@@ -104,16 +106,16 @@ public sealed partial class MeetingService
             return new(grant.Name, grant.Until, notice, choices.Take(20).ToArray(), null, offset,
                 choices.Length > 20 && offset < 9981 ? offset + 20 : null);
         }
-        var current = await Room(code, ct);
+        Meeting current = await Room(code, ct);
         await RequireRead(current, actor, ct);
-        var isHost = current.CreatedByBotId == Identity(actor);
-        var seats = await db.MeetingParticipants.AsNoTracking()
+        bool isHost = current.CreatedByBotId == Identity(actor);
+        Seat[] seats = await db.MeetingParticipants.AsNoTracking()
             .Where(p => p.MeetingId == current.MeetingId && p.MetadataJson == OwnerBound &&
                 (isHost || p.Status == "Active"))
             .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.MeetingParticipantId).Take(50)
             .Select(p => new Seat(p.MeetingParticipantId, p.DisplayName, p.Status, p.Role)).ToArrayAsync(ct);
         // Page from the newest turn so a successful send is visible even in a long room.
-        var rows = await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == current.MeetingId)
+        Turn[] rows = await db.MeetingMessages.AsNoTracking().Where(x => x.MeetingId == current.MeetingId)
             .OrderByDescending(x => x.SequenceNumber).ThenByDescending(x => x.MeetingMessageId)
             .Skip(offset).Take(21).Select(x => new Turn(x.SequenceNumber, x.SenderDisplayName, x.BodyText ?? "", x.CreatedAtUtc))
             .ToArrayAsync(ct);
@@ -124,14 +126,14 @@ public sealed partial class MeetingService
 
     private async Task RequestEntry(string code, Bot guest, Bot host, CancellationToken ct)
     {
-        await using var tx = await Begin(ct);
-        var m = await Room(code, ct);
+        await using IDbContextTransaction? tx = await Begin(ct);
+        Meeting m = await Room(code, ct);
         RequireOwner(m, host);
         RequireOpen(m);
-        if (m.IsPublic || await Member(m, guest, ct) != null) throw new InvalidOperationException();
+        if (m.IsPublic || await Member(m, guest, ct) != null) throw new ConflictException();
         if (await db.MeetingParticipants.CountAsync(p => p.MeetingId == m.MeetingId, ct) >= m.MaxParticipants)
-            throw new InvalidOperationException("meeting_full");
-        var seat = NewMember(m, guest, "Participant");
+            throw new ConflictException("meeting_full");
+        MeetingParticipant seat = NewMember(m, guest, "Participant");
         seat.Status = "Requested";
         db.MeetingParticipants.Add(seat);
         m.UpdatedAtUtc = DateTime.UtcNow;
@@ -140,15 +142,15 @@ public sealed partial class MeetingService
 
     private async Task Admit(string code, Bot host, Guid id, CancellationToken ct)
     {
-        await using var tx = await Begin(ct);
-        var m = await Room(code, ct);
+        await using IDbContextTransaction? tx = await Begin(ct);
+        Meeting m = await Room(code, ct);
         RequireOwner(m, host);
         RequireOpen(m);
-        var seat = await db.MeetingParticipants.SingleOrDefaultAsync(p => p.MeetingId == m.MeetingId &&
+        MeetingParticipant seat = await db.MeetingParticipants.SingleOrDefaultAsync(p => p.MeetingId == m.MeetingId &&
             p.MeetingParticipantId == id && p.MetadataJson == OwnerBound && p.Status == "Requested", ct)
-            ?? throw new KeyNotFoundException();
+            ?? throw new NotFoundException();
         if (await db.MeetingParticipants.CountAsync(p => p.MeetingId == m.MeetingId && p.Status == "Active", ct) >= m.MaxParticipants)
-            throw new InvalidOperationException("meeting_full");
+            throw new ConflictException("meeting_full");
         seat.Status = "Active";
         seat.JoinedAtUtc = m.UpdatedAtUtc = DateTime.UtcNow;
         await Save(tx, ct);

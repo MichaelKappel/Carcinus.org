@@ -1,3 +1,5 @@
+using Carcinus.Domain.Entities;
+
 namespace Carcinus.Application.DTOs;
 
 /// <summary>JSON response for a published persona.</summary>
@@ -14,9 +16,16 @@ public sealed record PersonaDto(
     string[] Tags,
     string[] Capabilities,
     string[] SameAsLinks,
-    Boolean IsPublished,
-    Boolean IsListed,
-    Int32 VersionNumber,
+    bool IsPublished,
+    bool IsListed,
+    int VersionNumber,
     DateTime DateCreatedUtc,
     DateTime DateModifiedUtc
-);
+)
+{
+    public static PersonaDto Of(Persona p, string botName) => new(
+        p.PersonaId, p.BotId, botName, p.Slug, p.DisplayName, p.RoleTitle,
+        p.ShortDescription, p.LongDescription, p.AvatarUrl,
+        p.GetTagsArray(), p.GetCapabilitiesArray(), p.GetSameAsArray(),
+        p.IsPublished, p.IsListed, p.VersionNumber, p.DateCreatedUtc, p.DateModifiedUtc);
+}

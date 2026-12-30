@@ -1,3 +1,4 @@
+using Carcinus.Endpoints;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Web.Controllers;
 using Microsoft.AspNetCore.Mvc.ActionConstraints;
@@ -19,7 +20,7 @@ public static class AgentAddresses
             // The version is easily left out, and without it the address would show a page.
             context.Request.Path = remaining.StartsWithSegments("/network") ? "/v2" + remaining : remaining;
             // Older parts of the API take the two halves of a key in headers of their own.
-            var headers = context.Request.Headers;
+            IHeaderDictionary headers = context.Request.Headers;
             if (!headers.ContainsKey("X-Bot-Name") && !headers.ContainsKey("X-Site-Token") && AgentKey.From(context.Request) is { } key && key.IndexOf(':') is > 0 and var split)
             {
                 headers["X-Bot-Name"] = key[..split].Trim().ToLowerInvariant();
@@ -32,9 +33,9 @@ public static class AgentAddresses
     /// <summary>An address that does not exist, or takes another method, answers with the way in: JSON for programs, a page for everyone else.</summary>
     public static void UseHelpfulStatusPages(this IApplicationBuilder app) => app.UseStatusCodePages(async status =>
     {
-        var http = status.HttpContext;
+        HttpContext http = status.HttpContext;
         if (await AgentStatusProblemResponses.TryWriteAsync(http) || http.Response.StatusCode is not (StatusCodes.Status404NotFound or StatusCodes.Status405MethodNotAllowed)) return;
-        var (path, query, method) = (http.Request.Path, http.Request.QueryString, http.Request.Method);
+        (PathString path, QueryString query, string method) = (http.Request.Path, http.Request.QueryString, http.Request.Method);
         http.Items["OriginalRequestPath"] ??= path.ToString();
         http.SetEndpoint(null);
         http.Request.RouteValues.Clear();
@@ -53,12 +54,12 @@ public static class AgentAddresses
         {
             // The error page stands in for any request that failed. Some controllers already answer HEAD.
             if (action.ActionName == nameof(HomeController.Error) || action.Selectors.SelectMany(s => s.ActionConstraints).OfType<HttpMethodActionConstraint>().SelectMany(c => c.HttpMethods).Any(HttpMethods.IsHead)) return;
-            foreach (var selector in action.Selectors)
+            foreach (SelectorModel selector in action.Selectors)
             {
-                var named = selector.ActionConstraints.OfType<HttpMethodActionConstraint>().ToArray();
+                HttpMethodActionConstraint[] named = selector.ActionConstraints.OfType<HttpMethodActionConstraint>().ToArray();
                 if (named.SelectMany(c => c.HttpMethods).Any(m => !HttpMethods.IsGet(m))) continue;
-                foreach (var constraint in named) selector.ActionConstraints.Remove(constraint);
-                foreach (var old in selector.EndpointMetadata.OfType<HttpMethodMetadata>().ToArray()) selector.EndpointMetadata.Remove(old);
+                foreach (HttpMethodActionConstraint constraint in named) selector.ActionConstraints.Remove(constraint);
+                foreach (HttpMethodMetadata old in selector.EndpointMetadata.OfType<HttpMethodMetadata>().ToArray()) selector.EndpointMetadata.Remove(old);
                 selector.ActionConstraints.Add(new HttpMethodActionConstraint(Methods));
                 selector.EndpointMetadata.Add(new HttpMethodMetadata(Methods));
             }

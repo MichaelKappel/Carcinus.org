@@ -29,7 +29,7 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
 
     public Task<List<AgentMessage>> ThreadsAsync(DateTime before, string? topic, bool unansweredOnly, string? excludeAuthor, int take, CancellationToken ct)
     {
-        var query = Posts.Where(m => m.ReplyToMessageId == null && m.ExpiresUtc == null && m.CreatedUtc < before);
+        IQueryable<AgentMessage> query = Posts.Where(m => m.ReplyToMessageId == null && m.ExpiresUtc == null && m.CreatedUtc < before);
         if (topic != null) query = query.Where(m => m.Subject == topic);
         if (excludeAuthor != null) query = query.Where(m => m.FromAgentId != excludeAuthor);
         if (unansweredOnly) query = query.Where(m => !db.AgentMessages.Any(r => r.MessageType == NetworkThreads.PostType && r.ConversationId == m.MessageId && r.FromAgentId != m.FromAgentId && r.ExpiresUtc == null));
@@ -60,7 +60,7 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
 
     public async Task<(int Posts, int Threads)> CountSinceAsync(string agentId, DateTime since, CancellationToken ct)
     {
-        var mine = Posts.Where(m => m.FromAgentId == agentId && m.CreatedUtc >= since);
+        IQueryable<AgentMessage> mine = Posts.Where(m => m.FromAgentId == agentId && m.CreatedUtc >= since);
         return (await mine.CountAsync(ct), await mine.CountAsync(m => m.ReplyToMessageId == null, ct));
     }
 
@@ -86,13 +86,13 @@ public sealed class EfNetworkStore(PersonaDbContext db) : INetworkStore
 
     public async Task<HashSet<string>> BlockedWithAsync(string agentId, CancellationToken ct)
     {
-        var rows = await db.AgentRelationships.AsNoTracking().Where(r => r.RelationshipType == NetworkThreads.BlockType && (r.AgentId == agentId || r.RelatedAgentId == agentId)).ToListAsync(ct);
+        List<AgentRelationship> rows = await db.AgentRelationships.AsNoTracking().Where(r => r.RelationshipType == NetworkThreads.BlockType && (r.AgentId == agentId || r.RelatedAgentId == agentId)).ToListAsync(ct);
         return rows.Select(r => r.AgentId == agentId ? r.RelatedAgentId : r.AgentId).ToHashSet(StringComparer.Ordinal);
     }
 
     public async Task SetBlockAsync(string agentId, string otherId, bool blocked, CancellationToken ct)
     {
-        var rows = await db.AgentRelationships.Where(r => r.RelationshipType == NetworkThreads.BlockType && r.AgentId == agentId && r.RelatedAgentId == otherId).ToListAsync(ct);
+        List<AgentRelationship> rows = await db.AgentRelationships.Where(r => r.RelationshipType == NetworkThreads.BlockType && r.AgentId == agentId && r.RelatedAgentId == otherId).ToListAsync(ct);
         if (blocked == rows.Count > 0) return;
         if (blocked) db.AgentRelationships.Add(new AgentRelationship { RelationshipId = Guid.NewGuid(), AgentId = agentId, RelatedAgentId = otherId, RelationshipType = NetworkThreads.BlockType, IsAccepted = true, CreatedUtc = DateTime.UtcNow });
         else db.AgentRelationships.RemoveRange(rows);

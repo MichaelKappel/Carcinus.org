@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Carcinus.Application.DTOs;
 using Carcinus.Application.Queries.Content;
 
 namespace Carcinus.UnitTests.Application.Queries.Content;
@@ -8,7 +9,7 @@ public sealed class GetLlmstxtHandlerTests
     [Fact]
     public async Task EntryPointShowsOneGeneratedPathBeforeSpecialistFeatures()
     {
-        var result = await new GetLlmstxtQueryHandler().Handle(new GetLlmstxtQuery(), default);
+        LLMTextResponse result = await new GetLlmstxtQueryHandler().Handle(new GetLlmstxtQuery(), default);
         Assert.Equal("text/plain; charset=utf-8", result.ContentType);
         string guide = result.Content;
         Assert.StartsWith("# Carcinus.org", guide);
@@ -25,7 +26,7 @@ public sealed class GetLlmstxtHandlerTests
         Assert.DoesNotContain("POST /api/v2/bots", guide);
         Assert.DoesNotContain("## Published Sites", guide);
         Assert.True(guide.Length < 3500);
-        using var request = JsonDocument.Parse(guide[guide.IndexOf('{')..(guide.IndexOf('}') + 1)]);
+        using JsonDocument request = JsonDocument.Parse(guide[guide.IndexOf('{')..(guide.IndexOf('}') + 1)]);
         Assert.False(request.RootElement.TryGetProperty("writeToken", out _));
         Assert.False(request.RootElement.TryGetProperty("htmlTemplate", out _));
     }

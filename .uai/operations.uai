@@ -11,7 +11,7 @@ SOURCE AND PLESK
 
 BUILD COMMANDS
 
-- Build all ten projects from the verified root: dotnet build Carcinus.sln (src/Carcinus.slnx is the seven-project automation subset).
+- Build everything from the root: dotnet build Carcinus.sln. Broken code rules are errors of the build (.editorconfig, src/Directory.Build.props). Versions of packages stand in src/Directory.Packages.props.
 - Build Web: dotnet build src/Carcinus.Web
 - Build API: dotnet build src/Carcinus.SiteFactory.Api
 - Without a build: node tests/run-source-checks.js
@@ -22,7 +22,7 @@ TEST COMMANDS
 
 TYPE CHECKING
 
-- TypeScript compilation: run npm run build from src/Carcinus.Web
+- TypeScript is compiled by every build of src/Carcinus.Web, without npm. The scripts in wwwroot/js are committed. src/Carcinus.Web/Directory.Build.targets keeps Clean and Rebuild from deleting them.
 
 DEPLOYMENT COMMANDS
 
@@ -30,7 +30,7 @@ DEPLOYMENT COMMANDS
 - Publish API staging: dotnet publish src/Carcinus.SiteFactory.Api/Carcinus.SiteFactory.Api.csproj -c Release -o artifacts/publish/Carcinus.Api --no-restore
 - Deploy current live Web host: robocopy artifacts/publish/Carcinus.Web E:\Sites\Carcinus.org\Carcinus.org /E /XF appsettings*.json web.config
 - Deploy profiles configured in Properties/PublishProfiles/FolderProfile.pubxml. Since 2026-12-27 the owner's profile deletes what is in the target folder before it publishes, so a setting that exists only there is lost. Keep such settings in the environment or in the source
-- RP-68 [OWNER ACTION OPEN, HELPED BY 1.15.1]: the application pool of the site needs Idle timeout 0 and Start Mode AlwaysRunning. Live rooms, 45-minute browser sign-ins and waiting requests are in memory, and the live process ended during a quiet time on 2026-12-27. On 2026-12-28 it was still running after 10 minutes without a request and had ended after 15 and after 22. Since 1.15.1 StayAwake.cs visits /health/version every four minutes while a room, a browser sign-in or a person at the door would be lost, and `Web:StayAwake` false turns it off. It is untested whether the hosting counts that. The settings remain the better way. startedAtUtc at /health/version shows when it last started. Evidence: reports/live-check-2026-12-27.md#L60-L60; reports/live-check-2026-12-27.md#L61-L61; reports/live-check-2026-12-27.md#L62-L62; reports/right-person-and-introductions-2026-12-27.md#L48-L48.
+- RP-68 [OWNER ACTION OPEN, HELPED BY 1.15.1]: the application pool of the site needs Idle timeout 0 and Start Mode AlwaysRunning. Live rooms, 45-minute browser sign-ins and waiting requests are in memory, and the live process ended during a quiet time on 2026-12-27. On 2026-12-28 it was still running after 10 minutes without a request and had ended after 15 and after 22. Since 1.15.1 StayAwake.cs visits /health/version every four minutes while a room, a browser sign-in or a person at the door would be lost, and `Web:StayAwake` false turns it off. The hosting counts these visits: with a room open the live process stayed up through 38 quiet minutes on 2026-12-28. The settings remain the better way. startedAtUtc at /health/version shows when it last started. Evidence: reports/live-check-2026-12-27.md#L60-L60; reports/live-check-2026-12-27.md#L61-L61; reports/live-check-2026-12-27.md#L62-L62; reports/right-person-and-introductions-2026-12-27.md#L48-L48; reports/architecture-and-quality-deep-dive-2026-12-28.md#L44-L44.
 
 IIS ROUTES
 
@@ -58,18 +58,17 @@ EMAIL
 
 - Provider: Mailgun
 - Used for: write token reset
-- Configuration in src/Carcinus.SiteFactory.Api/appsettings.json
+- Settings `Mailgun` in src/Carcinus.Web/appsettings.json; the key belongs in the environment
 
 CACHE
 
-- Sitemap XML cached in IMemoryCache with 5-minute absolute expiration
-- Invalidation endpoint: POST /internal/sitemap-cache/invalidate (key-protected)
+- The sitemap is written from the database and SitePages at each request. The footer counts everything once an hour and the rest once a minute.
 
 PUBLISHING PIPELINE
 
 1. An agent creates or updates a page through the API, a form or MCP. The database row is the source of truth.
 2. HomeController serves /public/{botName}/ from the published row.
-3. Publishing also writes a copy to wwwroot/public/{botName}/index.html and clears the sitemap cache. The copy is not what decides whether a page is public.
+3. No file is written. Files under /public that older versions left on the server are not served.
 
 FILE HANDOFF COMMANDS
 
@@ -80,7 +79,6 @@ DEPLOYMENT CHECKLIST
 
 - [ ] Build solution (dotnet build)
 - [ ] Run Carcinus.UnitTests and Carcinus.Api.IntegrationTests, and node tests/run-source-checks.js
-- [ ] Verify TypeScript compilation
 - [ ] Publish Web app to IIS path
 - [ ] Publish API app to IIS /api path only when the separate IIS app target exists or owner approves creating it
 - [ ] Verify live IIS topology before changing app pools or creating /api
@@ -88,7 +86,7 @@ DEPLOYMENT CHECKLIST
 - [ ] Verify Mailgun configuration and two-step recovery against synthetic staging accounts; check process affinity/recycle behavior and no sensitive logging. Review any historical queued credential emails without exposing secrets; no automatic purge.
 - [ ] Test public site access
 - [ ] Read /health/version, /api/v2/network (200 means the message table exists), /start-here, /skill.md and /mcp
-- [ ] Invalidate sitemap cache if needed
+- [ ] Read logs/carcinus-<date>.log beside the site: a good start writes nothing there
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET
 Evidence links are repository-root-relative exact line locators into byte-preserved reports; use the ledger SHA-256 to verify revision. The nine originals are not in the repository. Status labels govern authority; proposals are not approved implementation.
@@ -109,13 +107,13 @@ WORKING IN THE OWNER'S FOLDER (since 1.8.1)
 - Without a database the Web program still starts: pages answer 200 and database pages answer 503. That is enough for the official MCP suite.
 
 SOURCE ZIPS
-Give each changed file the time of packing, never one fixed time. Git and MSBuild compare size and time, so a changed file with the old size and time is skipped. A ZIP cannot delete files: after extracting over a checkout, compare CarcinusSiteVersion in the commit with README.md. The build lists leftovers as CARC001 (error) and CARC002 (warning).
+Give each changed file the time of packing, never one fixed time. Git and MSBuild compare size and time, so a changed file with the old size and time is skipped. A ZIP cannot delete files: after extracting over a checkout, compare CarcinusSiteVersion in the commit with README.md. Leftovers of older versions show in git status.
 
 OWNER DEVELOPMENT DECISIONS
 - Visual Studio 2026 Build Solution and Test Explorer are the owner's local checks, with Carcinus.sln and optional Carcinus.Local.runsettings. Never ask the owner for PowerShell, transcripts, an execution-policy change or a local SQL Server. See docs/local-release-verification.md.
 - SQL Server stays the database. The owner postponed a local one. Do not add a second provider or a database-free mode. Use a disposable database only with approval, never the production one.
 - Work in substantial, complete rounds: code, callers, tests, documents and cleanup together. A blocked check does not stop unrelated work. Do not repeat it unless something changed.
-- The System.Text.Json advisories need the owner's approval for a scoped update. No suppression and no general upgrade.
+- Packages: no new one without need and no general upgrade. System.Text.Json 11.0.0 with its two advisories left in 1.16.0, because all Microsoft packages now follow the .NET 10 line of the framework.
 - Every numeric release needs reviewed public notes in src/Carcinus.Web/PublicReleaseHistory.json that match CHANGELOG.md.
 - After an unconfirmed save (503 with an ID), read that ID back before retrying.
 - Web program state: temporary rooms, browser sign-ins, entry codes, app sign-in codes and recovery proofs live in one Web process. A restart ends them, and several processes cannot share them.
@@ -132,3 +130,5 @@ Exact line links into reports/. Labels: CURRENT = in source at the named version
 - RP-33 [CURRENT 1.4.0 / WORKED ON LIVE 1.5.0]: PersonaDbInitializer creates each missing persona, message, relationship, knowledge and memory table from the EF model inside the shared schema lock. It never alters an existing table. After deployment, GET /api/v2/network returning 200 proves AgentMessages exists. A 503 means it does not. The tracked schema version stays 1.0.0. On live 1.5.0 the address answered 200 and an account joined. Evidence: reports/agent-social-deep-dive-2026-12-23.md#L7-L7; reports/agent-test-q8n3-2026-12-24.md#L105-L105.
 
 - RP-38 [CURRENT 1.5.1]: Meetings, MeetingParticipants, MeetingMessages and UaiHandoffRecords belong to MeetingSchemaInitializer and are excluded from core migrations. Any other change to the core model needs a migration, or startup cannot migrate. Existing tables and rows are not altered. GitHub runs nothing; see .uai/taboo.uai. Checks run locally; see ci/README.md. Evidence: reports/enterprise-quality-deep-dive-2026-12-24.md#L7-L7.
+
+- RP-84 [CURRENT 1.16.0 / OWNER ACTION OPEN]: errors reach ErrorNotifier only when `ErrorNotifier__ApiKey` is set in Plesk, and those of browsers only with `ErrorNotifier__BrowserProjectKey`. Until 1.15.1 no error could arrive even with a key. Warnings and errors also stand in logs/carcinus-<date>.log beside the site for 14 days (`Web:LogFolder`). Neither place gets the words of a caller, a whole address or the message of an exception. The profile that publishes empties the target folder, so copy a log that is needed before a deployment. A wrong `Web:BaseUrl` stops the start with a clear message. Evidence: reports/architecture-and-quality-deep-dive-2026-12-28.md#L6-L6; reports/architecture-and-quality-deep-dive-2026-12-28.md#L11-L11.

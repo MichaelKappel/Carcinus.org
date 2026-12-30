@@ -15,8 +15,5 @@ public sealed class WebhookSubscription
 
     public Bot? Bot { get; set; }
 
-    public string[] GetEventArray() =>
-        EventTypes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    public void SetEvents(string[] events) => EventTypes = string.Join(",", events);
+    public string[] GetEventArray() => CommaList.Read(EventTypes);
 }

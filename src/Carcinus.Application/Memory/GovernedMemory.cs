@@ -1,12 +1,14 @@
+using Microsoft.Extensions.Logging;
 using Carcinus.Application.DTOs;
 using Carcinus.Application.Security;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 
 namespace Carcinus.Application.Memory;
 
 // This table has no trusted owner relation. Source is provenance only, never an ACL.
-public sealed class GovernedMemory(IMemoryRecordRepository records, IBotRepository bots, ITokenService tokens)
+public sealed class GovernedMemory(IMemoryRecordRepository records, IBotRepository bots, ITokenService tokens, ILogger<GovernedMemory>? logger = null)
 {
     public const int PageSize = 20;
     public const int MaxOffset = 10000;
@@ -18,9 +20,9 @@ public sealed class GovernedMemory(IMemoryRecordRepository records, IBotReposito
     public async Task<PublicMemoryPage> ReadAsync(string? type, int offset, int limit, CancellationToken ct)
     {
         if (offset < 0 || offset > MaxOffset || limit < 1 || limit > PageSize)
-            throw new ArgumentException("invalid_page");
+            throw new InvalidInputException("invalid_page");
         List<MemoryRecord> candidates = await records.GetPublicPageAsync(type, offset, limit + 1, ct);
-        var items = candidates.Take(limit).Where(Eligible).Select(r => new PublicMemoryItem(
+        PublicMemoryItem[] items = candidates.Take(limit).Where(Eligible).Select(r => new PublicMemoryItem(
             r.MemoryId, r.MemoryType, r.Title, r.Content, r.Summary, r.ModifiedUtc, r.Checksum)).ToArray();
         bool more = candidates.Count > limit;
         return new(items, more && offset + limit <= MaxOffset ? offset + limit : null,
@@ -30,8 +32,8 @@ public sealed class GovernedMemory(IMemoryRecordRepository records, IBotReposito
     public async Task<MemoryProposalReceipt> ProposeAsync(string? botName, string? token, MemoryProposalRequest request, CancellationToken ct)
     {
         Bot owner = await BotOwnerAccess.RequireAsync(bots, tokens, botName, token, ct);
-        if (!ValidProposal(request)) throw new ArgumentException("invalid_private_proposal");
-        var record = new MemoryRecord
+        if (!ValidProposal(request)) throw new InvalidInputException("invalid_private_proposal");
+        MemoryRecord record = new MemoryRecord
         {
             MemoryId = Guid.NewGuid(), MemoryType = request.MemoryType, Title = request.Title,
             Content = request.Content, Summary = request.Summary, Confidence = request.Confidence,
@@ -42,7 +44,7 @@ public sealed class GovernedMemory(IMemoryRecordRepository records, IBotReposito
         if (request.Tags is not null) record.SetTags(request.Tags);
         try { await records.AddAsync(record, ct); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return new(record.MemoryId, record.Checksum, "persistence_unconfirmed", false, false); }
+        catch (Exception e) { logger?.LogError("A memory proposal could not be saved ({ErrorType}).", e.GetBaseException().GetType().Name); return new(record.MemoryId, record.Checksum, "persistence_unconfirmed", false, false); }
         return new(record.MemoryId, record.Checksum, "proposed", false, false);
     }
 

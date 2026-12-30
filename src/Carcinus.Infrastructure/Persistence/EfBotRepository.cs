@@ -16,6 +16,9 @@ internal sealed class EfBotRepository : IBotRepository
     public async Task<Bot?> GetByIdAsync(Guid botId, CancellationToken ct = default) =>
         await _db.Bots.FindAsync([botId], ct);
 
+    public Task<Dictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> botIds, CancellationToken ct = default) =>
+        _db.Bots.AsNoTracking().Where(b => botIds.Contains(b.BotId)).ToDictionaryAsync(b => b.BotId, b => b.BotName, ct);
+
     public async Task<bool> ExistsAsync(string botName, CancellationToken ct = default) =>
         await _db.Bots.AnyAsync(b => b.BotName == botName, ct);
 
@@ -25,16 +28,10 @@ internal sealed class EfBotRepository : IBotRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task UpdateAsync(Bot bot, CancellationToken ct = default)
-    {
-        _db.Bots.Update(bot);
-        await _db.SaveChangesAsync(ct);
-    }
-
     public async Task<bool> TryRotateTokenAsync(Bot expected, string hash, string salt, DateTime updatedUtc, CancellationToken ct = default)
     {
         // SQL Server defaults may compare case-insensitively. Credential state must match exactly.
-        var count = await _db.Bots.Where(b => b.BotId == expected.BotId &&
+        int count = await _db.Bots.Where(b => b.BotId == expected.BotId &&
             EF.Functions.Collate(b.WriteTokenHash, "Latin1_General_100_BIN2") == expected.WriteTokenHash &&
             EF.Functions.Collate(b.WriteTokenSalt, "Latin1_General_100_BIN2") == expected.WriteTokenSalt &&
             EF.Functions.Collate(b.ContactEmail!, "Latin1_General_100_BIN2") == expected.ContactEmail)
@@ -43,11 +40,5 @@ internal sealed class EfBotRepository : IBotRepository
                 .SetProperty(b => b.WriteTokenSalt, salt)
                 .SetProperty(b => b.UpdatedUtc, updatedUtc), ct);
         return count == 1;
-    }
-
-    public async Task DeleteAsync(Bot bot, CancellationToken ct = default)
-    {
-        _db.Bots.Remove(bot);
-        await _db.SaveChangesAsync(ct);
     }
 }

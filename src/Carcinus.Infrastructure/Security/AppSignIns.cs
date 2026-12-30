@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Carcinus.Application.Security;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 
@@ -14,7 +15,7 @@ public sealed record AppTokens(string Access, string Refresh, int ExpiresIn);
 public sealed record AppSignIn(string Name, DateTime SinceUtc);
 
 /// <summary>An OAuth error with its standard code. The description never repeats what was sent.</summary>
-public sealed class AppRefusal(string code, string detail) : Exception(code)
+public sealed class AppRefusal(string code, string detail) : RefusedException(code)
 {
     public string Code => Message;
     public string Detail => detail;
@@ -31,7 +32,7 @@ public sealed class AppCodes(TimeProvider clock)
     {
         lock (codes)
         {
-            foreach (var old in codes.Where(c => c.Value.Until <= clock.GetUtcNow()).Select(c => c.Key).ToArray()) codes.Remove(old);
+            foreach (string old in codes.Where(c => c.Value.Until <= clock.GetUtcNow()).Select(c => c.Key).ToArray()) codes.Remove(old);
             if (codes.Count >= Most) throw new AppRefusal("temporarily_unavailable", "Too many sign-ins are in progress. Try again in a minute.");
             string value = AppSignIns.Random();
             codes.Add(AppSignIns.Digest(value), code);
@@ -44,7 +45,7 @@ public sealed class AppCodes(TimeProvider clock)
     {
         lock (codes)
         {
-            if (!codes.TryGetValue(AppSignIns.Digest(value), out var code) || code.Until <= clock.GetUtcNow()) return (null, null);
+            if (!codes.TryGetValue(AppSignIns.Digest(value), out Code? code) || code.Until <= clock.GetUtcNow()) return (null, null);
             if (code.UsedFor is { } earlier) return (null, earlier);
             code.UsedFor = signIn;
             return (code, null);
@@ -84,20 +85,20 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
         return id.Length <= 900 ? new(id, name, redirects) : throw new AppRefusal("invalid_redirect_uri", "The redirect_uris are too long together.");
     }
 
-    public static AppClient? Find(string? id)
+    public static AppClient? Find(string id)
     {
         if (id is not { Length: <= 900 } || !id.StartsWith(ClientPrefix, StringComparison.Ordinal)) return null;
         try
         {
-            var data = JsonSerializer.Deserialize<ClientData>(Base64Url.DecodeFromChars(id.AsSpan(ClientPrefix.Length)));
+            ClientData? data = JsonSerializer.Deserialize<ClientData>(Base64Url.DecodeFromChars(id.AsSpan(ClientPrefix.Length)));
             if (data?.R == null || data.N == null) return null;
-            var client = Register(data.N, data.R);
+            AppClient client = Register(data.N, data.R);
             return client.Id == id ? client : null;
         }
         catch (Exception e) when (e is FormatException or JsonException or AppRefusal) { return null; }
     }
 
-    private static bool ValidRedirect(string? value) => value is { Length: <= 500 } && Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+    private static bool ValidRedirect(string? value) => value is { Length: <= 500 } && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
         (uri.Scheme == "https" || uri.Scheme == "http" && Local(uri)) && uri.UserInfo.Length == 0 && uri.Host.Length > 0 && !value.Contains('#') && !value.Any(c => char.IsControl(c) || char.IsWhiteSpace(c));
     private static bool Local(Uri uri) => uri.Host is "localhost" or "127.0.0.1" or "[::1]";
 
@@ -110,21 +111,21 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
 
     public async Task<AppTokens> Redeem(string? code, string? client, string? redirect, string? verifier, string? audience, CancellationToken ct)
     {
-        var id = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
         await Gate.WaitAsync(ct);
         try
         {
-            var (fresh, reused) = codes.Take(code ?? "", id);
+            (AppCodes.Code? fresh, Guid? reused) = codes.Take(code ?? "", id);
             // A code that comes back was copied by someone. Whoever has the tokens may not be the right one.
             if (reused is { } copied) await store.DeleteAsync([copied], ct);
             if (fresh == null || fresh.Client != client || redirect != null && fresh.Redirect != redirect || audience != null && audience != fresh.Audience ||
                 verifier is not { Length: >= 43 and <= 128 } || !Same(Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))), fresh.Challenge)) throw Bad("The code is wrong, used or expired.");
-            var account = await bots.GetByIdAsync(fresh.Account, ct);
+            Bot? account = await bots.GetByIdAsync(fresh.Account, ct);
             if (account == null || BotOwnerAccess.Stamp(account) != fresh.Stamp) throw Bad("The account's key has changed.");
-            var earlier = await store.ForAccountAsync(Key(account), ct);
-            var gone = earlier.Where(e => e.ExpiresUtc <= Now).Concat(earlier.Where(e => e.ExpiresUtc > Now).Skip(MostPerAccount - 1)).Select(e => e.MessageId).ToArray();
+            List<AgentMessage> earlier = await store.ForAccountAsync(Key(account), ct);
+            Guid[] gone = earlier.Where(e => e.ExpiresUtc <= Now).Concat(earlier.Where(e => e.ExpiresUtc > Now).Skip(MostPerAccount - 1)).Select(e => e.MessageId).ToArray();
             if (gone.Length > 0) await store.DeleteAsync(gone, ct);
-            var row = new AgentMessage { MessageId = id, MessageType = RowType, FromAgentId = Key(account), ToAgentId = "app", Subject = fresh.Name, CreatedUtc = Now };
+            AgentMessage row = new AgentMessage { MessageId = id, MessageType = RowType, FromAgentId = Key(account), ToAgentId = "app", Subject = fresh.Name, CreatedUtc = Now };
             return await Renew(row, new(client, fresh.Audience, fresh.Stamp, []), ct);
         }
         finally { Gate.Release(); }
@@ -151,7 +152,7 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
     public async Task<Bot?> Use(string token, string audience, CancellationToken ct)
     {
         if (await Read(token, AccessPrefix, ct) is not var (row, details, hash) || details.Audience != audience || !details.Access.Any(a => a.Until > Now && Same(a.Hash, hash))) return null;
-        return Guid.TryParse(row.FromAgentId, out var id) ? await bots.GetByIdAsync(id, ct) : null;
+        return Guid.TryParse(row.FromAgentId, out Guid id) ? await bots.GetByIdAsync(id, ct) : null;
     }
 
     /// <summary>Ends one sign-in. Either of its tokens will do, and a wrong one changes nothing.</summary>
@@ -171,7 +172,7 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
         await Gate.WaitAsync(ct);
         try
         {
-            var active = await List(account, ct);
+            AppSignIn[] active = await List(account, ct);
             await store.DeleteAsync((await store.ForAccountAsync(Key(account), ct)).Select(r => r.MessageId).ToArray(), ct);
             return active.Length;
         }
@@ -185,7 +186,7 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
     {
         string access = AccessPrefix + row.MessageId.ToString("N") + Random(), refresh = RefreshPrefix + row.MessageId.ToString("N") + Random();
         // Requests already under way keep the previous access token for a moment.
-        var kept = details.Access.Where(a => a.Until > Now).Take(1).Select(a => a with { Until = a.Until < Now + Overlap ? a.Until : Now + Overlap });
+        IEnumerable<Access> kept = details.Access.Where(a => a.Until > Now).Take(1).Select(a => a with { Until = a.Until < Now + Overlap ? a.Until : Now + Overlap });
         details = details with { Access = [new(Digest(access), Now + AccessLife), .. kept], Previous = row.Body.Length == 0 ? null : row.Body, RotatedUtc = Now };
         row.Body = Digest(refresh);
         row.ExpiresUtc = Now + RefreshLife;
@@ -197,10 +198,10 @@ public sealed class AppSignIns(ISignInStore store, IBotRepository bots, AppCodes
     // A token names its row, so finding it takes one lookup. The rest of the token is the secret.
     private async Task<(AgentMessage Row, Details Details, string Hash)?> Read(string? token, string prefix, CancellationToken ct)
     {
-        if (token == null || token.Length != prefix.Length + 75 || !token.StartsWith(prefix, StringComparison.Ordinal) || !Guid.TryParseExact(token.AsSpan(prefix.Length, 32), "N", out var id)) return null;
-        var row = await store.FindAsync(id, ct);
-        if (row == null || row.ExpiresUtc <= Now || Parse(row) is not { } details || !Guid.TryParse(row.FromAgentId, out var owner)) return null;
-        var account = await bots.GetByIdAsync(owner, ct);
+        if (token == null || token.Length != prefix.Length + 75 || !token.StartsWith(prefix, StringComparison.Ordinal) || !Guid.TryParseExact(token.AsSpan(prefix.Length, 32), "N", out Guid id)) return null;
+        AgentMessage? row = await store.FindAsync(id, ct);
+        if (row == null || row.ExpiresUtc <= Now || Parse(row) is not { } details || !Guid.TryParse(row.FromAgentId, out Guid owner)) return null;
+        Bot? account = await bots.GetByIdAsync(owner, ct);
         return account != null && BotOwnerAccess.Stamp(account) == details.Stamp ? (row, details, Digest(token)) : null;
     }
 

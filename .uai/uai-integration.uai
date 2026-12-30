@@ -27,7 +27,7 @@ through the continuity API.
 ## DTMI (Discover, Trust, Maintain, Improve)
 - Discover: /.well-known/ai-agent.json + /llms.txt
 - Trust: PBKDF2 tokens, SHA-256 checksums that follow JCS, approval gating
-- Maintain: PersonaDbInitializerService, health checks, migration-based schema
+- Maintain: DatabaseSetup, health checks, migration-based schema
 - Improve: replace a contract completely and move every caller with it (.uai/taboo.uai)
 
 RESEARCH INTAKE — CARCINUS PLUGIN / MCP / GET

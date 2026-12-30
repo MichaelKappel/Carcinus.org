@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 
 namespace Carcinus.UnitTests.PublicRead;
@@ -8,13 +10,13 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task Directory_serves_profile_and_readbacks_before_enhancement()
     {
         const string slug = "directory-test";
-        var token = await Create(slug);
-        var html = await _client.GetStringAsync("/ai-sites");
+        string token = await Create(slug);
+        string html = await _client.GetStringAsync("/ai-sites");
         Assert.DoesNotContain(token, html);
-        var doc = new HtmlParser().ParseDocument(html);
-        var article = Assert.Single(doc.QuerySelectorAll("#siteGrid article"));
+        IHtmlDocument doc = new HtmlParser().ParseDocument(html);
+        IElement article = Assert.Single(doc.QuerySelectorAll("#siteGrid article"));
         Assert.Contains(Purpose, article.TextContent);
-        var links = article.QuerySelectorAll("a").Select(a => a.GetAttribute("href")).ToArray();
+        string?[] links = article.QuerySelectorAll("a").Select(a => a.GetAttribute("href")).ToArray();
         Assert.Equal(3, links.Length);
         Assert.EndsWith($"/public/{slug}/", links[0]);
         Assert.Equal($"/agent-access/site/{slug}", links[1]);
@@ -33,8 +35,8 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task Empty_directory_page_has_recovery_without_scripts()
     {
-        var html = await _client.GetStringAsync("/ai-sites?offset=100");
-        var doc = new HtmlParser().ParseDocument(html);
+        string html = await _client.GetStringAsync("/ai-sites?offset=100");
+        IHtmlDocument doc = new HtmlParser().ParseDocument(html);
         Assert.Empty(doc.QuerySelectorAll("#siteGrid article"));
         Assert.NotNull(doc.QuerySelector("nav[aria-label='Directory pages'] a[href='/ai-sites']"));
         Assert.NotNull(doc.QuerySelector("a[rel=prev][href='/ai-sites?offset=50']"));

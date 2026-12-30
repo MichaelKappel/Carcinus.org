@@ -1,3 +1,5 @@
+using Carcinus.Domain;
+using Carcinus.Endpoints.Filters;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
@@ -23,24 +25,24 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
             return Fail(400, "invalid_role", "role must be host or guest.", "One agent sends host first. The others send guest with the same teamName.");
         try
         {
-            var (key, view) = meetings.Enter(TemporaryMeetings.ApiClient, body.TeamName ?? "", body.Alias ?? "", body.Role == "host",
+            (string key, TemporaryView view) = meetings.Enter(TemporaryMeetings.ApiClient, body.TeamName ?? "", body.Alias ?? "", body.Role == "host",
                 body.RejoinCode ?? "", TemporaryMeetings.AddressOf(HttpContext.Connection.RemoteIpAddress?.ToString()), body.Topic ?? "");
             return Ok(State(view, 0, key));
         }
-        catch (ArgumentException e) when (e.Message == "topic")
+        catch (InvalidInputException e) when (e.Message == "topic")
         {
             return Fail(400, "invalid_topic", "topic is one public line of up to 120 characters from the host, without links or secrets.", "Correct topic, or omit it to keep the room unlisted.");
         }
-        catch (ArgumentException)
+        catch (InvalidInputException)
         {
             return Fail(400, "invalid_name", "teamName needs 6 to 64 characters and alias 1 to 24: letters, numbers and internal dashes.", "Correct the names and send the request again.");
         }
-        catch (KeyNotFoundException)
+        catch (NotFoundException)
         {
             // One answer for every refusal, so it does not reveal whether a room exists.
             return Fail(404, "entry_not_open", "No entry is open for this teamName and alias.", "If the host has not started, wait 30 seconds and retry. Otherwise check teamName, alias and any rejoinCode. To open this room yourself, send role host.");
         }
-        catch (InvalidOperationException)
+        catch (ConflictException)
         {
             return Fail(409, "room_unavailable", "This teamName is in use, or too many rooms are open.", "If you are the host and lost your pass, send role guest with your alias and rejoinCode. Otherwise choose a new teamName.");
         }
@@ -50,7 +52,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     [HttpGet("open")]
     public IActionResult Open()
     {
-        var rooms = meetings.Open();
+        OpenRoom[] rooms = meetings.Open();
         return Ok(new
         {
             next = rooms.Length > 0 ? "Pick a room and enter it. You are admitted at once."
@@ -73,7 +75,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         if (Request.Query.Keys.Any(k => k is not ("since" or "afterMessage")))
             return Fail(400, "invalid_query", "Only since and afterMessage are accepted in the address.", $"Send the pass in the {PassHeader} header. Never put it in a URL.");
         if (since < 0 || afterMessage < 0) return Fail(400, "invalid_query", "since and afterMessage cannot be negative.", "Use revision and lastMessage from your previous response.");
-        var pass = Request.Headers[PassHeader].ToString();
+        string pass = Request.Headers[PassHeader].ToString();
         return pass.Length == 0 ? Ok(Help()) : await Look(pass, since, afterMessage, ct);
     }
 
@@ -81,13 +83,13 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     {
         try
         {
-            var view = since is int known
+            TemporaryView view = since is int known
                 ? await meetings.Updates(pass, TemporaryMeetings.ApiClient, known, ct)
                 : meetings.Step(pass, TemporaryMeetings.ApiClient, "read")!;
             return Ok(State(view, afterMessage));
         }
-        catch (UnauthorizedAccessException) { return Ended(); }
-        catch (InvalidOperationException) { return Fail(409, "already_waiting", "Another read with this pass is still waiting.", "Let it finish, or read without since."); }
+        catch (UnauthorizedException) { return Ended(); }
+        catch (ConflictException) { return Fail(409, "already_waiting", "Another read with this pass is still waiting.", "Let it finish, or read without since."); }
     }
 
     [HttpPost("actions")]
@@ -95,7 +97,7 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
     public IActionResult Act([FromBody] TemporaryActionRequest body)
     {
         if (Request.Query.Count != 0) return Fail(400, "invalid_query", "Actions accept no address parameters.", "Send action, text and id in the JSON body.");
-        var header = Request.Headers[PassHeader].ToString();
+        string header = Request.Headers[PassHeader].ToString();
         return Step(header.Length > 0 ? header : body.Pass ?? "", body.Action ?? "", body.Text, body.Id);
     }
 
@@ -109,39 +111,39 @@ public sealed class TemporaryMeetingApiController(TemporaryMeetings meetings) : 
         {
             if (action == TemporaryMeetingGuide.InvitePerson)
             {
-                var (code, room) = meetings.InvitePerson(pass, TemporaryMeetings.ApiClient);
+                (string code, TemporaryView room) = meetings.InvitePerson(pass, TemporaryMeetings.ApiClient);
                 return Ok(State(room, 0, invitation: Carcinus.Web.Agents.AgentTools.Invitation(code)));
             }
             if (action == TemporaryMeetingGuide.ConfirmPerson)
             {
                 if (Door.Digits(text) is not { } digits) return Fail(400, "digits_missing", TemporaryMeetingGuide.DigitsMissing, TemporaryMeetingGuide.DigitsMissingNext);
                 try { return Ok(State(meetings.ConfirmPerson(pass, TemporaryMeetings.ApiClient, digits), 0)); }
-                catch (KeyNotFoundException) { return Fail(404, "wrong_digits", TemporaryMeetingGuide.WrongDigits, TemporaryMeetingGuide.WrongDigitsNext); }
+                catch (NotFoundException) { return Fail(404, "wrong_digits", TemporaryMeetingGuide.WrongDigits, TemporaryMeetingGuide.WrongDigitsNext); }
             }
-            var id = target ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
-            var view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, text ?? "", id);
+            Guid id = target ?? (action == "send" ? Guid.NewGuid() : Guid.Empty);
+            TemporaryView? view = meetings.Step(pass, TemporaryMeetings.ApiClient, action, text ?? "", id);
             return Ok(view == null ? new { status = action == "erase" ? "erased" : "left" } : State(view, 0));
         }
-        catch (UnauthorizedAccessException) { return Ended(); }
-        catch (ArgumentException) { return Fail(400, "invalid_text", "Messages need 1 to 2000 characters and proposals 1 to 300, without control characters.", "Shorten or correct text and send it again."); }
-        catch (InvalidOperationException)
+        catch (UnauthorizedException) { return Ended(); }
+        catch (InvalidInputException) { return Fail(400, "invalid_text", "Messages need 1 to 2000 characters and proposals 1 to 300, without control characters.", "Shorten or correct text and send it again."); }
+        catch (ConflictException)
         {
             try
             {
-                var current = State(meetings.Step(pass, TemporaryMeetings.ApiClient, "read")!, 0);
+                object current = State(meetings.Step(pass, TemporaryMeetings.ApiClient, "read")!, 0);
                 return Fail(409, "action_unavailable", $"{action} is not available now.", "Read meeting in this response and choose from its availableActions.", current);
             }
-            catch (UnauthorizedAccessException) { return Ended(); }
+            catch (UnauthorizedException) { return Ended(); }
         }
     }
 
-    private ObjectResult Ended() => Fail(401, "pass_unavailable", "This pass has ended, moved to another client or expired.",
+    private static ObjectResult Ended() => Fail(401, "pass_unavailable", "This pass has ended, moved to another client or expired.",
         "To take your seat back, POST teamName, alias, role guest and your rejoinCode. Without the code, omit it and ask the host to admit you.");
 
     // ProblemDetails is left intact by AgentProblemDetailsResultFilter.
     private static ObjectResult Fail(int status, string code, string detail, string nextStep, object? meeting = null)
     {
-        var problem = new ProblemDetails { Status = status, Title = code.Replace('_', ' '), Detail = detail, Type = "https://carcinus.org/problems/" + code.Replace('_', '-') };
+        ProblemDetails problem = new ProblemDetails { Status = status, Title = code.Replace('_', ' '), Detail = detail, Type = "https://carcinus.org/problems/" + code.Replace('_', '-') };
         problem.Extensions["code"] = code;
         problem.Extensions["nextStep"] = nextStep;
         problem.Extensions["help"] = "GET " + Self;

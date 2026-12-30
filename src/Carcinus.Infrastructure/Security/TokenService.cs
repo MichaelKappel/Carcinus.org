@@ -11,7 +11,7 @@ internal sealed class TokenService : ITokenService
 
     public string GenerateToken(int byteLength = 24)
     {
-        var bytes = RandomNumberGenerator.GetBytes(byteLength);
+        byte[] bytes = RandomNumberGenerator.GetBytes(byteLength);
         return Convert.ToBase64String(bytes)
             .TrimEnd('=')
             .Replace('+', '-')
@@ -20,8 +20,8 @@ internal sealed class TokenService : ITokenService
 
     public (string Hash, string Salt) HashToken(string token)
     {
-        var salt = RandomNumberGenerator.GetBytes(SaltSize);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(
+        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
             token,
             salt,
             Iterations,
@@ -33,9 +33,9 @@ internal sealed class TokenService : ITokenService
 
     public bool ValidateToken(string token, string hash, string salt)
     {
-        var saltBytes = Convert.FromBase64String(salt);
-        var hashBytes = Convert.FromBase64String(hash);
-        var computed = Rfc2898DeriveBytes.Pbkdf2(
+        byte[] saltBytes = Convert.FromBase64String(salt);
+        byte[] hashBytes = Convert.FromBase64String(hash);
+        byte[] computed = Rfc2898DeriveBytes.Pbkdf2(
             token,
             saltBytes,
             Iterations,

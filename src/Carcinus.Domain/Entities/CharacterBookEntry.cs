@@ -14,8 +14,5 @@ public sealed class CharacterBookEntry
     public Boolean Constant { get; set; }
     public string? Extensions { get; set; }
 
-    public String[] GetKeysArray() =>
-        string.IsNullOrWhiteSpace(Keys) ? Array.Empty<string>() : Keys.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    public void SetKeys(String[] keys) => Keys = string.Join(",", keys);
+    public string[] GetKeysArray() => CommaList.Read(Keys);
 }

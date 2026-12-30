@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -178,20 +179,20 @@ internal static class UaiEnvelopeFactory
     // RFC 8785 escapes only quotes, backslashes and control characters. The .NET default escapes far more, so nobody else could reproduce the checksum.
     private static string Quote(string value)
     {
-        var text = new StringBuilder("\"");
+        StringBuilder text = new StringBuilder("\"");
         foreach (char c in value)
             _ = c switch
             {
                 '"' => text.Append("\\\""), '\\' => text.Append("\\\\"), '\b' => text.Append("\\b"), '\t' => text.Append("\\t"),
                 '\n' => text.Append("\\n"), '\f' => text.Append("\\f"), '\r' => text.Append("\\r"),
-                < ' ' => text.Append("\\u").Append(((int)c).ToString("x4")), _ => text.Append(c)
+                < ' ' => text.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture)), _ => text.Append(c)
             };
         return text.Append('"').ToString();
     }
 
     private static string CanonicalizeObject(JsonElement element)
     {
-        var properties = element.EnumerateObject()
+        IEnumerable<string> properties = element.EnumerateObject()
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p => $"{Quote(p.Name)}:{Canonicalize(p.Value)}");
 

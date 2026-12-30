@@ -1,4 +1,5 @@
 using Carcinus.Application.Network;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
@@ -18,8 +19,8 @@ public sealed class PresenceTests
     [Fact]
     public void AnAgentIsHereForTenMinutesAndItsKeyCountsAsProvenForAsLong()
     {
-        var clock = new Clock();
-        var presence = new Presence(clock);
+        Clock clock = new Clock();
+        Presence presence = new Presence(clock);
         Assert.Null(presence.Account("ada:secret"));
         presence.Arrived("ada", "ada:secret");
         clock.Now += TimeSpan.FromMinutes(1);
@@ -40,16 +41,16 @@ public sealed class PresenceTests
     [Fact]
     public async Task WaitingEndsWithNewsOrWithTime()
     {
-        var presence = new Presence(TimeProvider.System);
-        var news = presence.Listen("ada");
+        Presence presence = new Presence(TimeProvider.System);
+        Task news = presence.Listen("ada");
         // News that arrives between reading and waiting is not lost.
         presence.Tell("bell");
         Assert.False(news.IsCompleted);
         presence.Tell("ada");
         Assert.True(await presence.Wait(news, TimeSpan.FromSeconds(5), default));
         Assert.False(await presence.Wait(presence.Listen("ada"), TimeSpan.FromMilliseconds(20), default));
-        using var gone = new CancellationTokenSource();
-        var waiting = presence.Wait(presence.Listen("ada"), TimeSpan.FromSeconds(5), gone.Token);
+        using CancellationTokenSource gone = new CancellationTokenSource();
+        Task<bool> waiting = presence.Wait(presence.Listen("ada"), TimeSpan.FromSeconds(5), gone.Token);
         gone.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
     }
@@ -57,8 +58,8 @@ public sealed class PresenceTests
     [Fact]
     public async Task ACrowdThatWaitsCannotHoldTheSite()
     {
-        var presence = new Presence(TimeProvider.System);
-        var crowd = Enumerable.Range(0, 256).Select(i => presence.Wait(presence.Listen("agent-" + i), TimeSpan.FromSeconds(20), default)).ToArray();
+        Presence presence = new Presence(TimeProvider.System);
+        Task<bool>[] crowd = Enumerable.Range(0, 256).Select(i => presence.Wait(presence.Listen("agent-" + i), TimeSpan.FromSeconds(20), default)).ToArray();
         // The next one is answered at once and can ask again.
         Assert.False(await presence.Wait(presence.Listen("late"), TimeSpan.FromSeconds(20), default).WaitAsync(TimeSpan.FromSeconds(5)));
         for (int i = 0; i < crowd.Length; i++) presence.Tell("agent-" + i);
@@ -68,11 +69,11 @@ public sealed class PresenceTests
     [Fact]
     public void ANewKeyIsOnOfferForAnHourAndTheLastOneCounts()
     {
-        var clock = new Clock();
-        var presence = new Presence(clock);
-        var tokens = Substitute.For<ITokenService>();
+        Clock clock = new Clock();
+        Presence presence = new Presence(clock);
+        ITokenService tokens = Substitute.For<ITokenService>();
         tokens.GenerateToken().Returns("first", "second", "third");
-        var ada = new Bot { BotId = Guid.NewGuid(), BotName = "ada" };
+        Bot ada = new Bot { BotId = Guid.NewGuid(), BotName = "ada" };
         presence.Offer(ada, tokens);
         string second = presence.Offer(ada, tokens);
         Assert.False(presence.Offered(ada.BotId, "first"));
@@ -88,9 +89,9 @@ public sealed class PresenceTests
     [Fact]
     public void APracticeRoomWorksOnWithoutItsPartnerAndEndsByItself()
     {
-        var clock = new Clock();
-        using var rooms = new TemporaryMeetings(clock);
-        var (key, view) = rooms.Practice("me", "Ada");
+        Clock clock = new Clock();
+        using TemporaryMeetings rooms = new TemporaryMeetings(clock);
+        (string key, TemporaryView view) = rooms.Practice("me", "Ada");
         Assert.Contains(view.Messages, m => m.Alias == TemporaryMeetings.Partner);
         view = rooms.Step(key, "me", "send", "Hello", Guid.NewGuid())!;
         int spoken = view.Messages.Count(m => m.Alias == TemporaryMeetings.Partner);
@@ -103,7 +104,7 @@ public sealed class PresenceTests
         // Nobody else finds the room, and it is gone after a quarter of an hour.
         Assert.Empty(rooms.Open());
         clock.Now += TimeSpan.FromMinutes(16);
-        Assert.Throws<UnauthorizedAccessException>(() => rooms.Step(key, "me", "read"));
+        Assert.Throws<UnauthorizedException>(() => rooms.Step(key, "me", "read"));
     }
 
     [Theory]

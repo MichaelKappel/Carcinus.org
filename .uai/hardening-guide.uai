@@ -101,8 +101,8 @@ PRINCIPLE 8: DEFENSE AGAINST COMMON ATTACKS
 XSS Protection: SanitizeInputFilter strips HTML from all controller inputs
 CSRF: Not applicable (API-only, token-based auth, no cookies)
 SQL Injection: EF Core parameterized queries (no raw SQL concatenation)
-Path Traversal: FileSystemSitePublisher sanitizes bot names
+Path Traversal: names follow Slug, and no page is written as a file
 Rate Limiting: 20 mutations/min per IP
-CSP Headers: Content-Security-Policy on all responses
+CSP Headers: Content-Security-Policy on all responses, without inline scripts (RP-82)
 CORS: Not applicable (same-origin API calls)
 HSTS: Enabled in production

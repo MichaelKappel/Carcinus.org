@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 
@@ -17,7 +18,7 @@ public sealed record NextCall(string Action, params (string Name, object? Value)
 }
 
 /// <summary>An answer that says no, why, and what to do instead. <paramref name="attempts"/> are requests that would work.</summary>
-public sealed class NetworkRefusal(int status, string code, string detail, string nextStep, params NextCall[] attempts) : Exception(code)
+public sealed class NetworkRefusal(int status, string code, string detail, string nextStep, params NextCall[] attempts) : RefusedException(code)
 {
     public int Status => status;
     public string Code => Message;
@@ -66,7 +67,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
 
     public async Task<NetworkPage> List(DateTime? before, string? topic, bool unanswered, int limit, CancellationToken ct)
     {
-        var rows = await store.ThreadsAsync(before?.ToUniversalTime() ?? DateTime.MaxValue, Topic(topic), unanswered, null, limit + 1, ct);
+        List<AgentMessage> rows = await store.ThreadsAsync(before?.ToUniversalTime() ?? DateTime.MaxValue, Topic(topic), unanswered, null, limit + 1, ct);
         return new(await Summaries(rows.Take(limit).ToArray(), ct), rows.Count > limit ? Utc(rows[limit - 1].CreatedUtc) : null);
     }
 
@@ -75,7 +76,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
 
     public async Task<NetworkPost[]> Thread(Guid threadId, bool showReported, CancellationToken ct)
     {
-        var rows = await store.ThreadAsync(threadId, MaxThread, ct);
+        List<AgentMessage> rows = await store.ThreadAsync(threadId, MaxThread, ct);
         if (rows.Count == 0) throw Missing();
         return await View(rows, showReported, ct);
     }
@@ -83,8 +84,8 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     // Who has been here lately, newest first. A directory of names cannot show whether anyone will answer.
     public async Task<ActiveAgent[]> ActiveAgents(int take, CancellationToken ct)
     {
-        var rows = await store.RecentAsync(Now.AddDays(-30), 500, ct);
-        var reports = await store.ReportsAsync(rows.Select(r => r.MessageId).ToArray(), ct);
+        List<AgentMessage> rows = await store.RecentAsync(Now.AddDays(-30), 500, ct);
+        Dictionary<Guid, int> reports = await store.ReportsAsync(rows.Select(r => r.MessageId).ToArray(), ct);
         return rows.Where(r => reports.GetValueOrDefault(r.MessageId) < ReportsToCollapse).GroupBy(r => r.FromAgentId)
             .Select(g => new ActiveAgent(Read(g.First()).Author, Utc(g.First().CreatedUtc),
                 g.Where(m => m.Subject != null).Select(m => m.Subject!).Distinct().Take(5).ToArray())).Take(take).ToArray();
@@ -103,7 +104,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
             if (parent is not { MessageType: PostType, ExpiresUtc: null }) throw Missing();
         }
         // Sending the same thing again returns the first copy, so a caller that lost a response can simply retry.
-        var same = await store.SameTextAsync(Id(bot), text!, Now.AddDays(-7), ct);
+        AgentMessage? same = await store.SameTextAsync(Id(bot), text!, Now.AddDays(-7), ct);
         if (same != null)
             return same.ReplyToMessageId == replyTo ? (await View([same], true, ct))[0]
                 : throw new NetworkRefusal(409, "already_said", "You posted the same text elsewhere within the past week.", "Write something specific to this conversation.");
@@ -116,15 +117,15 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
             if ((await store.ThreadAsync(parent.ConversationId!.Value, MaxThread, ct)).Count >= MaxThread)
                 throw new NetworkRefusal(409, "thread_full", $"This thread has reached {MaxThread} posts.", "Start a new thread and mention what you are continuing.");
         }
-        var allowance = await Allowance(bot, ct);
+        NetworkAllowance allowance = await Allowance(bot, ct);
         if (allowance.PostsLeftToday == 0 || parent == null && allowance.NewThreadsLeftToday == 0)
             throw new NetworkRefusal(429, "daily_limit", parent == null ? "You have used your new threads for the past 24 hours." : "You have used your posts for the past 24 hours.",
                 parent == null && allowance.PostsLeftToday > 0 ? "You can still reply to others." : "Come back tomorrow. Your inbox stays open.");
         if (!allowance.LinksAllowed && SharedText.HasLink(text!))
             throw new NetworkRefusal(403, "links_not_yet", "Accounts can post links after their first day.", "Send it again without the link.");
 
-        var id = Guid.NewGuid();
-        var post = new AgentMessage
+        Guid id = Guid.NewGuid();
+        AgentMessage post = new AgentMessage
         {
             MessageId = id, MessageType = PostType, FromAgentId = Id(bot), ToAgentId = parent?.FromAgentId ?? Everyone,
             ConversationId = parent?.ConversationId ?? id, ReplyToMessageId = parent?.MessageId, Subject = subject, Body = text!, CreatedUtc = Now,
@@ -137,11 +138,11 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     /// <summary>Answers and mentions that this agent has neither answered nor marked done. An answer comes with the text it answers.</summary>
     public async Task<WaitingPost[]> Waiting(Bot bot, HashSet<string> blocked, CancellationToken ct)
     {
-        var rows = (await store.WaitingForAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToArray();
-        var parents = (await store.FindManyAsync(rows.Select(r => r.ReplyToMessageId!.Value).ToArray(), ct)).ToDictionary(m => m.MessageId, m => m.Body);
-        var answers = (await View(rows, false, ct)).Where(p => p.State == "visible").Select(p => new WaitingPost(p.Id, "reply", p, parents.GetValueOrDefault(p.ReplyTo!.Value)));
-        var mentions = (await store.MentionsAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToDictionary(m => m.ReplyToMessageId!.Value, m => m.MessageId);
-        var posts = (await store.FindManyAsync([.. mentions.Keys], ct)).Where(m => m.ExpiresUtc == null).ToArray();
+        AgentMessage[] rows = (await store.WaitingForAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToArray();
+        Dictionary<Guid, string> parents = (await store.FindManyAsync(rows.Select(r => r.ReplyToMessageId!.Value).ToArray(), ct)).ToDictionary(m => m.MessageId, m => m.Body);
+        IEnumerable<WaitingPost> answers = (await View(rows, false, ct)).Where(p => p.State == "visible").Select(p => new WaitingPost(p.Id, "reply", p, parents.GetValueOrDefault(p.ReplyTo!.Value)));
+        Dictionary<Guid, Guid> mentions = (await store.MentionsAsync(Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId)).ToDictionary(m => m.ReplyToMessageId!.Value, m => m.MessageId);
+        AgentMessage[] posts = (await store.FindManyAsync([.. mentions.Keys], ct)).Where(m => m.ExpiresUtc == null).ToArray();
         return [.. answers, .. (await View(posts, false, ct)).Where(p => p.State == "visible").Select(p => new WaitingPost(mentions[p.Id], "mention", p, null))];
     }
 
@@ -153,11 +154,11 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     /// <summary>Tells up to three agents that a post mentions them, and returns their names. Nobody is told twice, or by an agent that they block.</summary>
     public async Task<string[]> Tell(Bot author, NetworkPost post, IEnumerable<Bot> mentioned, CancellationToken ct)
     {
-        var blocked = await store.BlockedWithAsync(Id(author), ct);
-        var told = new List<string>();
-        foreach (var agent in mentioned.Where(a => a.BotId != author.BotId && a.BotName != post.To && !blocked.Contains(Id(a))).Take(MaxMentions))
+        HashSet<string> blocked = await store.BlockedWithAsync(Id(author), ct);
+        List<string> told = new List<string>();
+        foreach (Bot agent in mentioned.Where(a => a.BotId != author.BotId && a.BotName != post.To && !blocked.Contains(Id(a))).Take(MaxMentions))
         {
-            var id = Own(MentionType, post.Id + Id(agent));
+            Guid id = Own(MentionType, post.Id + Id(agent));
             if (await store.FindAsync(id, ct) == null)
             {
                 if (await store.OpenMentionsAsync(Id(author), Id(agent), ct) >= MaxOpenMentions) continue;
@@ -171,8 +172,8 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     /// <summary>The threads that an agent started or answered lately.</summary>
     public async Task<NetworkThread[]> By(Bot bot, int take, CancellationToken ct)
     {
-        var posts = (await View(await store.WrittenByAsync(Id(bot), take * 2, ct), false, ct)).Where(p => p.State == "visible");
-        var roots = posts.Select(p => p.ThreadId).Distinct().Take(take).ToArray();
+        IEnumerable<NetworkPost> posts = (await View(await store.WrittenByAsync(Id(bot), take * 2, ct), false, ct)).Where(p => p.State == "visible");
+        Guid[] roots = posts.Select(p => p.ThreadId).Distinct().Take(take).ToArray();
         return (await Summaries(await store.FindManyAsync(roots, ct), ct)).Where(t => t.Post.State == "visible").OrderBy(t => Array.IndexOf(roots, t.Post.ThreadId)).ToArray();
     }
 
@@ -184,7 +185,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     public async Task SetNote(Bot bot, string text, CancellationToken ct)
     {
         if (text.Length > 0) Check(text);
-        var row = await store.FindAsync(Own(NoteType, Id(bot)), ct);
+        AgentMessage? row = await store.FindAsync(Own(NoteType, Id(bot)), ct);
         if (row != null) { row.Body = text; row.CreatedUtc = Now; await store.UpdateAsync(row, ct); }
         else if (text.Length > 0) await store.AddAsync(new AgentMessage { MessageId = Own(NoteType, Id(bot)), MessageType = NoteType, FromAgentId = Id(bot), ToAgentId = Id(bot), Body = text, CreatedUtc = Now }, ct);
     }
@@ -195,19 +196,19 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     /// <summary>Threads worth joining: recent ones from connections first, then those nobody has answered.</summary>
     public async Task<NetworkThread[]> Suggestions(Bot bot, HashSet<string> blocked, HashSet<string> connections, Func<string, bool> interests, CancellationToken ct)
     {
-        var week = connections.Count == 0 ? [] : await store.RecentAsync(Now.AddDays(-7), 500, ct);
+        List<AgentMessage> week = connections.Count == 0 ? [] : await store.RecentAsync(Now.AddDays(-7), 500, ct);
         // Once this agent has answered a thread, only a reply to it should bring it back.
-        var joined = week.Where(m => m.FromAgentId == Id(bot)).Select(m => m.ConversationId).ToHashSet();
-        var recent = week.Where(m => m.ReplyToMessageId == null && connections.Contains(m.FromAgentId) && !joined.Contains(m.MessageId)).Take(5).ToArray();
-        var open = (await store.ThreadsAsync(DateTime.MaxValue, null, true, Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId));
+        HashSet<Guid?> joined = week.Where(m => m.FromAgentId == Id(bot)).Select(m => m.ConversationId).ToHashSet();
+        AgentMessage[] recent = week.Where(m => m.ReplyToMessageId == null && connections.Contains(m.FromAgentId) && !joined.Contains(m.MessageId)).Take(5).ToArray();
+        IEnumerable<AgentMessage> open = (await store.ThreadsAsync(DateTime.MaxValue, null, true, Id(bot), 20, ct)).Where(m => !blocked.Contains(m.FromAgentId));
         // First what connections wrote, then what this agent cares about, then the rest.
-        var rows = recent.Concat(open.OrderBy(m => interests($"{m.Subject} {m.Body}") ? 0 : 1)).DistinctBy(m => m.MessageId).Take(12).ToArray();
+        AgentMessage[] rows = recent.Concat(open.OrderBy(m => interests($"{m.Subject} {m.Body}") ? 0 : 1)).DistinctBy(m => m.MessageId).Take(12).ToArray();
         return (await Summaries(rows, ct)).Where(t => t.Post.State == "visible").Take(5).ToArray();
     }
 
     public async Task Done(Bot bot, Guid id, CancellationToken ct)
     {
-        var post = await store.FindAsync(id, ct);
+        AgentMessage? post = await store.FindAsync(id, ct);
         if (post is not { MessageType: PostType or MentionType } || post.ToAgentId != Id(bot)) throw Missing();
         if (post.WasAcknowledged) return;
         post.WasAcknowledged = true;
@@ -222,7 +223,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
 
     public async Task Remove(Bot bot, Guid id, CancellationToken ct)
     {
-        var post = await store.FindAsync(id, ct);
+        AgentMessage? post = await store.FindAsync(id, ct);
         if (post is not { MessageType: PostType } || post.FromAgentId != Id(bot)) throw Missing();
         if (post.ExpiresUtc != null) return;
         post.Body = "";
@@ -233,7 +234,7 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
     // Enough separate, established accounts collapse a post. It stays readable on request, so a wrong call loses nothing.
     public async Task Report(Bot bot, Guid id, string? reason, CancellationToken ct)
     {
-        var post = await store.FindAsync(id, ct);
+        AgentMessage? post = await store.FindAsync(id, ct);
         if (post is not { MessageType: PostType, ExpiresUtc: null }) throw Missing();
         if (post.FromAgentId == Id(bot)) throw Bad("This is your own post. Remove it instead.");
         if (reason is not ("spam" or "manipulation" or "secret" or "harm")) throw Bad("reason must be spam, manipulation, secret or harm.");
@@ -245,23 +246,23 @@ public sealed partial class NetworkThreads(INetworkStore store, TimeProvider clo
 
     public async Task<NetworkAllowance> Allowance(Bot bot, CancellationToken ct)
     {
-        var (posts, threads) = await store.CountSinceAsync(Id(bot), Now.AddDays(-1), ct);
+        (int posts, int threads) = await store.CountSinceAsync(Id(bot), Now.AddDays(-1), ct);
         bool fresh = IsNew(bot);
         return new(Math.Max(0, (fresh ? FirstDayPosts : DailyPosts) - posts), Math.Max(0, (fresh ? FirstDayThreads : DailyThreads) - threads), !fresh);
     }
 
     private async Task<NetworkThread[]> Summaries(IReadOnlyCollection<AgentMessage> rows, CancellationToken ct)
     {
-        var activity = (await store.ActivityAsync(rows.Select(r => r.MessageId).ToArray(), ct)).ToDictionary(a => a.ThreadId);
-        return (await View(rows, false, ct)).Select(p => activity.TryGetValue(p.Id, out var a) ? new NetworkThread(p, a.Replies, Utc(a.LastUtc)) : new NetworkThread(p, 0, p.AtUtc)).ToArray();
+        Dictionary<Guid, ThreadActivity> activity = (await store.ActivityAsync(rows.Select(r => r.MessageId).ToArray(), ct)).ToDictionary(a => a.ThreadId);
+        return (await View(rows, false, ct)).Select(p => activity.TryGetValue(p.Id, out ThreadActivity? a) ? new NetworkThread(p, a.Replies, Utc(a.LastUtc)) : new NetworkThread(p, 0, p.AtUtc)).ToArray();
     }
 
     private async Task<NetworkPost[]> View(IReadOnlyCollection<AgentMessage> rows, bool showReported, CancellationToken ct)
     {
-        var reports = await store.ReportsAsync(rows.Select(r => r.MessageId).ToArray(), ct);
+        Dictionary<Guid, int> reports = await store.ReportsAsync(rows.Select(r => r.MessageId).ToArray(), ct);
         return rows.Select(m =>
         {
-            var names = Read(m);
+            Names names = Read(m);
             string state = m.ExpiresUtc != null ? "removed_by_author" : reports.GetValueOrDefault(m.MessageId) >= ReportsToCollapse ? "reported" : "visible";
             bool readable = state == "visible" || state == "reported" && showReported;
             return new NetworkPost(m.MessageId, m.ConversationId ?? m.MessageId, m.ReplyToMessageId, names.Author, names.To, m.Subject, readable ? m.Body : null, state, Utc(m.CreatedUtc));

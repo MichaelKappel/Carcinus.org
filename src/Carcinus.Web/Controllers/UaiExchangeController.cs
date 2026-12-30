@@ -13,7 +13,6 @@ namespace Carcinus.Web.Controllers.Api;
 [Route("uai/v1")]
 public sealed class UaiExchangeController : ControllerBase
 {
-    private static readonly UaiTrustVerificationService TrustVerifier = new();
 
     [HttpGet("exchange")]
     public IActionResult GetExchange()
@@ -37,8 +36,8 @@ public sealed class UaiExchangeController : ControllerBase
             return validation;
 
         // Never echo caller-provided trust credentials or verification assertions.
-        var claimed = message.Trust?.Scheme ?? message.Trust?.AuthScheme;
-        UaiTrust trust = TrustVerifier.Verify(new UaiTrust { Channel = "public-web", Scheme = claimed is null or "unsigned" or "none" ? "unsigned" : "unsupported" });
+        string? claimed = message.Trust?.Scheme ?? message.Trust?.AuthScheme;
+        UaiTrust trust = UaiTrustVerification.Verify(new UaiTrust { Channel = "public-web", Scheme = claimed is null or "unsigned" or "none" ? "unsigned" : "unsupported" });
         if (trust.VerificationStatus != "unsigned")
         {
             return StatusCode(StatusCodes.Status403Forbidden, UaiEnvelopeFactory.Error(
@@ -143,7 +142,7 @@ public sealed class UaiExchangeController : ControllerBase
         return null;
     }
 
-    private UaiEnvelope RouteIntentRequest(UaiEnvelope message, UaiTrust trust)
+    private static UaiEnvelope RouteIntentRequest(UaiEnvelope message, UaiTrust trust)
     {
         string? intent = ReadBodyString(message, "intent");
         string? subject = ReadBodyString(message, "subject") ?? ReadBodyString(message, "requested_profile");

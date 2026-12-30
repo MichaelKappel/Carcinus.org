@@ -1,6 +1,6 @@
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +11,7 @@ namespace Carcinus.UnitTests.Infrastructure;
 public sealed class FooterStatisticsTests : IDisposable
 {
     private readonly TestRepository _repository = new();
+    private readonly Clock _clock = new();
     private readonly ServiceProvider _provider;
     private readonly FooterStatisticsService _service;
 
@@ -20,7 +21,7 @@ public sealed class FooterStatisticsTests : IDisposable
             .AddSingleton<IFooterStatisticsRepository>(_repository)
             .BuildServiceProvider();
         _service = new FooterStatisticsService(_provider.GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<FooterStatisticsService>.Instance);
+            NullLogger<FooterStatisticsService>.Instance, _clock);
     }
 
     [Fact]
@@ -43,15 +44,34 @@ public sealed class FooterStatisticsTests : IDisposable
             Assert.Equal(FooterDatabaseState.Available, _service.GetStatistics("/docs").State);
         }
 
-        Assert.Equal(1, _repository.ReadCalls);
-        Assert.Equal(0, _repository.WriteCalls);
+        Assert.Equal((1, 1), (_repository.ReadCalls, _repository.CountCalls));
+        Assert.Empty(_repository.Visits);
         Assert.True(await _service.RefreshOnceAsync());
         Assert.Equal(2, _repository.ReadCalls);
-        Assert.Equal(1, _repository.WriteCalls);
+        Assert.Equal(100, _repository.Visits.Count);
         Assert.Equal(100L, _service.GetStatistics("/docs").PageHits);
         Assert.Equal(42L, _service.GetStatistics("/docs").RegisteredUsers);
         Assert.Equal("1.0.0", _service.GetStatistics("/docs").DatabaseVersion);
         Assert.Equal(0L, _service.GetStatistics("/other").PageHits);
+    }
+
+    // The table of visits only grows, and counting it every minute would take longer every month.
+    [Fact]
+    public async Task TheWholeTableIsCountedOnceAnHourAndNewVisitsAreAddedInBetween()
+    {
+        _repository.Visits[Guid.NewGuid()] = new SiteVisit { Path = "/docs" };
+        for (int minute = 0; minute < 60; minute++)
+        {
+            _service.RecordHit("/docs");
+            Assert.True(await _service.RefreshOnceAsync());
+            Assert.Equal(minute + 2, _service.GetStatistics("/docs").PageHits);
+            _clock.Now += TimeSpan.FromMinutes(1);
+        }
+        Assert.Equal(1, _repository.CountCalls);
+        // Another process stored a visit of its own.
+        _repository.Visits[Guid.NewGuid()] = new SiteVisit { Path = "/docs" };
+        Assert.True(await _service.RefreshOnceAsync());
+        Assert.Equal((2, 62L), (_repository.CountCalls, _service.GetStatistics("/docs").PageHits));
     }
 
     [Fact]
@@ -139,7 +159,6 @@ public sealed class FooterStatisticsTests : IDisposable
         await middleware.InvokeAsync(context, _service);
         Assert.True(await _service.RefreshOnceAsync());
         Assert.Empty(_repository.Visits);
-        Assert.Equal(0, _repository.WriteCalls);
     }
 
     [Fact]
@@ -180,31 +199,37 @@ public sealed class FooterStatisticsTests : IDisposable
         _provider.Dispose();
     }
 
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 12, 28, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private sealed class TestRepository : IFooterStatisticsRepository
     {
         public int ReadCalls { get; private set; }
-        public int WriteCalls { get; private set; }
+        public int CountCalls { get; private set; }
         public bool FailReads { get; set; }
         public string DatabaseVersion { get; set; } = "1.0.0";
         public bool FailAfterCommit { get; set; }
         public Dictionary<Guid, SiteVisit> Visits { get; } = new();
 
-        public Task SaveVisitsAsync(IReadOnlyList<SiteVisit> visits, CancellationToken cancellationToken)
+        public Task SaveVisitsAsync(IReadOnlyList<SiteVisit> visits, CancellationToken ct)
         {
-            WriteCalls++;
-            foreach (SiteVisit visit in visits)
-                Visits.TryAdd(visit.VisitId, visit);
-            if (FailAfterCommit) throw new InvalidOperationException("Simulated lost commit acknowledgement");
-            return Task.CompletedTask;
+            foreach (SiteVisit visit in visits) Visits.TryAdd(visit.VisitId, visit);
+            return FailAfterCommit ? throw new InvalidOperationException("Simulated lost commit acknowledgement") : Task.CompletedTask;
         }
 
-        public Task<FooterStatisticsCounts> ReadCountsAsync(CancellationToken cancellationToken)
+        public Task<FooterStatisticsCounts> ReadCountsAsync(CancellationToken ct)
         {
             ReadCalls++;
-            if (FailReads) throw new InvalidOperationException("Simulated database outage");
-            Dictionary<string, long> hits = Visits.Values.GroupBy(visit => visit.Path, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.LongCount(), StringComparer.Ordinal);
-            return Task.FromResult(new FooterStatisticsCounts(42, hits, DatabaseVersion));
+            return FailReads ? throw new InvalidOperationException("Simulated database outage") : Task.FromResult(new FooterStatisticsCounts(42, DatabaseVersion));
+        }
+
+        public Task<IReadOnlyDictionary<string, long>> CountVisitsAsync(CancellationToken ct)
+        {
+            CountCalls++;
+            return Task.FromResult<IReadOnlyDictionary<string, long>>(Visits.Values.GroupBy(v => v.Path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.LongCount(), StringComparer.Ordinal));
         }
     }
 }

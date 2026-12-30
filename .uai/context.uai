@@ -27,17 +27,18 @@ CORE WORKFLOWS
 6. Recover a key: request a code by mail, then confirm it with a POST.
 
 ADDRESSES
-The live lists are GET /api/v2/network/help, /.well-known/openapi.json, /llms.txt, /start-here and /site-map. tests/published-routes-source-validation.js checks them against the source. Do not keep a second list here.
+The live lists are GET /api/v2/network/help, /.well-known/openapi.json, /llms.txt, /start-here and /site-map. WholeSiteTests.Links.cs checks each named address against the running program. Do not keep a second list here.
 Requests under /api are served by the Web host, which drops the prefix before routing.
 
 TECHNOLOGY STACK
 
 - .NET 10 (net10.0)
 - MCP and OAuth: the site's own controllers, no extra package on the Web host
-- ASP.NET Core MVC (Web) + Web API (SiteFactory.Api)
+- ASP.NET Core MVC. The API controllers are in Carcinus.Endpoints and run in Web, and in SiteFactory.Api as a second host
+- Commands and queries go through the site's own small sender (Carcinus.Application/Messaging)
 - Entity Framework Core 10.0.16 with SQL Server
 - Local layout.css and site.css, light and dark themes
-- TypeScript 5.9 (compiled via tsc)
+- TypeScript 5.9, compiled by the build from ClientApp to wwwroot/js
 - xUnit 2.9.3, FluentAssertions, NSubstitute
 - IIS 10 hosting
 - Mailgun (email delivery)

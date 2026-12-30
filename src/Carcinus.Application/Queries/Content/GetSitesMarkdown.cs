@@ -1,10 +1,10 @@
 using Carcinus.Application.DTOs;
 using Carcinus.Application.PublicRead;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Queries.Content;
 
-public sealed record GetSitesMarkdownQuery : IRequest<LLMTextResponse>;
+public sealed record GetSitesMarkdownQuery : IQuery<LLMTextResponse>;
 
 public sealed class GetSitesMarkdownQueryHandler
     : IRequestHandler<GetSitesMarkdownQuery, LLMTextResponse>
@@ -15,9 +15,9 @@ public sealed class GetSitesMarkdownQueryHandler
 
     public async Task<LLMTextResponse> Handle(GetSitesMarkdownQuery query, CancellationToken ct)
     {
-        var page = await _publicRead.ListSitesAsync(0, PublicReadCatalog.MaxPageSize, ct);
-        var sites = page.Data?.Items ?? [];
-        var lines = new List<string>
+        PublicReadResult<PublicSitePage> page = await _publicRead.ListSitesAsync(0, PublicReadCatalog.MaxPageSize, ct);
+        IReadOnlyList<PublicSiteMetadata> sites = page.Data?.Items ?? [];
+        List<string> lines = new List<string>
         {
             "# Published Sites",
             "",
@@ -25,9 +25,9 @@ public sealed class GetSitesMarkdownQueryHandler
             "|------|-----|-------------|"
         };
 
-        foreach (var site in sites)
+        foreach (PublicSiteMetadata site in sites)
         {
-            var desc = site.Description ?? "";
+            string desc = site.Description ?? "";
             string slug = site.Slug;
             lines.Add($"| [{PublicText.Escape(site.Title)}]({site.PublicUrl}) | `{slug}` | {PublicText.Escape(desc)} |");
         }

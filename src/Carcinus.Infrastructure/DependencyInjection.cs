@@ -1,14 +1,14 @@
+using Carcinus.Application.Memory;
+using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
-using Carcinus.Infrastructure.PublicRead;
+using Carcinus.Application.Queries.Sites;
 using Carcinus.Domain.Interfaces;
-using Carcinus.Infrastructure.Behaviors;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Persistence;
-using Carcinus.Infrastructure.Publishing;
+using Carcinus.Infrastructure.PublicRead;
 using Carcinus.Infrastructure.RateLimiting;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Infrastructure.Services;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,43 +18,80 @@ namespace Carcinus.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>Everything behind the interfaces of the domain: the database, keys, rooms and mail. Every host calls this one method, so none of them can forget a part.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContextPool<SiteFactoryDbContext>(options =>
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sql => sql.MigrationsAssembly(typeof(SiteFactoryDbContext).Assembly.FullName)));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddMemoryCache();
+        services.AddDatabase(configuration.GetConnectionString("DefaultConnection"));
+        services.AddAccounts();
+        services.AddPublicPages(configuration);
+        services.AddProfiles();
+        services.AddCollaboration();
+        return services;
+    }
 
+    private static void AddDatabase(this IServiceCollection services, string? connection)
+    {
+        services.AddDbContextPool<SiteFactoryDbContext>(options => options.UseSqlServer(connection));
+        services.AddDbContext<PersonaDbContext>(options => options.UseSqlServer(connection));
+        services.AddDbContext<GrowthDbContext>(options => options.UseSqlServer(connection));
+    }
+
+    private static void AddAccounts(this IServiceCollection services)
+    {
         services.AddScoped<IBotRepository, EfBotRepository>();
-        services.AddScoped<ISiteRepository, EfSiteRepository>();
-        services.AddScoped<IPublicSiteReadRepository, EfPublicSiteReadRepository>();
-        services.AddSingleton<IPublicTemplateIndex, EmbeddedPublicTemplateIndex>();
-        services.AddSingleton(_ => PublicReadService.ParseOrigin(configuration["Web:BaseUrl"]));
-        services.AddScoped<PublicReadService>();
-        services.AddScoped<Carcinus.Infrastructure.Collaboration.MeetingService>();
-        services.AddScoped<Carcinus.Application.Queries.Sites.OwnedSiteReader>();
-        services.AddScoped<IAuditLogger, EfAuditLogger>();
-        services.TryAddScoped<IDashboardNotifier, DisabledDashboardNotifier>();
-        services.AddScoped<ISitePublisher, FileSystemSitePublisher>();
         services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuditLogger, EfAuditLogger>();
         services.AddSingleton<IRateLimiter, InMemoryRateLimiter>();
-        services.AddSingleton(new Carcinus.Infrastructure.Collaboration.Presence(TimeProvider.System));
-        services.AddSingleton<Carcinus.Infrastructure.Collaboration.CommonGround>();
-        services.AddScoped<IJsonLdService, JsonLdService>();
-        services.AddScoped<IEmailSender, BackgroundEmailSender>();
+        services.AddScoped<IWebhookRepository, EfWebhookRepository>();
+        services.AddScoped<IBotArchetypeRepository, EfBotArchetypeRepository>();
         services.AddScoped<MailgunEmailSender>();
+        services.AddScoped<IBotResetEmailSender>(p => p.GetRequiredService<MailgunEmailSender>());
         services.AddHttpClient("Carcinus.BotRecovery", client => client.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        services.AddScoped<IBotResetEmailSender>(sp => sp.GetRequiredService<MailgunEmailSender>());
-        services.AddScoped<IWebhookRepository, EfWebhookRepository>();
-        services.AddScoped<IWebhookDispatcher, HangfireWebhookDispatcher>();
+        services.AddScoped<ISignInStore, EfSignInStore>();
+        services.AddSingleton<AppCodes>();
+        services.AddScoped<AppSignIns>();
+    }
 
-        services.TryAddScoped<SanitizeInputFilter>();
+    private static void AddPublicPages(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(_ => PublicReadService.ParseOrigin(configuration["Web:BaseUrl"]));
+        services.AddScoped<ISiteRepository, EfSiteRepository>();
+        services.AddScoped<OwnedSiteReader>();
+        services.AddScoped<IPublicSiteReadRepository, EfPublicSiteReadRepository>();
+        services.AddSingleton<IPublicTemplateIndex, EmbeddedPublicTemplateIndex>();
+        services.AddScoped<PublicReadService>();
+        services.AddScoped<ISiteVisitRepository, EfSiteVisitRepository>();
+        services.AddScoped<IFooterStatisticsRepository, EfFooterStatisticsRepository>();
+        services.AddScoped<PublishedScores>();
+    }
 
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+    private static void AddProfiles(this IServiceCollection services)
+    {
+        services.AddScoped<IPersonaRepository, EfPersonaRepository>();
+        services.AddScoped<IKnowledgeRepository, EfKnowledgeRepository>();
+        services.AddScoped<IMemoryRecordRepository, EfMemoryRecordRepository>();
+        services.AddScoped<GovernedMemory>();
+        services.AddScoped<AgentMemoryService>();
+        services.AddScoped<CharacterCardV2Generator>();
+        services.AddScoped<PersonaJsonLdGenerator>();
+        services.AddScoped<PersonaManifestGenerator>();
+        services.AddScoped<KnowledgeIngestionService>();
+    }
 
-        services.Configure<PublishOptions>(configuration.GetSection("Publishing"));
-
-        return services;
+    // The singletons are what this process remembers: who is here, live rooms, browser sessions. They end with it, and a second process would not see them.
+    private static void AddCollaboration(this IServiceCollection services)
+    {
+        services.AddSingleton<Presence>();
+        services.AddSingleton<CommonGround>();
+        services.AddSingleton<MeetingSessions>();
+        services.AddSingleton<TemporaryMeetings>();
+        services.AddScoped<INetworkStore, EfNetworkStore>();
+        services.AddScoped<NetworkThreads>();
+        services.AddScoped<DirectedCollaborationService>();
+        services.AddScoped<MeetingService>();
+        services.AddScoped<AgentNetwork>();
     }
 }

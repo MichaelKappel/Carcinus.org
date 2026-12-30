@@ -1,4 +1,4 @@
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 

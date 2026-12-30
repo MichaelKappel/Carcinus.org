@@ -13,13 +13,14 @@ public enum FooterDatabaseState { Checking, Available, Unavailable }
 public sealed record FooterPageStatistics(FooterDatabaseState State, long? RegisteredUsers,
     long? PageHits, DateTimeOffset? CheckedAtUtc, string? DatabaseVersion);
 
-/// <summary>Refreshes a shared database snapshot off the request path and batches page-hit writes.</summary>
-public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
-    ILogger<FooterStatisticsService> logger) : BackgroundService
+/// <summary>Keeps what the footer shows in memory, and stores page visits in batches. No request waits for the database.</summary>
+public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory, ILogger<FooterStatisticsService> logger, TimeProvider clock) : BackgroundService
 {
     internal static readonly TimeSpan SuccessInterval = TimeSpan.FromMinutes(1);
     internal static readonly TimeSpan FailureInterval = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(10);
+    // Counting the whole table takes longer every month. In between, what is stored is added to the last count.
+    internal static readonly TimeSpan CountInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(10), CountTimeout = TimeSpan.FromSeconds(60);
     private const int BatchSize = 1000;
     private const int QueueCapacity = 10000;
     private readonly Channel<SiteVisit> _visits = Channel.CreateBounded<SiteVisit>(new BoundedChannelOptions(QueueCapacity)
@@ -30,20 +31,17 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
     });
     private readonly List<SiteVisit> _pendingBatch = new(BatchSize);
     private long _droppedVisits;
-    private Snapshot _snapshot = new(FooterDatabaseState.Checking, null, null);
+    private DateTimeOffset? _countedAt;
+    private IReadOnlyDictionary<string, long> _hits = new Dictionary<string, long>();
+    private Snapshot _snapshot = new(FooterDatabaseState.Checking, null, null, null);
 
-    private sealed record Snapshot(FooterDatabaseState State, FooterStatisticsCounts? Counts, DateTimeOffset? CheckedAtUtc);
+    private sealed record Snapshot(FooterDatabaseState State, FooterStatisticsCounts? Counts, IReadOnlyDictionary<string, long>? Hits, DateTimeOffset? CheckedAtUtc);
 
     /// <summary>Returns the latest cached snapshot for the supplied public URL path without accessing SQL.</summary>
     public FooterPageStatistics GetStatistics(string path)
     {
         Snapshot snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot.Counts is null)
-            return new(snapshot.State, null, null, snapshot.CheckedAtUtc, null);
-
-        return new(snapshot.State, snapshot.Counts.RegisteredUsers,
-            path.Length <= 512 ? snapshot.Counts.PageHits.GetValueOrDefault(path) : null,
-            snapshot.CheckedAtUtc, snapshot.Counts.DatabaseVersion);
+        return new(snapshot.State, snapshot.Counts?.RegisteredUsers, path.Length <= 512 && snapshot.Hits is { } hits ? hits.GetValueOrDefault(path) : null, snapshot.CheckedAtUtc, snapshot.Counts?.DatabaseVersion);
     }
 
     /// <summary>Buffers one successful HTML GET; never blocks a request on database access.</summary>
@@ -54,7 +52,7 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
 
         if (!_visits.Writer.TryWrite(new SiteVisit
         {
-            VisitId = Guid.NewGuid(), Path = path, VisitedUtc = DateTime.UtcNow
+            VisitId = Guid.NewGuid(), Path = path, VisitedUtc = clock.GetUtcNow().UtcDateTime
         }))
             Interlocked.Increment(ref _droppedVisits);
     }
@@ -71,8 +69,9 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
     // Only the background worker calls this in production. Kept independently testable.
     internal async Task<bool> RefreshOnceAsync(CancellationToken stoppingToken = default)
     {
+        bool countAll = _countedAt is not { } last || clock.GetUtcNow() - last >= CountInterval;
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        timeout.CancelAfter(RefreshTimeout);
+        timeout.CancelAfter(countAll ? CountTimeout : RefreshTimeout);
         try
         {
             using IServiceScope scope = scopeFactory.CreateScope();
@@ -80,14 +79,17 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
             while (_pendingBatch.Count < BatchSize && _visits.Reader.TryRead(out SiteVisit? visit))
                 _pendingBatch.Add(visit);
 
-            if (_pendingBatch.Count > 0)
+            await repository.SaveVisitsAsync(_pendingBatch, timeout.Token);
+            if (countAll)
             {
-                await repository.SaveVisitsAsync(_pendingBatch, timeout.Token);
-                _pendingBatch.Clear();
+                _hits = await repository.CountVisitsAsync(timeout.Token);
+                _countedAt = clock.GetUtcNow();
             }
+            else if (_pendingBatch.Count > 0) _hits = Added(_hits, _pendingBatch);
+            _pendingBatch.Clear();
 
             FooterStatisticsCounts counts = await repository.ReadCountsAsync(timeout.Token);
-            Volatile.Write(ref _snapshot, new(FooterDatabaseState.Available, counts, DateTimeOffset.UtcNow));
+            Volatile.Write(ref _snapshot, new(FooterDatabaseState.Available, counts, _hits, clock.GetUtcNow()));
             return true;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -96,7 +98,9 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
         }
         catch (Exception ex)
         {
-            Volatile.Write(ref _snapshot, new(FooterDatabaseState.Unavailable, null, DateTimeOffset.UtcNow));
+            // Nobody knows how far it came, so everything is counted again.
+            _countedAt = null;
+            Volatile.Write(ref _snapshot, new(FooterDatabaseState.Unavailable, null, null, clock.GetUtcNow()));
             // Do not forward connection strings or raw SQL exception messages to public output or telemetry.
             logger.LogWarning("Footer database refresh failed ({ErrorType}, SQL error {SqlErrorNumber}); retrying in {RetrySeconds} seconds.",
                 ex.GetType().Name, DatabaseFailureDetails.GetSqlErrorNumber(ex), FailureInterval.TotalSeconds);
@@ -108,5 +112,13 @@ public sealed class FooterStatisticsService(IServiceScopeFactory scopeFactory,
             if (dropped > 0)
                 logger.LogWarning("Footer page-hit buffer was full; {DroppedHits} hits were not recorded.", dropped);
         }
+    }
+
+    // Requests read the old counts meanwhile, so these are new ones.
+    private static Dictionary<string, long> Added(IReadOnlyDictionary<string, long> hits, List<SiteVisit> visits)
+    {
+        Dictionary<string, long> sum = new Dictionary<string, long>(hits, StringComparer.Ordinal);
+        foreach (SiteVisit visit in visits) sum[visit.Path] = sum.GetValueOrDefault(visit.Path) + 1;
+        return sum;
     }
 }

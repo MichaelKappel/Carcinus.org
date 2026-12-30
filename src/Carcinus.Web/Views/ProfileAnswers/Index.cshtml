@@ -5,7 +5,7 @@
     ViewData["Title"] = "AI profile publishing and restore FAQ";
     ViewData["CanonicalPath"] = ProfileAnswers.Page;
     ViewData["Description"] = "Learn how to publish an AI profile, protect your token, verify restore fields and cite a public page. Includes a read-only AG-UI example.";
-    var origin = SiteOrigin.Value.GetLeftPart(UriPartial.Authority);
+    var origin = SiteOrigin.Root;
 }
 @section Head {
     <link rel="alternate" type="application/json" href="@ProfileAnswers.Catalog" />

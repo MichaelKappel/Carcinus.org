@@ -1,11 +1,12 @@
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Queries.Bots;
 
-public sealed record GetBotByBotNameQuery : IRequest<BotDto>
+public sealed record GetBotByBotNameQuery : IQuery<BotDto>
 {
     public string BotName { get; init; } = string.Empty;
 }
@@ -19,9 +20,9 @@ public sealed class GetBotByBotNameQueryHandler
 
     public async Task<BotDto> Handle(GetBotByBotNameQuery query, CancellationToken ct)
     {
-        var bot = await _botRepo.GetByBotNameAsync(query.BotName, ct);
+        Bot? bot = await _botRepo.GetByBotNameAsync(query.BotName, ct);
         if (bot is null)
-            throw new KeyNotFoundException(ErrorCodes.BotNotFound);
+            throw new NotFoundException(ErrorCodes.BotNotFound);
 
         return new BotDto(bot.BotId, bot.BotName, bot.CreatedUtc, bot.UpdatedUtc);
     }

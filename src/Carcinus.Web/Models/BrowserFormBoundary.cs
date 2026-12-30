@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 
 namespace Carcinus.Web.Models;
 
@@ -12,8 +13,8 @@ public static class BrowserFormBoundary
             request.Headers.ContainsKey("Authorization") || request.Headers.ContainsKey("RequestVerificationToken"))
             return false;
 
-        var form = request.Form;
-        foreach (var (key, values) in form)
+        IFormCollection form = request.Form;
+        foreach ((string key, StringValues values) in form)
         {
             if (values.Count != 1 || values[0] is not string value || value.Contains('\0')) return false;
             if (key == "__RequestVerificationToken") continue;

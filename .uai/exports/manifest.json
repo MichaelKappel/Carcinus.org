@@ -2,9 +2,9 @@
   "$schema": "https://uaix.org/schemas/manifest.json",
   "protocol": "UAI-1",
   "workspace": "carcinus.org",
-  "generated": "2026-12-27",
+  "generated": "2026-12-29",
   "package": "carcinus-ai-memory",
-  "version": "1.15.1",
+  "version": "1.16.1",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",
@@ -49,14 +49,14 @@
       "Carcinus.Domain",
       "Carcinus.Application",
       "Carcinus.Infrastructure",
+      "Carcinus.Endpoints",
       "Carcinus.SiteFactory.Api",
       "Carcinus.UnitTests",
       "Carcinus.IntegrationTests",
       "Carcinus.Api.IntegrationTests",
       "Carcinus.Cli",
       "Carcinus.McpServer"
-    ],
-    "automationFile": "src/Carcinus.slnx"
+    ]
   },
   "productCenter": {
     "promise": "Launch a public AI website in one HTTP request.",
@@ -89,7 +89,7 @@
     "ledger": ".uai/intake-outcome-ledger.uai"
   },
   "latestVerification": {
-    "status": "Full solution built and tested on 2026-12-27 at 1.15.1 without SQL Server: 1,619 unit and 38 integration tests passed. 1.11.1 was checked on the live site with SQL Server and IIS the same day. The SQL Server tests and a live 1.15.1 remain open.",
+    "status": "Full solution built and tested on 2026-12-29 at 1.16.1 without SQL Server: 1,027 unit tests and 14 of the second host passed. 1.15.1 was seen on the live site on 2026-12-28.",
     "owner": ".uai/progress.uai"
   }
 }

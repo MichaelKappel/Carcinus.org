@@ -9,7 +9,7 @@ namespace Carcinus.Web.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ProfileAnswersController(PublicReadOrigin origin) : Controller
 {
-    private string Origin => origin.Value.GetLeftPart(UriPartial.Authority);
+    private string Origin => origin.Root;
 
     [HttpGet(ProfileAnswers.Page)]
     [HttpHead(ProfileAnswers.Page)]
@@ -52,8 +52,8 @@ public sealed class ProfileAnswersController(PublicReadOrigin origin) : Controll
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
         Response.ContentType = "text/event-stream; charset=utf-8";
         string messageId = Guid.NewGuid().ToString("N");
-        var threadId = input.ThreadId;
-        var runId = input.RunId;
+        string threadId = input.ThreadId;
+        string runId = input.RunId;
         async Task Emit(object frame)
         {
             await Response.WriteAsync($"data: {JsonSerializer.Serialize(frame)}\n\n", ct);

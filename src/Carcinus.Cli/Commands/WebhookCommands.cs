@@ -17,14 +17,14 @@ public sealed class WebhookListCommand : AsyncCommand<WebhookListCommand.Setting
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
 
-        var token = config.DefaultToken ?? "";
-        var hooks = await client.ListWebhooksAsync(settings.BotName, token, settings.Offset, settings.Limit, cancellationToken: cancellationToken);
-        var table = new Table().Border(TableBorder.Rounded);
+        string token = config.DefaultToken ?? "";
+        List<WebhookResponse> hooks = await client.ListWebhooksAsync(settings.BotName, token, settings.Offset, settings.Limit, cancellationToken: cancellationToken);
+        Table table = new Table().Border(TableBorder.Rounded);
         table.AddColumn("ID").AddColumn("Events").AddColumn("Delivery");
-        foreach (var h in hooks)
+        foreach (WebhookResponse h in hooks)
             table.AddRow(h.WebhookId.ToString(), Markup.Escape(string.Join(", ", h.Events)), "Blocked");
         AnsiConsole.Write(table);
         return 0;
@@ -43,9 +43,9 @@ public sealed class WebhookDeleteCommand : AsyncCommand<WebhookDeleteCommand.Set
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var config = ConfigManager.Load(); config.Validate();
-        var client = new CarcinusClient(config.GetApiUrl());
-        var token = settings.WriteToken ?? config.DefaultToken ?? "";
+        ConfigManager config = ConfigManager.Load(); config.Validate();
+        using CarcinusClient client = new CarcinusClient(config.GetApiUrl());
+        string token = settings.WriteToken ?? config.DefaultToken ?? "";
 
         await client.DeleteWebhookAsync(Guid.Parse(settings.WebhookId), settings.BotName, token, cancellationToken: cancellationToken);
         AnsiConsole.MarkupLine("[green]Webhook deleted.[/]");

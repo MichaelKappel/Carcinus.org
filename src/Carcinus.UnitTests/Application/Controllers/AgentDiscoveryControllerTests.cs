@@ -11,20 +11,20 @@ public sealed class AgentDiscoveryControllerTests
     [InlineData(false)]
     public async Task Discovery_RequiresPublishedMetadata(bool published)
     {
-        var repo = Substitute.For<IPublicSiteReadRepository>();
+        IPublicSiteReadRepository repo = Substitute.For<IPublicSiteReadRepository>();
         repo.FindAsync("my-bot", Arg.Any<CancellationToken>()).Returns(new PublicSiteCandidate[] { new("my-bot", "My Bot", "Description", DateTime.UtcNow, published) });
-        var sut = new AgentDiscoveryController(new PublicReadService(repo, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)));
-        var json = await sut.GetAgentJson("my-bot");
-        var text = await sut.GetLlmsTxt("my-bot");
+        AgentDiscoveryController sut = new AgentDiscoveryController(new PublicReadService(repo, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)));
+        IActionResult json = await sut.GetAgentJson("my-bot");
+        IActionResult text = await sut.GetLlmsTxt("my-bot");
         if (published) { json.Should().BeOfType<OkObjectResult>(); text.Should().BeOfType<ContentResult>(); }
         else { json.Should().BeOfType<NotFoundResult>(); text.Should().BeOfType<NotFoundResult>(); }
     }
     [Fact]
     public async Task Discovery_OutageIs503()
     {
-        var repo = Substitute.For<IPublicSiteReadRepository>();
+        IPublicSiteReadRepository repo = Substitute.For<IPublicSiteReadRepository>();
         repo.FindAsync("my-bot", Arg.Any<CancellationToken>()).Returns(Task.FromException<IReadOnlyList<PublicSiteCandidate>>(new PublicReadUnavailableException()));
-        var sut = new AgentDiscoveryController(new PublicReadService(repo, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)));
+        AgentDiscoveryController sut = new AgentDiscoveryController(new PublicReadService(repo, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)));
         (await sut.GetAgentJson("my-bot")).Should().BeOfType<StatusCodeResult>().Which.StatusCode.Should().Be(503);
     }
 }

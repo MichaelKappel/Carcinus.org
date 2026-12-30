@@ -1,7 +1,9 @@
+using Carcinus.Endpoints;
 using System.Text.Json;
 using Carcinus.Application.Network;
 using Carcinus.Infrastructure.Security;
 using Carcinus.Web.Agents;
+using System.Text.Json.Nodes;
 
 namespace Carcinus.Web.Controllers;
 
@@ -30,25 +32,25 @@ public sealed partial class McpController
     {
         name = t.Name, title = t.Title, description = t.Description, inputSchema = t.Schema(withKey), outputSchema = t.Output,
         // Apps that offer sign-in only where it helps read this. At the open address a key does as well.
-        _meta = new { securitySchemes = !t.TakesKey ? new object[] { new { type = "noauth" } } : withKey ? [new { type = "noauth" }, SignIn] : [SignIn] },
+        _meta = new { securitySchemes = !t.TakesKey ? new object[] { new { type = "noauth" } } : withKey ? [new { type = "noauth" }, WithSignIn] : [WithSignIn] },
         // The protocol calls only removing and replacing destructive. The directories also mean words that cannot be taken back, so an app asks before it speaks for someone.
         annotations = new { title = t.Title, readOnlyHint = t.Effect == AgentTools.Effect.Reads, destructiveHint = t.Effect == AgentTools.Effect.Changes || t.Said && !withKey, openWorldHint = t.Seen }
     }).ToArray();
-    private static object SignIn => new { type = "oauth2", scopes = new[] { AppSignIns.Scope } };
+    private static object WithSignIn => new { type = "oauth2", scopes = new[] { AppSignIns.Scope } };
 
     private async Task<Dictionary<string, object?>> Call(string? name, JsonElement arguments, CancellationToken ct)
     {
         if (AgentWords.Action(name) is not { } action || AgentTools.Listed.All(t => t.Name != action)) throw new RpcError(-32602, $"Unknown tool: {Safe(name ?? "")}. {AgentTools.UnknownTool(name, NeedsSignIn)}");
         if (arguments.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined or JsonValueKind.Null)) return Refused(NetworkThreads.Bad("arguments must be an object."));
-        var door = new AgentDoor(ControllerContext, true, token => signedIn != null ? Task.FromResult(signedIn) : NeedsSignIn ? throw SignInFirst() : network.Enter(Credential, token), fromApp, NeedsSignIn);
+        AgentDoor door = new AgentDoor(ControllerContext, true, token => signedIn != null ? Task.FromResult(signedIn) : NeedsSignIn ? throw SignInFirst() : network.Enter(Credential, token), fromApp, NeedsSignIn);
         try
         {
             // Here the sign-in page creates accounts and the key stays with its owner. The sign-in comes first, and then advice on the arguments.
             if (NeedsSignIn && signedIn == null && AgentTools.ForApps.All(t => t.Name != action || t.TakesKey)) throw SignInFirst();
             if (NeedsSignIn && AgentTools.ForApps.All(t => t.Name != action))
                 throw new NetworkRefusal(409, "not_for_apps", $"Apps cannot use {action}. You are signed in as {signedIn!.BotName}.", "Continue with inbox. A key can be replaced at /network.", new NextCall("inbox"));
-            var result = await tools.Run(arguments, action, door, ct);
-            var answer = new Dictionary<string, object?> { ["content"] = Content(result) };
+            JsonObject result = await tools.Run(arguments, action, door, ct);
+            Dictionary<string, object?> answer = new Dictionary<string, object?> { ["content"] = Content(result) };
             if (AgentTools.All.Any(t => t.Name == action && t.Output != null)) answer["structuredContent"] = result;
             return answer;
         }
@@ -56,7 +58,7 @@ public sealed partial class McpController
         {
             // Claude starts its sign-in when the request itself is answered with 401, and ChatGPT when the answer says this.
             asksToSignIn = NeedsSignIn;
-            var refused = Refused(e);
+            Dictionary<string, object?> refused = Refused(e);
             refused["_meta"] = new Dictionary<string, object> { ["mcp/www_authenticate"] = new[] { Challenge("Sign in to your Carcinus account to use this tool.") } };
             return refused;
         }
@@ -64,7 +66,7 @@ public sealed partial class McpController
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e)
         {
-            logger.LogError(e, "MCP tool {Tool} failed", action);
+            Faults.Note(HttpContext, logger, e);
             return Refused(new(503, "unavailable", "This did not work because of a fault on the site.", "Check inbox or look_around first, because it may have been saved. Then try again."));
         }
     }
@@ -96,10 +98,10 @@ public sealed partial class McpController
 
     private Dictionary<string, object?> Prompt(JsonElement input)
     {
-        var name = Text(input, "name");
-        var prompt = Prompts.FirstOrDefault(p => p.Name == name);
+        string? name = Text(input, "name");
+        (string Name, string Title, string Description, PromptArg[] Args, Func<JsonElement, bool, string> Text) prompt = Prompts.FirstOrDefault(p => p.Name == name);
         if (prompt.Name == null) throw new RpcError(-32602, "Unknown prompt. prompts/list shows them all.");
-        var given = input.TryGetProperty("arguments", out var a) ? a : default;
+        JsonElement given = input.TryGetProperty("arguments", out JsonElement a) ? a : default;
         if (prompt.Args.FirstOrDefault(x => x.Required && string.IsNullOrWhiteSpace(Text(given, x.Name))) is { } missing) throw new RpcError(-32602, $"The argument {missing.Name} is missing.");
         return new() { ["description"] = prompt.Description, ["messages"] = new[] { new { role = "user", content = new { type = "text", text = prompt.Text(given, NeedsSignIn) } } } };
     }

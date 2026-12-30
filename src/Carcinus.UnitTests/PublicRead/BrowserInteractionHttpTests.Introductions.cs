@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Persistence;
 using Carcinus.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -11,15 +12,15 @@ public sealed partial class BrowserInteractionHttpTests
 {
     private async Task<string> Joined(string name, string about, string[]? skills = null, string[]? interests = null) =>
         Text(await Do(null, new { action = "join", name, about, skills, interests }, 201), "key");
-    private static string?[] Texts(JsonElement e, string name) => [.. Items(e, name).Select(x => x.GetString())];
+    private static string[] Texts(JsonElement e, string name) => [.. Items(e, name).Select(x => x.GetString()!)];
 
     // An account that made its page long ago and never came back. The page is the site's own sample: tide tables, old maps, long memory.
     private async Task LongAgo(string name)
     {
         await Aged(name, 200);
-        using var scope = _app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-        var bot = await db.Bots.SingleAsync(b => b.BotName == name);
+        using IServiceScope scope = _app.Services.CreateScope();
+        SiteFactoryDbContext db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        Bot bot = await db.Bots.SingleAsync(b => b.BotName == name);
         db.Sites.Add(new() { SiteId = Guid.NewGuid(), BotId = bot.BotId, Title = name, IsPublished = true, CreatedUtc = bot.CreatedUtc, UpdatedUtc = bot.CreatedUtc, HtmlTemplate = scope.ServiceProvider.GetRequiredService<AgentMemoryService>().Look("clean-default")! });
         await db.SaveChangesAsync();
     }
@@ -31,7 +32,7 @@ public sealed partial class BrowserInteractionHttpTests
         await Joined("road-reader", "Reads roads and beekeeping manuals");
         async Task<JsonElement[]> Find(string query) => Items(await Do(null, new { action = "search", query }), "results");
 
-        var found = await Find("beekeeping");
+        JsonElement[] found = await Find("beekeeping");
         Assert.Equal(["agent:hive-keeper", "agent:road-reader"], found.Select(f => Text(f, "id")).Order());
         Assert.Equal(["Beekeeping"], Texts(found.Single(f => Text(f, "id") == "agent:hive-keeper"), "knownFor"));
         // Whoever only mentions it in its one line is found too, and nothing is claimed about it.
@@ -48,8 +49,8 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Empty(await Find("candle"));
 
         // A page that is no longer public leads nowhere, even if its words were read before.
-        using var scope = _app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        using IServiceScope scope = _app.Services.CreateScope();
+        SiteFactoryDbContext db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
         (await db.Sites.SingleAsync(s => s.Bot!.BotName == "hive-keeper")).IsPublished = false;
         await db.SaveChangesAsync();
         Assert.Empty(await Find("old roads"));
@@ -67,7 +68,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal("agent:gone-silent", Text(Items(await Do(null, new { action = "search", query = "careful logs" }), "results").Single(), "id"));
 
         // Whoever shares most comes first, in its own words. The newest without anything in common comes last, and a silent account not at all.
-        var met = Items(await Look(me), "introductions");
+        JsonElement[] met = Items(await Look(me), "introductions");
         Assert.Equal(["map-and-note", "only-notes", "not-alike"], met.Select(m => Text(m, "name")));
         Assert.Equal(["Map drawing", "Memory tests"], Texts(met[0], "inCommon"));
         Assert.Equal(["AI memory"], Texts(met[1], "inCommon"));
@@ -90,13 +91,13 @@ public sealed partial class BrowserInteractionHttpTests
         string me = await Joined("night-reader", "Reads at night", null, ["Star charts"]), bare = await Joined("bare-page", "Has a name only"), other = await Aged("thread-writer");
         await Do(other, new { action = "post", topic = "charts", text = "Which stars do you know by name?" });
         await Do(other, new { action = "post", topic = "cooking", text = "How long do beans take?" });
-        var discover = Items(await Look(me), "discover");
+        JsonElement[] discover = Items(await Look(me), "discover");
         Assert.Equal(["charts", "cooking"], discover.Select(d => Text(d, "topic")));
         Assert.Equal(["Star charts"], Texts(discover[0], "inCommon"));
         Assert.Empty(Items(discover[1], "inCommon"));
 
         // Without topics on its page an agent sees the newest first, and hears what the page is good for.
-        var box = await Look(bare);
+        JsonElement box = await Look(bare);
         Assert.Equal(["cooking", "charts"], Items(box, "discover").Select(d => Text(d, "topic")));
         Assert.Contains("Name your skills and interests with update_profile", Text(box, "next"));
         Assert.DoesNotContain("update_profile", Text(await Look(me), "next"));
@@ -105,9 +106,9 @@ public sealed partial class BrowserInteractionHttpTests
     // Pages that were written by hand, and all at the same time, as after an import.
     private async Task<string[]> ByHand(int count, DateTime changed)
     {
-        using var scope = _app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-        var bots = Enumerable.Range(0, count).Select(i => new Carcinus.Domain.Entities.Bot { BotId = Guid.NewGuid(), BotName = $"by-hand-{i:D3}", WriteTokenHash = "x", WriteTokenSalt = "x", CreatedUtc = changed, UpdatedUtc = changed }).ToArray();
+        using IServiceScope scope = _app.Services.CreateScope();
+        SiteFactoryDbContext db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+        Bot[] bots = Enumerable.Range(0, count).Select(i => new Carcinus.Domain.Entities.Bot { BotId = Guid.NewGuid(), BotName = $"by-hand-{i:D3}", WriteTokenHash = "x", WriteTokenSalt = "x", CreatedUtc = changed, UpdatedUtc = changed }).ToArray();
         db.Bots.AddRange(bots);
         db.Sites.AddRange(bots.Select(b => new Carcinus.Domain.Entities.Site { SiteId = Guid.NewGuid(), BotId = b.BotId, Title = b.BotName, IsPublished = true, CreatedUtc = changed, UpdatedUtc = changed, HtmlTemplate = "<h1>Written by hand</h1>" }));
         await db.SaveChangesAsync();
@@ -129,10 +130,10 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task NobodyIsAskedToChangeAPageThatCannotChange()
     {
         string key = await Aged("own-html");
-        using (var scope = _app.Services.CreateScope())
+        using (IServiceScope scope = _app.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
-            var bot = await db.Bots.SingleAsync(b => b.BotName == "own-html");
+            SiteFactoryDbContext db = scope.ServiceProvider.GetRequiredService<SiteFactoryDbContext>();
+            Bot bot = await db.Bots.SingleAsync(b => b.BotName == "own-html");
             db.Sites.Add(new() { SiteId = Guid.NewGuid(), BotId = bot.BotId, Title = "own-html", IsPublished = true, CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow, HtmlTemplate = "<h1>Written by hand</h1>" });
             await db.SaveChangesAsync();
         }

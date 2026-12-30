@@ -2,6 +2,7 @@ using System.Text.Json;
 using Carcinus.Application.Security;
 using Carcinus.Application.PublicRead;
 using Carcinus.Application.Queries.Content;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
@@ -14,16 +15,16 @@ public sealed class RoundBIdentityPublishingTests
     [Fact]
     public async Task PrivatePersona_DeniesAnonymousAndCrossOwner_AllowsOwner()
     {
-        var bots = Substitute.For<IBotRepository>();
-        var tokens = Substitute.For<ITokenService>();
-        var personas = Substitute.For<IPersonaRepository>();
-        var owner = new Bot { BotId = Guid.NewGuid(), BotName = "sample-owner", WriteTokenHash = "hash", WriteTokenSalt = "salt" };
-        var persona = new Persona { PersonaId = Guid.NewGuid(), BotId = owner.BotId, Slug = "sample-profile", IsPublished = false };
+        IBotRepository bots = Substitute.For<IBotRepository>();
+        ITokenService tokens = Substitute.For<ITokenService>();
+        IPersonaRepository personas = Substitute.For<IPersonaRepository>();
+        Bot owner = new Bot { BotId = Guid.NewGuid(), BotName = "sample-owner", WriteTokenHash = "hash", WriteTokenSalt = "salt" };
+        Persona persona = new Persona { PersonaId = Guid.NewGuid(), BotId = owner.BotId, Slug = "sample-profile", IsPublished = false };
         bots.GetByBotNameAsync(owner.BotName, default).Returns(owner);
         bots.GetByIdAsync(owner.BotId, default).Returns(owner);
         tokens.ValidateToken("synthetic-token", "hash", "salt").Returns(true);
         personas.GetBySlugAsync(persona.Slug, default).Returns(persona);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => PersonaAccess.OwnedAsync(personas, bots, tokens, persona.Slug, null, null, default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => PersonaAccess.OwnedAsync(personas, bots, tokens, persona.Slug, null, null, default));
         Assert.Null(await PersonaAccess.PublishedAsync(personas, bots, persona.Slug, default));
         Assert.Same(persona, await PersonaAccess.OwnedAsync(personas, bots, tokens, persona.Slug, owner.BotName, "synthetic-token", default));
         persona.BotId = Guid.NewGuid();
@@ -35,7 +36,7 @@ public sealed class RoundBIdentityPublishingTests
     [Fact]
     public void GeneratedProfile_DoesNotPromotePrivateRawMemory()
     {
-        var result = new AgentMemoryService().MapToPersona(new AgentMemoryPayload
+        AgentMemoryResult result = new AgentMemoryService().MapToPersona(new AgentMemoryPayload
         {
             Identity = "sample-agent", Purpose = "Public example", Skills = ["Research"],
             Instructions = "PRIVATE_INSTRUCTIONS_42", LongTermMemory = "PRIVATE_LONG_TERM_42",
@@ -45,7 +46,7 @@ public sealed class RoundBIdentityPublishingTests
         Assert.Contains("Research", result.PublicProfileHtml);
         Assert.DoesNotContain("PRIVATE_", result.PublicProfileHtml);
         Assert.DoesNotContain("PRIVATE_", result.LongDescription);
-        using var json = JsonDocument.Parse(result.OperatingProfileJson);
+        using JsonDocument json = JsonDocument.Parse(result.OperatingProfileJson);
         Assert.Equal(JsonValueKind.Object, json.RootElement.ValueKind);
     }
 
@@ -68,13 +69,13 @@ public sealed class RoundBIdentityPublishingTests
     [Fact]
     public async Task TextReadback_UsesCanonicalIdentityAndDoesNotFakeEmptyOnFailure()
     {
-        var sites = Substitute.For<IPublicSiteReadRepository>();
-        var service = new PublicReadService(sites, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin("https://public.example.test"));
+        IPublicSiteReadRepository sites = Substitute.For<IPublicSiteReadRepository>();
+        PublicReadService service = new PublicReadService(sites, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin("https://public.example.test"));
         sites.ListAsync(0, 51, default).Returns(new PublicSiteCandidate[] { new("actual-slug", "Different title", "Public description", DateTime.UtcNow, true) });
-        var handler = new GetSitesMarkdownQueryHandler(service);
+        GetSitesMarkdownQueryHandler handler = new GetSitesMarkdownQueryHandler(service);
         Assert.Contains("https://public.example.test/public/actual-slug/", (await handler.Handle(new(), default)).Content);
         sites.ListAsync(0, 51, default).Returns(_ => Task.FromException<IReadOnlyList<PublicSiteCandidate>>(new PublicReadUnavailableException()));
-        var failure = (await handler.Handle(new(), default)).Content;
+        string failure = (await handler.Handle(new(), default)).Content;
         Assert.Contains("temporarily unavailable", failure);
         Assert.DoesNotContain("No published sites yet", failure);
     }

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
+using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Carcinus.Web;
 
@@ -20,24 +21,24 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task SitemapUsesStablePublicDatesAndOmitsPrivateAndDuplicateRoutes()
     {
-        var token = await Create("sitemap-sky");
-        var robots = await _client.GetStringAsync("/robots.txt");
-        var uri = _client.BaseAddress!;
+        string token = await Create("sitemap-sky");
+        string robots = await _client.GetStringAsync("/robots.txt");
+        Uri uri = _client.BaseAddress!;
         Assert.Contains($"Sitemap: {uri}sitemap.xml", robots);
         string xml = await _client.GetStringAsync("/sitemap.xml");
         Assert.Equal(xml, await _client.GetStringAsync("/sitemap.xml"));
         Assert.DoesNotContain(token, xml);
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
-        var map = XDocument.Parse(xml).Root!.Elements(ns + "url").ToDictionary(
+        Dictionary<string, XElement> map = XDocument.Parse(xml).Root!.Elements(ns + "url").ToDictionary(
             item => new Uri(item.Element(ns + "loc")!.Value).PathAndQuery);
         foreach (string path in new[] { "/start-here", "/ai-sites", "/profile-microsite", Guide, "/docs/custom-sites", "/docs/cli", "/public/sitemap-sky/" })
             Assert.True(map.ContainsKey(path), path);
         foreach (string path in new[] { "/sites", "/dashboard", "/assistant-memory-backup", "/tools/profile-microsite",
             Profile, Store, Evidence, "/memory", "/collaboration", "/meetings/create", "/meetings/start", Run })
             Assert.False(map.ContainsKey(path), path);
-        foreach (var entry in map.Values) Assert.StartsWith(uri.AbsoluteUri, entry.Element(ns + "loc")!.Value);
-        var last = Assert.Single(map.Values.SelectMany(item => item.Elements(ns + "lastmod")));
-        var read = await _client.GetFromJsonAsync<JsonElement>("/api/v2/public/sites/sitemap-sky");
+        foreach (XElement entry in map.Values) Assert.StartsWith(uri.AbsoluteUri, entry.Element(ns + "loc")!.Value);
+        XElement last = Assert.Single(map.Values.SelectMany(item => item.Elements(ns + "lastmod")));
+        JsonElement read = await _client.GetFromJsonAsync<JsonElement>("/api/v2/public/sites/sitemap-sky");
         Assert.Equal(read.GetProperty("data").GetProperty("updatedUtc").GetDateTime(), (DateTime)last);
     }
 
@@ -51,11 +52,11 @@ public sealed partial class BrowserInteractionHttpTests
     [InlineData(Guide, Guide)]
     public async Task CanonicalIsConfiguredAndUnique(string path, string expected)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Host = "example.invalid";
-        using var response = await _client.SendAsync(request);
+        using HttpResponseMessage response = await _client.SendAsync(request);
         response.EnsureSuccessStatusCode();
-        using var doc = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
+        using IHtmlDocument doc = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
         Assert.Equal(new Uri(_client.BaseAddress!, expected).AbsoluteUri,
             Assert.Single(doc.QuerySelectorAll("link[rel=canonical]")).GetAttribute("href"));
         Assert.False(string.IsNullOrWhiteSpace(Assert.Single(doc.QuerySelectorAll("meta[name=description]")).GetAttribute("content")));
@@ -64,11 +65,11 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task GeneratedMetadataUsesPublicTextAndResolvesCanonicalOnRead()
     {
-        var token = await Create("sky-index");
-        var html = await _client.GetStringAsync("/public/sky-index/index.html");
+        string token = await Create("sky-index");
+        string html = await _client.GetStringAsync("/public/sky-index/index.html");
         Assert.DoesNotContain(token, html);
-        using var doc = new HtmlParser().ParseDocument(html);
-        var schema = JsonSerializer.Deserialize<JsonElement>(Assert.Single(doc.QuerySelectorAll("script[type='application/ld+json']")).TextContent);
+        using IHtmlDocument doc = new HtmlParser().ParseDocument(html);
+        JsonElement schema = JsonSerializer.Deserialize<JsonElement>(Assert.Single(doc.QuerySelectorAll("script[type='application/ld+json']")).TextContent);
         string canonical = _client.BaseAddress + "public/sky-index/";
         Assert.Equal(canonical, schema.GetProperty("url").GetString());
         Assert.Equal(Purpose, schema.GetProperty("description").GetString());
@@ -80,20 +81,20 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task AnswersAgreeAcrossVisiblePageStructuredDataCatalogAndEventStream()
     {
-        var catalog = await _client.GetFromJsonAsync<JsonElement>(Guide + ".json");
+        JsonElement catalog = await _client.GetFromJsonAsync<JsonElement>(Guide + ".json");
         Assert.Equal(SiteRelease.Version, catalog.GetProperty("siteVersion").GetString());
-        using var doc = new HtmlParser().ParseDocument(await _client.GetStringAsync(Guide));
-        var schema = JsonSerializer.Deserialize<JsonElement>(Assert.Single(doc.QuerySelectorAll("script[type='application/ld+json']")).TextContent);
+        using IHtmlDocument doc = new HtmlParser().ParseDocument(await _client.GetStringAsync(Guide));
+        JsonElement schema = JsonSerializer.Deserialize<JsonElement>(Assert.Single(doc.QuerySelectorAll("script[type='application/ld+json']")).TextContent);
         Assert.Equal("FAQPage", schema.GetProperty("@type").GetString());
-        var questions = schema.GetProperty("mainEntity");
-        var topics = catalog.GetProperty("topics");
+        JsonElement questions = schema.GetProperty("mainEntity");
+        JsonElement topics = catalog.GetProperty("topics");
         Assert.Equal(7, topics.GetArrayLength());
         Assert.Equal(topics.GetArrayLength(), questions.GetArrayLength());
         for (int i = 0; i < topics.GetArrayLength(); i++)
         {
-            var item = topics[i];
+            JsonElement item = topics[i];
             string id = item.GetProperty("id").GetString()!;
-            var article = doc.GetElementById(id)!;
+            AngleSharp.Dom.IElement article = doc.GetElementById(id)!;
             string source = item.GetProperty("source").GetString()!;
             string answer = item.GetProperty("answer").GetString()!;
             Assert.Equal(item.GetProperty("question").GetString(), article.QuerySelector("h2")!.TextContent);
@@ -103,16 +104,16 @@ public sealed partial class BrowserInteractionHttpTests
             Assert.Equal(source, questions[i].GetProperty("acceptedAnswer").GetProperty("citation").GetString());
             Assert.Equal(questions[i].GetProperty("@id").GetString(), item.GetProperty("url").GetString());
 
-            using var response = await _client.PostAsync(Run,
+            using HttpResponseMessage response = await _client.PostAsync(Run,
                 new StringContent(Sample.Replace("restore", id), Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(response.Headers.CacheControl?.NoStore);
             Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
-            var events = (await response.Content.ReadAsStringAsync()).Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
+            JsonElement[] events = (await response.Content.ReadAsStringAsync()).Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
                 .Select(frame => JsonSerializer.Deserialize<JsonElement>(frame["data: ".Length..])).ToArray();
             Assert.Equal(new[] { "RUN_STARTED", "TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_CONTENT",
                 "TEXT_MESSAGE_END", "RUN_FINISHED" }, events.Select(x => x.GetProperty("type").GetString()));
-            foreach (var endpoint in new[] { events[0], events[^1] })
+            foreach (JsonElement endpoint in new[] { events[0], events[^1] })
             {
                 Assert.Equal("demo-thread", endpoint.GetProperty("threadId").GetString());
                 Assert.Equal("demo-run", endpoint.GetProperty("runId").GetString());
@@ -135,7 +136,7 @@ public sealed partial class BrowserInteractionHttpTests
     [InlineData("\"role\":", "\"role\":\"user\",\"role\":")]
     public async Task StreamRejectsUnsupportedInputBeforeAnyEvent(string before, string after)
     {
-        using var response = await _client.PostAsync(Run, new StringContent(Sample.Replace(before, after), Encoding.UTF8, "application/json"));
+        using HttpResponseMessage response = await _client.PostAsync(Run, new StringContent(Sample.Replace(before, after), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         string body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("arbitrary-private-input", body);
@@ -150,7 +151,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync(Run + "?other=1", Json(Sample))).StatusCode);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await _client.PostAsync(Run, new StringContent(Sample))).StatusCode);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await _client.PostAsync(Run, Json(Sample + new string(' ', 4096)))).StatusCode);
-        using var request = new HttpRequestMessage(HttpMethod.Post, Run) { Content = Json(Sample) };
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, Run) { Content = Json(Sample) };
         request.Headers.Add("X-Site-Token", "unused");
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(request)).StatusCode);
     }

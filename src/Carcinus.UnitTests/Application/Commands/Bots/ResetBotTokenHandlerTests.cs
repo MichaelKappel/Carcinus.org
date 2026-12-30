@@ -1,9 +1,10 @@
 using Carcinus.Application.Commands.Bots;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using NSubstitute;
-using MediatR;
+using Carcinus.Application.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Carcinus.UnitTests.Application.Commands.Bots;
@@ -32,7 +33,7 @@ public sealed class ResetBotTokenHandlerTests
         _tokens.HashToken("synthetic-new-token").Returns(("new-hash", "new-salt"));
     }
     private RequestBotTokenResetCommandHandler RequestHandler() => new(_bots, _proofs, _email, _limiter, NullLogger<RequestBotTokenResetCommandHandler>.Instance);
-    private ResetBotTokenCommandHandler ConfirmHandler() => new(_bots, _tokens, _proofs, Substitute.For<IMediator>());
+    private ResetBotTokenCommandHandler ConfirmHandler() => new(_bots, _tokens, _proofs);
     private ResetBotTokenCommand Confirm(string proof) => new() { BotName = _bot.BotName, Challenge = proof };
     private RequestBotTokenResetCommand Request(string email) => new() { BotName = _bot.BotName, Email = email };
 
@@ -47,7 +48,7 @@ public sealed class ResetBotTokenHandlerTests
         await _bots.DidNotReceiveWithAnyArgs().TryRotateTokenAsync(default!, default!, default!, default);
         _bots.TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default).Returns(_ => { _bot.WriteTokenHash = "new-hash"; _bot.WriteTokenSalt = "new-salt"; return true; });
         (await ConfirmHandler().Handle(Confirm(delivered!), default)).Should().Be("synthetic-new-token");
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(delivered!), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(delivered!), default));
         await _bots.Received(1).TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default);
     }
 
@@ -57,7 +58,7 @@ public sealed class ResetBotTokenHandlerTests
     [InlineData("not-a-proof")]
     public async Task MissingOrForgedProofNeverRotates(string proof)
     {
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(proof), default));
         _tokens.DidNotReceive().GenerateToken();
         await _bots.DidNotReceiveWithAnyArgs().TryRotateTokenAsync(default!, default!, default!, default);
     }
@@ -65,32 +66,32 @@ public sealed class ResetBotTokenHandlerTests
     [Fact]
     public async Task ExpiredProofDoesNotRotate()
     {
-        var proof = _proofs.Issue(_bot);
+        string proof = _proofs.Issue(_bot);
         _clock.Now += BotResetProofService.Lifetime;
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(proof), default));
         _tokens.DidNotReceive().GenerateToken();
     }
 
     [Fact]
     public async Task CrossBotChangedMailboxAndChangedCredentialProofsFail()
     {
-        var other = new Bot { BotId = Guid.NewGuid(), ContactEmail = _bot.ContactEmail, WriteTokenHash = _bot.WriteTokenHash, WriteTokenSalt = _bot.WriteTokenSalt };
-        var proof = _proofs.Issue(_bot);
+        Bot other = new Bot { BotId = Guid.NewGuid(), ContactEmail = _bot.ContactEmail, WriteTokenHash = _bot.WriteTokenHash, WriteTokenSalt = _bot.WriteTokenSalt };
+        string proof = _proofs.Issue(_bot);
         _proofs.Verify(other, proof).Should().BeFalse();
         _bot.ContactEmail = "different@example.test";
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(proof), default));
         _bot.ContactEmail = "owner@example.test";
         _bot.WriteTokenSalt = "different";
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(proof), default));
         _tokens.DidNotReceive().GenerateToken();
     }
 
     [Fact]
     public async Task ConcurrentLoserDoesNotReturnToken()
     {
-        var proof = _proofs.Issue(_bot);
+        string proof = _proofs.Issue(_bot);
         _bots.TryRotateTokenAsync(_bot, "new-hash", "new-salt", Arg.Any<DateTime>(), default).Returns(false);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => ConfirmHandler().Handle(Confirm(proof), default));
+        await Assert.ThrowsAsync<UnauthorizedException>(() => ConfirmHandler().Handle(Confirm(proof), default));
     }
 
     [Fact]

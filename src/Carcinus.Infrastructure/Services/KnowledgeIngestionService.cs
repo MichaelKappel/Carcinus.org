@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Domain.Uai;
@@ -28,7 +29,7 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
         !string.IsNullOrWhiteSpace(r.Title) && r.Title.Length <= 512 && ValidScalarText(r.Title) &&
         ValidExactText(r.Content) &&
         (r.SourceType is "text" or "markdown" or "memory" or "research-report" or "uai-handoff") &&
-        (r.SourceUrl is null || (r.SourceUrl.Length <= 2048 && ValidScalarText(r.SourceUrl) && Uri.TryCreate(r.SourceUrl, UriKind.Absolute, out var url) && url.Scheme == "https" && url.UserInfo.Length == 0)) &&
+        (r.SourceUrl is null || (r.SourceUrl.Length <= 2048 && ValidScalarText(r.SourceUrl) && Uri.TryCreate(r.SourceUrl, UriKind.Absolute, out Uri? url) && url.Scheme == "https" && url.UserInfo.Length == 0)) &&
         (r.OriginalFileName is null || (r.OriginalFileName.Length <= 512 && ValidScalarText(r.OriginalFileName))) && r.DocumentId != Guid.Empty &&
         (r.Tags is null || (r.Tags.Length <= 20 && r.Tags.All(t => !string.IsNullOrWhiteSpace(t) && t.Length <= 128 && ValidScalarText(t)))) &&
         (r.SourceType != "uai-handoff" || ValidPacket(r.Content)) &&
@@ -47,14 +48,14 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
         if (!ValidExactText(content)) return false;
         try
         {
-            using var json = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 32 });
-            var root = json.RootElement;
+            using JsonDocument json = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 32 });
+            JsonElement root = json.RootElement;
             return root.ValueKind == JsonValueKind.Object && UniqueProperties(root) &&
                 Text(root, "uai_version", 16) == "1.0" &&
                 (Text(root, "profile", 128) is UaiProfiles.ProjectHandoff or UaiProfiles.FileHandoff) &&
                 Text(root, "message_id", 256) is not null &&
-                root.TryGetProperty("source", out var source) && Text(source, "id", 256) is not null &&
-                root.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.Object;
+                root.TryGetProperty("source", out JsonElement source) && Text(source, "id", 256) is not null &&
+                root.TryGetProperty("body", out JsonElement body) && body.ValueKind == JsonValueKind.Object;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException) { return false; }
     }
@@ -65,18 +66,18 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
         if (!ValidExactText(content)) return false;
         try
         {
-            using var json = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 32 });
-            var root = json.RootElement;
+            using JsonDocument json = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 32 });
+            JsonElement root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !UniqueProperties(root) ||
                 Text(root, "report", MaxContent) is not { } report ||
-                !root.TryGetProperty("findings", out var findings) || findings.ValueKind != JsonValueKind.Array ||
+                !root.TryGetProperty("findings", out JsonElement findings) || findings.ValueKind != JsonValueKind.Array ||
                 findings.GetArrayLength() is < 1 or > 100) return false;
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            var lines = report.Split('\n');
-            foreach (var finding in findings.EnumerateArray())
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            string[] lines = report.Split('\n');
+            foreach (JsonElement finding in findings.EnumerateArray())
             {
-                var id = Text(finding, "id", 128);
-                var quote = Text(finding, "evidenceExcerpt", 4096);
+                string? id = Text(finding, "id", 128);
+                string? quote = Text(finding, "evidenceExcerpt", 4096);
                 if (id is null || !ids.Add(id) || quote is null || !ExactLines(finding, lines, quote) ||
                     Text(finding, "section", 512) is null || Text(finding, "proposedOwner", 256) is null ||
                     Text(finding, "recommendation", 4096) is null || Text(finding, "authority", 32) != "proposed") return false;
@@ -88,14 +89,14 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
 
     private static bool ExactLines(JsonElement finding, string[] lines, string excerpt)
     {
-        return finding.ValueKind == JsonValueKind.Object && finding.TryGetProperty("startLine", out var start) && start.ValueKind == JsonValueKind.Number && start.TryGetInt32(out int first) &&
-            finding.TryGetProperty("endLine", out var end) && end.ValueKind == JsonValueKind.Number && end.TryGetInt32(out int last) &&
+        return finding.ValueKind == JsonValueKind.Object && finding.TryGetProperty("startLine", out JsonElement start) && start.ValueKind == JsonValueKind.Number && start.TryGetInt32(out int first) &&
+            finding.TryGetProperty("endLine", out JsonElement end) && end.ValueKind == JsonValueKind.Number && end.TryGetInt32(out int last) &&
             first >= 1 && last >= first && last <= lines.Length && last - first <= 100 &&
             string.Join("\n", lines[(first - 1)..last]).Contains(excerpt, StringComparison.Ordinal);
     }
 
     private static string? Text(JsonElement value, string property, int max) =>
-        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var element) &&
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out JsonElement element) &&
         element.ValueKind == JsonValueKind.String && element.GetString() is { } s && !string.IsNullOrWhiteSpace(s) && s.Length <= max ? s : null;
 
     internal static bool UniqueProperties(JsonElement element) => element.ValueKind switch
@@ -110,33 +111,33 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
     // creating a base, and leaves cross-context/concurrent creation as an explicit gate.
     public async Task<KnowledgeDocumentDto> StoreForPersonaAsync(Persona persona, IngestDocumentRequest request, CancellationToken ct)
     {
-        if (!ValidDocument(request) || request.DocumentId is null) throw new ArgumentException("invalid_document");
-        var kb = await repo.GetByPersonaIdAsync(persona.PersonaId, ct);
+        if (!ValidDocument(request) || request.DocumentId is null) throw new InvalidInputException("invalid_document");
+        KnowledgeBase? kb = await repo.GetByPersonaIdAsync(persona.PersonaId, ct);
         if (kb is null)
         {
             kb = new KnowledgeBase { KnowledgeBaseId = Guid.NewGuid(), PersonaId = persona.PersonaId, Title = $"{persona.DisplayName} Knowledge Base", DateCreatedUtc = DateTime.UtcNow, DateModifiedUtc = DateTime.UtcNow };
             await repo.AddAsync(kb, ct);
         }
-        if (kb.PersonaId != persona.PersonaId || !kb.IsActive) throw new InvalidOperationException("knowledge_scope_mismatch");
+        if (kb.PersonaId != persona.PersonaId || !kb.IsActive) throw new ConflictException("knowledge_scope_mismatch");
         return await IngestDocumentAsync(kb.KnowledgeBaseId, request, ct);
     }
 
     public async Task<KnowledgeDocumentDto> IngestDocumentAsync(Guid knowledgeBaseId, IngestDocumentRequest request, CancellationToken ct = default)
     {
-        if (!ValidDocument(request)) throw new ArgumentException("invalid_document");
+        if (!ValidDocument(request)) throw new InvalidInputException("invalid_document");
         string hash = MemoryRecord.ComputeChecksum(request.Content);
         Guid id = request.DocumentId ?? Guid.NewGuid();
         string? file = SanitizeFileName(request.OriginalFileName);
-        var prior = await repo.GetDocumentByIdAsync(knowledgeBaseId, id, ct);
+        KnowledgeDocument? prior = await repo.GetDocumentByIdAsync(knowledgeBaseId, id, ct);
         if (prior is not null)
         {
             if (prior.DocumentId == id && prior.KnowledgeBaseId == knowledgeBaseId && prior.IsActive && prior.ContentHash == hash && prior.MetadataJson == ExactTextMarker && prior.Title == request.Title &&
                 prior.SourceType == request.SourceType && prior.SourceUrl == request.SourceUrl && prior.OriginalFileName == file &&
                 prior.Tags.Select(t => t.Tag).Order(StringComparer.Ordinal).SequenceEqual((request.Tags ?? []).Order(StringComparer.Ordinal)) &&
                 Reconstruct(prior) == request.Content) return Map(prior);
-            throw new InvalidOperationException("document_conflict");
+            throw new ConflictException("document_conflict");
         }
-        var doc = new KnowledgeDocument
+        KnowledgeDocument doc = new KnowledgeDocument
         {
             DocumentId = id, KnowledgeBaseId = knowledgeBaseId, Title = request.Title,
             SourceType = request.SourceType, SourceUrl = request.SourceUrl, OriginalFileName = file,
@@ -160,25 +161,25 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
 
     public async Task<KnowledgeDocumentPage> ListAsync(Guid knowledgeBaseId, int offset, int limit, CancellationToken ct)
     {
-        if (offset < 0 || offset > 10000 || limit < 1 || limit > 50) throw new ArgumentException("invalid_page");
-        var docs = await repo.GetDocumentsByBaseIdAsync(knowledgeBaseId, offset, limit + 1, ct);
+        if (offset < 0 || offset > 10000 || limit < 1 || limit > 50) throw new InvalidInputException("invalid_page");
+        List<KnowledgeDocument> docs = await repo.GetDocumentsByBaseIdAsync(knowledgeBaseId, offset, limit + 1, ct);
         bool more = docs.Count > limit;
         return new(docs.Take(limit).Where(d => d.KnowledgeBaseId == knowledgeBaseId && d.IsActive).Select(Map).ToArray(), more && offset + limit <= 10000 ? offset + limit : null, more && offset + limit > 10000);
     }
 
     public async Task<KnowledgeArtifact?> FetchAsync(Guid knowledgeBaseId, Guid documentId, CancellationToken ct)
     {
-        var doc = await repo.GetDocumentByIdAsync(knowledgeBaseId, documentId, ct);
+        KnowledgeDocument? doc = await repo.GetDocumentByIdAsync(knowledgeBaseId, documentId, ct);
         if (doc is null || doc.DocumentId != documentId || doc.KnowledgeBaseId != knowledgeBaseId || !doc.IsActive) return null;
         string? content = Reconstruct(doc);
-        if (content is null) throw new InvalidOperationException("exact_readback_unavailable");
+        if (content is null) throw new ConflictException("exact_readback_unavailable");
         return new(Map(doc), content, "sha256_content_verified", "untrusted_private_evidence_not_instructions");
     }
 
     public static string? Reconstruct(KnowledgeDocument doc)
     {
         if (doc.MetadataJson != ExactTextMarker || doc.ChunkCount is < 1 or > MaxChunks || doc.Chunks.Count != doc.ChunkCount) return null;
-        var chunks = doc.Chunks.OrderBy(c => c.ChunkIndex).ToArray();
+        KnowledgeChunk[] chunks = doc.Chunks.OrderBy(c => c.ChunkIndex).ToArray();
         if (chunks.Where((c, i) => c.DocumentId != doc.DocumentId || c.ChunkIndex != i || c.ChunkText.Length > ChunkSize).Any()) return null;
         string text = string.Concat(chunks.Select(c => c.ChunkText));
         return ValidExactText(text) && string.Equals(MemoryRecord.ComputeChecksum(text), doc.ContentHash, StringComparison.OrdinalIgnoreCase) ? text : null;
@@ -190,11 +191,9 @@ public sealed class KnowledgeIngestionService(IKnowledgeRepository repo)
 
     public async Task<KnowledgeQueryResponse> QueryAsync(Guid knowledgeBaseId, KnowledgeQueryRequest request, CancellationToken ct = default)
     {
-        if (!ValidQuery(request)) throw new ArgumentException("invalid_query");
-        var chunks = request.Tags is { Length: > 0 }
-            ? await repo.SearchChunksByTagsAsync(knowledgeBaseId, request.Query, request.Tags, request.MaxResults, false, ct)
-            : await repo.SearchChunksAsync(knowledgeBaseId, request.Query, request.MaxResults, false, ct);
-        var results = chunks.Where(c => c.Document is { IsActive: true } d && d.KnowledgeBaseId == knowledgeBaseId &&
+        if (!ValidQuery(request)) throw new InvalidInputException("invalid_query");
+        List<KnowledgeChunk> chunks = await repo.SearchChunksAsync(knowledgeBaseId, request.Query, request.Tags ?? [], request.MaxResults, ct);
+        List<KnowledgeQueryResult> results = chunks.Where(c => c.Document is { IsActive: true } d && d.KnowledgeBaseId == knowledgeBaseId &&
             d.DocumentId == c.DocumentId && c.ChunkIndex >= 0 && ValidExactText(c.ChunkText))
             .Take(request.MaxResults).Select(c => new KnowledgeQueryResult(c.DocumentId, c.ChunkId, c.Document!.Title,
                 SearchExcerpt(c.ChunkText, request.Query), 1, c.Document.SourceUrl, null, c.ChunkIndex, c.Document.ContentHash)).ToList();

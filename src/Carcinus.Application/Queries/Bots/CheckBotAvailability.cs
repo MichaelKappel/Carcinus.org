@@ -1,25 +1,24 @@
+using System.Text.Json.Serialization;
+using Carcinus.Application.Messaging;
+using Carcinus.Domain;
 using Carcinus.Domain.Interfaces;
-using MediatR;
 
 namespace Carcinus.Application.Queries.Bots;
 
-public sealed record CheckBotAvailabilityQuery : IRequest<AvailabilityResult>
+public sealed record CheckBotAvailabilityQuery : IQuery<AvailabilityResult>
 {
     public string BotName { get; init; } = string.Empty;
 }
 
-public sealed record AvailabilityResult(bool Available);
+/// <param name="Reason">Why nobody can register this name now.</param>
+public sealed record AvailabilityResult(bool Available, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null);
 
-public sealed class CheckBotAvailabilityQueryHandler
-    : IRequestHandler<CheckBotAvailabilityQuery, AvailabilityResult>
+public sealed class CheckBotAvailabilityQueryHandler(IBotRepository bots) : IRequestHandler<CheckBotAvailabilityQuery, AvailabilityResult>
 {
-    private readonly IBotRepository _botRepo;
-
-    public CheckBotAvailabilityQueryHandler(IBotRepository botRepo) => _botRepo = botRepo;
-
+    // The same rules as for the registration, or a name would be free here and refused there.
     public async Task<AvailabilityResult> Handle(CheckBotAvailabilityQuery query, CancellationToken ct)
     {
-        var exists = await _botRepo.ExistsAsync(query.BotName, ct);
-        return new AvailabilityResult(!exists);
+        string? reason = !Slug.IsValid(query.BotName) ? $"A name needs {Slug.Rule}." : Slug.IsReserved(query.BotName) ? Slug.WhyReserved : await bots.ExistsAsync(query.BotName, ct) ? "This name is taken." : null;
+        return new(reason == null, reason);
     }
 }

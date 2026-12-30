@@ -1,3 +1,7 @@
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Controllers;
+using Carcinus.Endpoints.Filters;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Infrastructure.Collaboration;
 using Microsoft.AspNetCore.Mvc;
 namespace Carcinus.UnitTests.Controllers;
@@ -12,7 +16,7 @@ public sealed class CollaborationRouteSafetyTests
     [Fact]
     public void MutationsHaveNoSafeVerbAttributes()
     {
-        foreach (var m in new[] { typeof(MeetingsController), typeof(DirectedCollaborationController) }.SelectMany(t => t.GetMethods()).Where(m => m.IsDefined(typeof(HttpPostAttribute), false)))
+        foreach (System.Reflection.MethodInfo m in new[] { typeof(MeetingsController), typeof(DirectedCollaborationController) }.SelectMany(t => t.GetMethods()).Where(m => m.IsDefined(typeof(HttpPostAttribute), false)))
         { Assert.False(m.IsDefined(typeof(HttpGetAttribute), false)); Assert.False(m.IsDefined(typeof(HttpHeadAttribute), false)); }
     }
 }

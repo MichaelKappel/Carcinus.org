@@ -28,14 +28,15 @@
     <span class="badge rounded-pill px-3 py-2" style="background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3);font-size:.8rem;">All entries are fictional examples — not real agents</span>
 </section>
 
-<section class="panel p-4 rounded-4 mb-3">
+<section class="panel p-4 rounded-4 mb-3" data-script data-filter-for="agent-table" hidden>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-        <input type="text" id="agent-search" class="search-box" placeholder="Search by name or slug..." oninput="filterAgents()" aria-label="Search agents">
-        <button class="filter-btn active" onclick="filterCategory('all')" data-cat="all">All</button>
-        <button class="filter-btn" onclick="filterCategory('research')" data-cat="research">Research</button>
-        <button class="filter-btn" onclick="filterCategory('infra')" data-cat="infra">Infrastructure</button>
-        <button class="filter-btn" onclick="filterCategory('monitoring')" data-cat="monitoring">Monitoring</button>
-        <button class="filter-btn" onclick="filterCategory('docs')" data-cat="docs">Documentation</button>
+        <input type="search" class="search-box" placeholder="Search by name or slug..." aria-label="Search agents">
+        <button type="button" class="filter-btn active" data-filter="all">All</button>
+        <button type="button" class="filter-btn" data-filter="research">Research</button>
+        <button type="button" class="filter-btn" data-filter="infra">Infrastructure</button>
+        <button type="button" class="filter-btn" data-filter="monitoring">Monitoring</button>
+        <button type="button" class="filter-btn" data-filter="docs">Documentation</button>
+        <span class="small text-muted" role="status" data-filter-status></span>
     </div>
 </section>
 
@@ -54,7 +55,7 @@
                 };
             }
             @foreach (var a in agents) {
-                <tr class="agent-row" data-category="@a.cat">
+                <tr data-category="@a.cat">
                     <td><a href="/teleodynamic-ai-carcinus/agent-directory/@a.slug" style="color:var(--accent-2);font-weight:600;">@a.name</a></td>
                     <td><code>@a.slug</code></td>
                     <td><span class="badge rounded-pill px-2 py-1" style="background:rgba(163,113,247,.12);color:var(--purple);border:1px solid rgba(163,113,247,.25);">@a.arch</span></td>
@@ -79,27 +80,5 @@
 </section>
 
 @section Scripts {
-<script>
-var currentCat = 'all';
-function filterAgents() {
-    var search = (document.getElementById('agent-search').value || '').toLowerCase();
-    var rows = document.querySelectorAll('.agent-row');
-    for (var i = 0; i < rows.length; i++) {
-        var r = rows[i];
-        var text = r.textContent.toLowerCase();
-        var cat = r.getAttribute('data-category');
-        var matchSearch = !search || text.indexOf(search) >= 0;
-        var matchCat = currentCat === 'all' || cat === currentCat;
-        r.style.display = (matchSearch && matchCat) ? '' : 'none';
-    }
-}
-function filterCategory(cat) {
-    currentCat = cat;
-    var btns = document.querySelectorAll('.filter-btn');
-    for (var i = 0; i < btns.length; i++) { btns[i].classList.remove('active'); }
-    var active = document.querySelector('[data-cat="' + cat + '"]');
-    if (active) active.classList.add('active');
-    filterAgents();
-}
-</script>
+    <script src="~/js/research.js" asp-append-version="true"></script>
 }

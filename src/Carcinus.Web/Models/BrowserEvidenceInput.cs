@@ -14,10 +14,10 @@ public static class BrowserEvidenceInput
     {
         if (file is null) return ValidText(text) ? text : null;
         if (!string.IsNullOrEmpty(text) || file.Length is < 1 or > MaxFileBytes) return null;
-        var bytes = new byte[(int)file.Length];
+        byte[] bytes = new byte[(int)file.Length];
         try
         {
-            await using var stream = file.OpenReadStream();
+            await using Stream stream = file.OpenReadStream();
             await stream.ReadExactlyAsync(bytes.AsMemory(), ct);
             // Reject a stream that supplies more bytes than its declared length, rather than silently truncating evidence.
             if (await stream.ReadAsync(new byte[1].AsMemory(), ct) != 0) return null;

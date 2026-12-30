@@ -1,0 +1,79 @@
+{
+  "manifest": {
+    "bundleId": "evidence-bundle-agent-b",
+    "agentName": "Sample Agent B",
+    "scenario": "Resource Pressure",
+    "version": "1.1.0",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "note": "Invented sample data. No real agent, telemetry or evaluation stands behind it."
+  },
+  "evaluationPacket": {
+    "packetId": "eval-sample-b-20260602-001",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "agentSlug": "sample-agent-b",
+    "claimStatus": "Framing claim",
+    "resourceBudgetSummary": {
+      "computeBudget": 800,
+      "consumed": 680,
+      "threshold": 0.8,
+      "status": "WARNING"
+    },
+    "fastLoopSummary": {
+      "updatesThisPeriod": 58000,
+      "avgUpdateMagnitude": 0.0005,
+      "convergenceMetric": 0.78
+    },
+    "slowLoopSummary": {
+      "proposalsConsidered": 4,
+      "accepted": 1,
+      "modified": 0,
+      "noOpRejected": 3
+    },
+    "structuralActions": [
+      {
+        "op": "no-op",
+        "target": "proposed-split-x",
+        "reason": "budget would exceed threshold",
+        "budgetImpact": 0
+      },
+      {
+        "op": "no-op",
+        "target": "proposed-add-y",
+        "reason": "maintenance cost too high",
+        "budgetImpact": 0
+      },
+      {
+        "op": "no-op",
+        "target": "proposed-merge-z",
+        "reason": "insufficient budget headroom",
+        "budgetImpact": 0
+      },
+      {
+        "op": "add",
+        "target": "module-d",
+        "reason": "critical capability",
+        "budgetImpact": 80
+      }
+    ],
+    "noOpCount": 3,
+    "blockedActionCount": 0,
+    "publicSymbolAnchors": [
+      "https://example.com/evidence/sample-b-001",
+      "https://example.com/evidence/sample-b-002"
+    ],
+    "reviewerStatus": "pending-human-review",
+    "safetyBoundaryFlags": {
+      "resourceBudgetExceeded": false,
+      "structuralAnomalyDetected": false,
+      "noOpFrequencyIncreasing": true,
+      "evidenceChainBroken": false,
+      "claimBoundaryViolated": false,
+      "humanReviewRequested": true
+    },
+    "evidenceLinks": [
+      "https://example.com/public/evidence/sb-ev-001"
+    ],
+    "caveats": "Sample Agent B is under resource pressure. No-op frequency is increasing. 85% of the budget is used, above the threshold of 80%. Human review requested. Only one addition accepted out of four proposals."
+  },
+  "safetySummary": "Two safety flags are raised: noOpFrequencyIncreasing and humanReviewRequested."
+}

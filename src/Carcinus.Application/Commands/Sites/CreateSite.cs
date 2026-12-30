@@ -1,14 +1,13 @@
 using Carcinus.Application.Security;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
-using Carcinus.Domain.Events;
 using Carcinus.Domain.Interfaces;
-using MediatR;
-using Microsoft.Extensions.Logging;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Commands.Sites;
 
-public sealed record CreateSiteCommand : IRequest<SiteDto>
+public sealed record CreateSiteCommand : ICommand<SiteDto>
 {
     public string BotName { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
@@ -24,37 +23,31 @@ public sealed class CreateSiteCommandHandler
     private readonly ISiteRepository _siteRepo;
     private readonly IBotRepository _botRepo;
     private readonly ITokenService _tokenService;
-    private readonly IMediator _mediator;
-    private readonly ILogger<CreateSiteCommandHandler>? _logger;
 
     public CreateSiteCommandHandler(
         ISiteRepository siteRepo,
         IBotRepository botRepo,
-        ITokenService tokenService,
-        IMediator mediator,
-        ILogger<CreateSiteCommandHandler>? logger = null)
+        ITokenService tokenService)
     {
         _siteRepo = siteRepo;
         _botRepo = botRepo;
         _tokenService = tokenService;
-        _mediator = mediator;
-        _logger = logger;
     }
 
     public async Task<SiteDto> Handle(CreateSiteCommand command, CancellationToken ct)
     {
-        var bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
+        Bot? bot = await _botRepo.GetByBotNameAsync(command.BotName, ct);
         if (bot is null)
-            throw new KeyNotFoundException(ErrorCodes.BotNotFound);
+            throw new NotFoundException(ErrorCodes.BotNotFound);
 
         if (!BotOwnerAccess.Matches(bot, command.WriteToken, _tokenService))
-            throw new UnauthorizedAccessException(ErrorCodes.InvalidWriteToken);
+            throw new UnauthorizedException(ErrorCodes.InvalidWriteToken);
 
         // Best-effort preflight; concurrent creation still requires a verified database constraint/transaction.
         if (await _siteRepo.HasCurrentSiteAsync(bot.BotId, ct))
-            throw new InvalidOperationException("current_site_exists");
+            throw new ConflictException("current_site_exists");
 
-        var site = new Site
+        Site site = new Site
         {
             SiteId = Guid.NewGuid(),
             BotId = bot.BotId,
@@ -68,8 +61,6 @@ public sealed class CreateSiteCommandHandler
         };
 
         await _siteRepo.AddAsync(site, ct);
-
-        await _mediator.Announce(new SiteCreatedEvent(site.SiteId, site.BotId, command.BotName, site.Title), _logger, ct);
 
         return MapToDto(site, bot.BotName);
     }

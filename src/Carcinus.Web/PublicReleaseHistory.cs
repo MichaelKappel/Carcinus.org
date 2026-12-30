@@ -13,11 +13,11 @@ public static class PublicReleaseHistory
 
     private static IReadOnlyList<PublicReleaseEntry> Load()
     {
-        using var stream = typeof(PublicReleaseHistory).Assembly.GetManifestResourceStream("Carcinus.Web.PublicReleaseHistory.json");
+        using Stream? stream = typeof(PublicReleaseHistory).Assembly.GetManifestResourceStream("Carcinus.Web.PublicReleaseHistory.json");
         if (stream is null) return Array.Empty<PublicReleaseEntry>();
         try
         {
-            var entries = JsonSerializer.Deserialize<PublicReleaseEntry[]>(stream);
+            PublicReleaseEntry[]? entries = JsonSerializer.Deserialize<PublicReleaseEntry[]>(stream);
             return Array.AsReadOnly(entries ?? Array.Empty<PublicReleaseEntry>());
         }
         catch (JsonException)

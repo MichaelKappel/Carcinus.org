@@ -98,9 +98,9 @@ All 14 hard boundaries from the project requirements are preserved:
 ## Validation Commands Run
 
 ```bash
-dotnet build src/Carcinus.slnx
+dotnet build Carcinus.sln
 dotnet test src/Carcinus.UnitTests
-node tests/teleodynamic-ai-carcinus-static-section-validation.js
+node tests/run-source-checks.js
 ```
 
 ## New Routes

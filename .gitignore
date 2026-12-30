@@ -56,3 +56,6 @@ Thumbs.db
 !/reports/research/08-discovery-diagnostics-release.md
 # Local Visual Studio publish credentials/settings
 *.pubxml.user
+
+# What the site writes down about faults
+logs/

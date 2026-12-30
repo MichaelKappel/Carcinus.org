@@ -2,20 +2,17 @@ using Carcinus.Application.PublicRead;
 using System.Text;
 using System.Text.Json;
 using Carcinus.Domain.Entities;
-using Microsoft.Extensions.Configuration;
 
 namespace Carcinus.Infrastructure.Services;
 
 /// <summary>Generates JSON-LD semantic metadata for personae.</summary>
-public sealed class PersonaJsonLdGenerator
+public sealed class PersonaJsonLdGenerator(PublicReadOrigin origin)
 {
-    private readonly IConfiguration _config;
-
-    public PersonaJsonLdGenerator(IConfiguration config) => _config = config;
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public string GenerateJsonLd(Persona persona)
     {
-        string baseUrl = PublicReadService.ParseOrigin(_config["Web:BaseUrl"]).Value.GetLeftPart(UriPartial.Authority);
+        string baseUrl = origin.Root;
         string personaUrl = $"{baseUrl}/api/v2/personas/{persona.Slug}";
 
         Dictionary<string, object> graph = new()
@@ -68,10 +65,6 @@ public sealed class PersonaJsonLdGenerator
             mainEntity["hasPart"] = hasParts;
         }
 
-        return JsonSerializer.Serialize(graph, new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        });
+        return JsonSerializer.Serialize(graph, Indented);
     }
 }

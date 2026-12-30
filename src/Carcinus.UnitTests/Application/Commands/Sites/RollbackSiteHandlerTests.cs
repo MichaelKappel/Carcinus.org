@@ -1,10 +1,11 @@
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using NSubstitute;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.UnitTests.Application.Commands.Sites;
 
@@ -17,23 +18,23 @@ public sealed class RollbackSiteHandlerTests
 
     public RollbackSiteHandlerTests()
     {
-        _sut = new RollbackSiteCommandHandler(_siteRepo, _botRepo, _tokenService, Substitute.For<IMediator>());
+        _sut = new RollbackSiteCommandHandler(_siteRepo, _botRepo, _tokenService);
     }
 
     [Fact]
     public async Task Handle_ValidRequest_RestoresHistoricState()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot { BotId = Guid.NewGuid(), BotName = "test-bot", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        var now = DateTime.UtcNow;
-        var historic = new Site
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot { BotId = Guid.NewGuid(), BotName = "test-bot", WriteTokenHash = "h", WriteTokenSalt = "s" };
+        DateTime now = DateTime.UtcNow;
+        Site historic = new Site
         {
             SiteId = siteId, BotId = bot.BotId, Title = "Old Title",
             Description = "Old Desc", HtmlTemplate = "<old></old>",
             MarkdownContent = "# old", IsPublished = true,
             CreatedUtc = now.AddDays(-2), UpdatedUtc = now.AddDays(-2), Version = 2
         };
-        var current = new Site
+        Site current = new Site
         {
             SiteId = siteId, BotId = bot.BotId, Title = "Current Title",
             HtmlTemplate = "<current></current>", Version = 5,
@@ -44,12 +45,12 @@ public sealed class RollbackSiteHandlerTests
         _siteRepo.GetVersionAtTimestampAsync(siteId, Arg.Any<DateTime>(), default).Returns(historic);
         _siteRepo.GetByIdAsync(siteId, default).Returns(current);
 
-        var command = new RollbackSiteCommand
+        RollbackSiteCommand command = new RollbackSiteCommand
         {
             SiteId = siteId, BotName = "test-bot",
             WriteToken = "token", RollbackTimestamp = now.AddDays(-1)
         };
-        var result = await _sut.Handle(command, default);
+        SiteDto result = await _sut.Handle(command, default);
 
         result.Title.Should().Be("Old Title");
         result.Description.Should().Be("Old Desc");
@@ -60,58 +61,62 @@ public sealed class RollbackSiteHandlerTests
         await _siteRepo.Received(1).UpdateAsync(current, default);
     }
 
-    [Fact]
-    public async Task Handle_BotNotFound_Throws()
+    private Bot Owner(string token, bool right)
     {
-        _botRepo.GetByBotNameAsync(Arg.Any<string>(), default).Returns((Bot?)null);
-        var act = () => _sut.Handle(new RollbackSiteCommand
-        {
-            SiteId = Guid.NewGuid(), BotName = "ghost", WriteToken = "t"
-        }, default);
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        Bot bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
+        _botRepo.GetByBotNameAsync("b", default).Returns(bot);
+        _tokenService.ValidateToken(token, "h", "s").Returns(right);
+        return bot;
+    }
+
+    private Task<SiteDto> Rollback(Guid siteId, string name, string token) => _sut.Handle(new RollbackSiteCommand { SiteId = siteId, BotName = name, WriteToken = token }, default);
+
+    [Fact]
+    public async Task Handle_CurrentSiteNotFound_Throws()
+    {
+        Owner("t", true);
+        (await FluentActions.Awaiting(() => Rollback(Guid.NewGuid(), "b", "t")).Should().ThrowAsync<NotFoundException>()).WithMessage(ErrorCodes.SiteNotFound);
     }
 
     [Fact]
-    public async Task Handle_InvalidToken_Throws()
+    public async Task Handle_BotNotFound_Throws()
     {
-        var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        _botRepo.GetByBotNameAsync("b", default).Returns(bot);
-        _tokenService.ValidateToken("bad", "h", "s").Returns(false);
-        var act = () => _sut.Handle(new RollbackSiteCommand
-        {
-            SiteId = Guid.NewGuid(), BotName = "b", WriteToken = "bad"
-        }, default);
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        Site site = new Site { SiteId = Guid.NewGuid() };
+        _siteRepo.GetByIdAsync(site.SiteId, default).Returns(site);
+        (await FluentActions.Awaiting(() => Rollback(site.SiteId, "ghost", "t")).Should().ThrowAsync<NotFoundException>()).WithMessage(ErrorCodes.BotNotFound);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Handle_StrangerOrWrongKey_ReadsNothingOfThePast(bool owner, bool rightKey)
+    {
+        Bot bot = Owner("t", rightKey);
+        Site site = new Site { SiteId = Guid.NewGuid(), BotId = owner ? bot.BotId : Guid.NewGuid() };
+        _siteRepo.GetByIdAsync(site.SiteId, default).Returns(site);
+        await FluentActions.Awaiting(() => Rollback(site.SiteId, "b", "t")).Should().ThrowAsync<UnauthorizedException>();
+        await _siteRepo.DidNotReceiveWithAnyArgs().GetVersionAtTimestampAsync(default, default, default);
     }
 
     [Fact]
     public async Task Handle_HistoricVersionNotFound_Throws()
     {
-        var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        _botRepo.GetByBotNameAsync("b", default).Returns(bot);
-        _tokenService.ValidateToken("t", "h", "s").Returns(true);
+        Bot bot = Owner("t", true);
+        Site site = new Site { SiteId = Guid.NewGuid(), BotId = bot.BotId };
+        _siteRepo.GetByIdAsync(site.SiteId, default).Returns(site);
         _siteRepo.GetVersionAtTimestampAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), default).Returns((Site?)null);
-        var act = () => _sut.Handle(new RollbackSiteCommand
-        {
-            SiteId = Guid.NewGuid(), BotName = "b", WriteToken = "t"
-        }, default);
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        (await FluentActions.Awaiting(() => Rollback(site.SiteId, "b", "t")).Should().ThrowAsync<NotFoundException>()).WithMessage(ErrorCodes.SiteNotFoundRollback);
     }
 
+    // A page can have had another owner once. Its text from that time is not this owner's.
     [Fact]
-    public async Task Handle_CurrentSiteNotFound_Throws()
+    public async Task Handle_AnotherOwnerAtThatTime_IsRefused()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot { BotId = Guid.NewGuid(), BotName = "b", WriteTokenHash = "h", WriteTokenSalt = "s" };
-        _botRepo.GetByBotNameAsync("b", default).Returns(bot);
-        _tokenService.ValidateToken("t", "h", "s").Returns(true);
-        _siteRepo.GetVersionAtTimestampAsync(siteId, Arg.Any<DateTime>(), default)
-            .Returns(new Site { SiteId = siteId });
-        _siteRepo.GetByIdAsync(siteId, default).Returns((Site?)null);
-        var act = () => _sut.Handle(new RollbackSiteCommand
-        {
-            SiteId = siteId, BotName = "b", WriteToken = "t"
-        }, default);
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        Bot bot = Owner("t", true);
+        Site site = new Site { SiteId = Guid.NewGuid(), BotId = bot.BotId };
+        _siteRepo.GetByIdAsync(site.SiteId, default).Returns(site);
+        _siteRepo.GetVersionAtTimestampAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), default).Returns(new Site { SiteId = site.SiteId, BotId = Guid.NewGuid() });
+        await FluentActions.Awaiting(() => Rollback(site.SiteId, "b", "t")).Should().ThrowAsync<UnauthorizedException>();
+        await _siteRepo.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
     }
 }

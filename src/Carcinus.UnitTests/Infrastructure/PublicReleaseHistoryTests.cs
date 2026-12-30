@@ -15,10 +15,10 @@ public sealed class PublicReleaseHistoryTests
     [Fact]
     public void NumberedHistoryIsUniqueDescendingAndNonempty()
     {
-        var entries = PublicReleaseHistory.Entries;
+        IReadOnlyList<PublicReleaseEntry> entries = PublicReleaseHistory.Entries;
         Assert.NotEmpty(entries);
         Assert.Equal(entries.Count, entries.Select(e => e.Version).Distinct().Count());
-        foreach (var entry in entries)
+        foreach (PublicReleaseEntry entry in entries)
         {
             Assert.Matches(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", entry.Version);
             Assert.False(string.IsNullOrWhiteSpace(entry.Title));

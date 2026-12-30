@@ -13,8 +13,8 @@ public sealed class BotResetProofService(TimeProvider clock)
 
     public string Issue(Bot bot)
     {
-        var expires = clock.GetUtcNow().Add(Lifetime).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        string expires = clock.GetUtcNow().Add(Lifetime).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         return $"{expires}.{nonce}.{Convert.ToHexString(Sign(bot, expires, nonce))}";
     }
 
@@ -22,11 +22,11 @@ public sealed class BotResetProofService(TimeProvider clock)
     {
         if (string.IsNullOrEmpty(proof) || proof.Length > 120 || string.IsNullOrWhiteSpace(bot.ContactEmail))
             return false;
-        var parts = proof.Split('.');
+        string[] parts = proof.Split('.');
         if (parts.Length != 3 || parts[1].Length != 32 || parts[2].Length != 64 ||
-            !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var expires))
+            !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out long expires))
             return false;
-        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        long now = clock.GetUtcNow().ToUnixTimeSeconds();
         if (expires <= now || expires > now + (long)Lifetime.TotalSeconds)
             return false;
         try

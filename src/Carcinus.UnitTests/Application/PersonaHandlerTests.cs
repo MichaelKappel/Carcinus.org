@@ -1,11 +1,12 @@
 using Carcinus.Application.Commands.Personas;
 using Carcinus.Application.DTOs;
 using Carcinus.Application.Queries.Personas;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using FluentValidation;
-using MediatR;
+using Carcinus.Application.Messaging;
 using NSubstitute;
 
 namespace Carcinus.UnitTests.Application;
@@ -44,7 +45,7 @@ public sealed class PersonaCommandHandlerTests
         CreatePersonaCommand cmd = MakeCreateCommand();
 
         Func<Task> act = () => handler.Handle(cmd, CancellationToken.None);
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]
@@ -57,7 +58,7 @@ public sealed class PersonaCommandHandlerTests
         CreatePersonaCommand cmd = MakeCreateCommand();
 
         Func<Task> act = () => handler.Handle(cmd, CancellationToken.None);
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<UnauthorizedException>();
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public sealed class PersonaCommandHandlerTests
         CreatePersonaCommand cmd = MakeCreateCommand();
 
         Func<Task> act = () => handler.Handle(cmd, CancellationToken.None);
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*PERSONA_SLUG_EXISTS*");
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*PERSONA_SLUG_EXISTS*");
     }
 
     [Fact]
@@ -105,7 +106,7 @@ public sealed class PersonaCommandHandlerTests
         UpdatePersonaCommand cmd = new() { BotName = "testbot", WriteToken = "valid", Slug = "missing" };
 
         Func<Task> act = () => handler.Handle(cmd, CancellationToken.None);
-        await act.Should().ThrowAsync<KeyNotFoundException>().WithMessage("*PERSONA_NOT_FOUND*");
+        await act.Should().ThrowAsync<NotFoundException>().WithMessage("*PERSONA_NOT_FOUND*");
     }
 
     [Fact]
@@ -132,11 +133,11 @@ public sealed class PersonaCommandHandlerTests
     public async Task UpdatePersona_OtherOwner_DoesNotPersist()
     {
         SetupValidBot(); SetupValidToken();
-        var other = MakePersona(); other.BotId = Guid.NewGuid();
+        Persona other = MakePersona(); other.BotId = Guid.NewGuid();
         _personaRepo.GetBySlugAsync("test-agent", Arg.Any<CancellationToken>()).Returns(other);
-        var handler = new UpdatePersonaCommandHandler(_personaRepo, _botRepo, _tokenService);
+        UpdatePersonaCommandHandler handler = new UpdatePersonaCommandHandler(_personaRepo, _botRepo, _tokenService);
         Func<Task> act = () => handler.Handle(new() { BotName = "testbot", WriteToken = "valid", Slug = "test-agent", DisplayName = "Denied" }, default);
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<NotFoundException>();
         other.DisplayName.Should().Be("Test Agent");
         await _personaRepo.DidNotReceive().UpdateAsync(Arg.Any<Persona>(), Arg.Any<CancellationToken>());
     }

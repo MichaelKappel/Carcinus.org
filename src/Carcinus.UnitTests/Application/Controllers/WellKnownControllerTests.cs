@@ -14,7 +14,7 @@ public sealed class WellKnownControllerTests
     [InlineData("  a1B2-c3_d4.e5\r\n")]
     public void TheChallengeIsTheTokenAndNothingElse(string configured)
     {
-        var answer = Assert.IsType<ContentResult>(Asked(configured));
+        ContentResult answer = Assert.IsType<ContentResult>(Asked(configured));
         Assert.Equal("a1B2-c3_d4.e5", answer.Content);
         Assert.StartsWith("text/plain", answer.ContentType);
     }

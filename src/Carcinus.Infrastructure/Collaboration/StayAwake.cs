@@ -15,7 +15,7 @@ public sealed class StayAwake(TemporaryMeetings rooms, MeetingSessions sessions,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Every);
+        using PeriodicTimer timer = new PeriodicTimer(Every);
         try { while (await timer.WaitForNextTickAsync(stoppingToken)) await Visit(stoppingToken); }
         catch (OperationCanceledException) { }
     }
@@ -26,11 +26,11 @@ public sealed class StayAwake(TemporaryMeetings rooms, MeetingSessions sessions,
         if (!rooms.InUse && !sessions.InUse && !presence.Door.InUse) return false;
         try
         {
-            using var client = clients.CreateClient(nameof(StayAwake));
+            using HttpClient client = clients.CreateClient(nameof(StayAwake));
             client.Timeout = TimeSpan.FromSeconds(20);
-            using var request = new HttpRequestMessage(HttpMethod.Head, new Uri(origin.Value, "/health/version"));
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Head, new Uri(origin.Value, "/health/version"));
             request.Headers.UserAgent.ParseAdd("Carcinus-StayAwake");
-            using var response = await client.SendAsync(request, ct);
+            using HttpResponseMessage response = await client.SendAsync(request, ct);
             return true;
         }
         catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException && !ct.IsCancellationRequested)

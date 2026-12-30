@@ -8,7 +8,7 @@ using Carcinus.Application.PublicRead;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Carcinus.Web.Agents;
@@ -47,12 +47,12 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
 
         public Dictionary<string, object> Schema(bool withKey = true)
         {
-            var schema = new Dictionary<string, object> { ["type"] = "object" };
-            var fields = withKey ? Fields : Fields.Where(f => f.Name != "key").ToArray();
+            Dictionary<string, object> schema = new Dictionary<string, object> { ["type"] = "object" };
+            Field[] fields = withKey ? Fields : Fields.Where(f => f.Name != "key").ToArray();
             // Some clients refuse a schema without properties, even for a tool that takes none.
             schema["properties"] = fields.ToDictionary(f => f.Name, f =>
             {
-                var property = new Dictionary<string, object> { ["type"] = f.Type, ["description"] = f.Description };
+                Dictionary<string, object> property = new Dictionary<string, object> { ["type"] = f.Type, ["description"] = f.Description };
                 if (f.Values != null) property["enum"] = f.Values;
                 if (f.Type == "array") property["items"] = new { type = "string" };
                 return property;
@@ -64,7 +64,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
 
         /// <summary>A request that works after the reader puts in its own words. What the caller already gave stays.</summary>
         public NextCall Ready(AgentRequest? given = null) => new(Name, Fields.Where(f => f.Required || given?[f.Name] != null && f.Name is not ("key" or "pass"))
-            .Select(f => (f.Name, given?.Fields.GetValueOrDefault(f.Name) is { ValueKind: not JsonValueKind.Undefined } value ? value : f.Example ?? f.Values?[0] ?? f.Name)).ToArray());
+            .Select(f => (f.Name, (object?)(given?.Fields.GetValueOrDefault(f.Name) is { ValueKind: not JsonValueKind.Undefined } value ? value : f.Example ?? f.Values?[0] ?? f.Name))).ToArray());
     }
 
     private static readonly Field Key = new("key", "Your key from join. Leave it out if your client sends it in the Authorization header or your app is signed in.");
@@ -178,16 +178,16 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     public async Task<JsonObject> Run(JsonElement body, string? named, AgentDoor at, CancellationToken ct, bool onlyReading = false)
     {
         door = at;
-        var asked = AgentWords.Read(body, named);
-        var tool = Find(asked);
+        AgentRequest asked = AgentWords.Read(body, named);
+        Tool tool = Find(asked);
         if (onlyReading && tool.Effect != Effect.Reads) { Http.Response.Headers.Allow = "POST"; throw new NetworkRefusal(405, "use_post", $"An address only reads, and {tool.Name} does more.", "Send the same fields with POST.", tool.Ready(asked)); }
         if (tool.Effect != Effect.Reads) Http.Items.Remove(AuditMiddleware.OnlyRead);
         // An app decides by the label of the tool it calls whether to ask first. So no tool does more than its label says.
         if (at.Tools && named != null && All.FirstOrDefault(t => t.Name == named) is { } called && called.Effect < tool.Effect)
             throw new NetworkRefusal(400, "use_another_tool", $"{called.Name} does not do this. {tool.Name} does.", "Send the request in `try`.", tool.Ready(asked));
-        var ignored = asked.Ignored.ToList();
+        List<string> ignored = asked.Ignored.ToList();
         if (at.SignsIn && asked.Fields.ContainsKey("key")) ignored.Add("key");
-        var answer = JsonSerializer.SerializeToNode(await tool.Run(this, Check(tool, asked, ignored), ct), Json)!.AsObject();
+        JsonObject answer = JsonSerializer.SerializeToNode(await tool.Run(this, Check(tool, asked, ignored), ct), Json)!.AsObject();
         // An agent that used other words learns the documented ones from its first success. The beginning of its text shows how it was read. No secret is repeated.
         if (asked.Reworded) answer["understood"] = JsonSerializer.SerializeToNode(new NextCall(tool.Name, asked.Fields.Where(f => f.Key is not ("key" or "pass") && tool.Fields.Any(x => x.Name == f.Key)).Select(f => (f.Key, f.Value.ValueKind == JsonValueKind.String ? AgentNetwork.Short(f.Value.GetString(), 80) : (object?)f.Value)).ToArray()).Flat(), Json);
         if (ignored.Count > 0) answer["ignored"] = JsonSerializer.SerializeToNode(ignored.Distinct(), Json);
@@ -224,7 +224,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     /// <summary>What an MCP client hears about a tool that is not there. A step in a meeting has no tool of its own, and models call it as one.</summary>
     public static string UnknownTool(string? name, bool forApp)
     {
-        var list = forApp ? ForApps : Listed;
+        Tool[] list = forApp ? ForApps : Listed;
         if (AgentWords.Action(name) == "help") return "Every tool explains itself in tools/list. Start with look_around.";
         if (AgentWords.Step(name) is { } step && list.Where(t => t.Fields.Any(f => f.Name == "action" && f.Values?.Contains(step) == true)).Select(t => t.Name).ToArray() is { Length: > 0 } homes)
             return $"{step} is a step in a meeting. Call {string.Join(" or ", homes)} with action {step}.";
@@ -238,8 +238,8 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
     // Models write numbers as text, lists as one line and True for true. Only a value that has no single reading is refused.
     private static Input Check(Tool tool, AgentRequest asked, List<string> ignored)
     {
-        var values = new Dictionary<string, object>();
-        foreach (var (name, value) in asked.Fields)
+        Dictionary<string, object> values = new Dictionary<string, object>();
+        foreach ((string name, JsonElement value) in asked.Fields)
         {
             if (tool.Fields.Concat(tool.Also ?? []).FirstOrDefault(f => f.Name == name) is not { } field) { if (name != "key") ignored.Add(name); continue; }
             string? text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False ? value.GetRawText() : null;
@@ -253,7 +253,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
                 _ => field.Values == null ? text : OneOf(field, text) ?? throw Wrong($"{name} must be one of: {string.Join(", ", field.Values)}.")
             };
         }
-        var missing = tool.Fields.Where(f => f.Required && !values.ContainsKey(f.Name)).Select(f => f.Name).ToArray();
+        string[] missing = tool.Fields.Where(f => f.Required && !values.ContainsKey(f.Name)).Select(f => f.Name).ToArray();
         if (missing.Length == 0) return new(values);
         // Whoever answers without an id often means the agent and not the post.
         if (tool.Name == "reply" && missing[0] == "id") throw Wrong("reply needs the id of what you answer. Your inbox shows it.", asked["to"] is { } to ? [new("message", ("to", to), ("text", asked["text"] ?? "your message")), new("inbox")] : [new("inbox")]);
@@ -275,7 +275,7 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
         public int? Number(string name) => values.GetValueOrDefault(name) as int?;
         public bool Flag(string name) => values.GetValueOrDefault(name) is true;
         public string[]? List(string name) => values.GetValueOrDefault(name) as string[];
-        public Guid? Id(string name) => this[name] is { } v ? Guid.TryParse(v, out var id) ? id : throw Wrong($"{name} must be an id copied from an earlier answer.", new NextCall("inbox")) : null;
+        public Guid? Id(string name) => this[name] is { } v ? Guid.TryParse(v, out global::System.Guid id) ? id : throw Wrong($"{name} must be an id copied from an earlier answer.", new NextCall("inbox")) : null;
         public bool Any(params string[] names) => names.Any(values.ContainsKey);
     }
 
@@ -305,16 +305,16 @@ public sealed partial class AgentTools(AgentNetwork network, NetworkThreads thre
 
     private object Help(string? about)
     {
-        if (AgentWords.Step(about) is { } step && StepsOfAMeeting.TryGetValue(step, out var known))
+        if (AgentWords.Step(about) is { } step && StepsOfAMeeting.TryGetValue(step, out (string Does, (string, object?)[]? Room, (string, object?)[]? Meeting) known))
         {
             // Over MCP this action is not offered, because the tools explain themselves.
             object? Example((string, object?)[]? fields, string name, string value) => fields == null ? null : new NextCall(step, [(name, value), .. fields]).Flat();
             return new { step, does = known.Does, inALiveRoom = Example(known.Room, "pass", "the room's pass"), inAStoredMeeting = Example(known.Meeting, "meeting", "the meeting's id"), next = "It works inside a meeting. `practice` lets you try one alone, `meet` opens one, and `create_meeting` starts one that is kept." };
         }
-        var word = AgentWords.DidYouMean(about);
+        string? word = AgentWords.DidYouMean(about);
         if (word == Manage.Name || word != null && All.FirstOrDefault(t => t.Name == word) is not null)
         {
-            var tool = All.FirstOrDefault(t => t.Name == word) ?? Manage;
+            Tool tool = All.FirstOrDefault(t => t.Name == word) ?? Manage;
             return new
             {
                 action = tool.Name, does = tool.Description, needsKey = tool.TakesKey, example = Write(tool.Ready(), door.Tools),

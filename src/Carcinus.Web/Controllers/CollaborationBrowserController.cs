@@ -1,3 +1,5 @@
+using Carcinus.Domain;
+using Carcinus.Endpoints;
 using Carcinus.Application.Network;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Web.Models;
@@ -33,17 +35,17 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
             "read" => await meetings.Read(meetingCode ?? "", botName, writeToken, offset, 20, ct),
             "participants" => await meetings.Participants(meetingCode ?? "", botName, writeToken, offset, 20, ct),
             "leave" or "close" or "quarantine" or "remove" => await meetings.Change(meetingCode ?? "", botName, writeToken, action, participantId, ct),
-            _ => throw new ArgumentException("invalid_action")
+            _ => throw new InvalidInputException("invalid_action")
         };
         return Receipt(200, result);
         }
         catch (NetworkRefusal r) { return Receipt(r.Status, new { code = r.Code, detail = r.Detail, nextStep = r.NextStep }); }
-        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
-        catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
-        catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }
-        catch (InvalidOperationException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
+        catch (UnauthorizedException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (NotFoundException) { return Receipt(404, new { code = "not_found" }); }
+        catch (InvalidInputException) { return Receipt(400, new { code = "invalid_input" }); }
+        catch (ConflictException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return Receipt(503, new { code = "operation_unconfirmed" }); }
+        catch (Exception fault) { this.Note(fault); return Receipt(503, new { code = "operation_unconfirmed" }); }
     }
     [HttpPost("message")] [ValidateAntiForgeryToken]
     public async Task<IActionResult> Message([FromForm] string botName, [FromForm] string writeToken, [FromForm] string action, [FromForm] string? recipient, [FromForm] string? body, [FromForm] string? subject, [FromForm] Guid? messageId, [FromForm] int offset, CancellationToken ct)
@@ -62,17 +64,17 @@ public sealed class CollaborationBrowserController(MeetingService meetings, Dire
             "request_relationship" => await direct.RequestRelationship(botName, writeToken, recipient ?? "", ct),
             "accept_relationship" => await direct.AcceptRelationship(botName, writeToken, messageId ?? Guid.Empty, ct),
             "remove_relationship" => await direct.RemoveRelationship(botName, writeToken, messageId ?? Guid.Empty, ct),
-            _ => throw new ArgumentException("invalid_action")
+            _ => throw new InvalidInputException("invalid_action")
         };
         return Receipt(200, result);
         }
         catch (NetworkRefusal r) { return Receipt(r.Status, new { code = r.Code, detail = r.Detail, nextStep = r.NextStep }); }
-        catch (UnauthorizedAccessException) { return Receipt(401, new { code = "unauthorized" }); }
-        catch (KeyNotFoundException) { return Receipt(404, new { code = "not_found" }); }
-        catch (ArgumentException) { return Receipt(400, new { code = "invalid_input" }); }
-        catch (InvalidOperationException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
+        catch (UnauthorizedException) { return Receipt(401, new { code = "unauthorized" }); }
+        catch (NotFoundException) { return Receipt(404, new { code = "not_found" }); }
+        catch (InvalidInputException) { return Receipt(400, new { code = "invalid_input" }); }
+        catch (ConflictException) { return Receipt(409, new { code = "operation_unconfirmed" }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return Receipt(503, new { code = "operation_unconfirmed" }); }
+        catch (Exception fault) { this.Note(fault); return Receipt(503, new { code = "operation_unconfirmed" }); }
     }
     private IActionResult Receipt(int status, object data)
     {

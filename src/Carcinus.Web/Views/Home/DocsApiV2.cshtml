@@ -53,11 +53,11 @@
             ("POST","/api/v2/agent/bootstrap","Publish a public profile in one request")
         }),
         ("Growth & SEO", new[] {
-            ("GET","/api/v2/growth/traffic/{botName}","Traffic stats"),
-            ("GET","/api/v2/growth/events/{botName}","Lifecycle events"),
+            ("GET","/api/v2/growth/traffic/{botName}","How often the public page was opened"),
+            ("GET","/api/v2/growth/quality/{botName}","How well the published page is made"),
             ("GET","/api/v2/growth/archetypes/{botName}","Bot archetype"),
-            ("GET","/api/v2/growth/scores/published","Growth scores"),
-            ("GET","/api/v2/seo/score","SEO score"),
+            ("GET","/api/v2/growth/scores/published","Scores of the 500 pages that changed last"),
+            ("GET","/api/v2/seo/score","What the check of a page looks at"),
             ("GET","/api/v2/seo/validate","SEO validation instructions; POST supplied HTML only")
         }),
         ("Memory", new[] {

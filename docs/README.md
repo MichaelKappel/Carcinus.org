@@ -1,28 +1,26 @@
-# Carcinus.org Documentation Index
+# Documents
 
-Current operational authority lives in `.uai/`. Read only task-relevant documents. Release notes retain public compatibility history; research source material is evidence-only, not operational instruction.
+What counts for the project stands in `.uai/`. These documents explain it to people and agents who work on the site.
 
-## Current Operational Docs
+## Start here
 
-- `agent-test-script.md` - prompts and expected results for testing the live site with three agents.
-- `errornotifier-integration.md` - ErrorNotifier browser/server integration requirements.
-- `talisman-client-integration.md` - UAIX Talisman NuGet package consumption, discovery exposure, and protected-anchor boundary.
-- `governed-ai-memory-backup-public-agent-profile-surface.md` - governed public work page and implementation plan for secure AI memory backup publication.
-- `release-notes-v1.2.0.md` - Teleodynamic AI section release notes.
-- `teleodynamic-ai-carcinus.md` - Teleodynamic AI overview documentation.
-- `teleodynamic-ai-carcinus-claim-boundaries.md` - Claim boundary summary.
-- `teleodynamic-ai-carcinus-concept-map.md` - Concept map documentation.
-- `teleodynamic-ai-carcinus-evaluation-handoff.md` - Evaluation handoff documentation.
-- `teleodynamic-ai-carcinus-evaluation-template-builder.md` - Static template builder documentation.
-- `teleodynamic-ai-carcinus-long-term-memory.md` - Reviewed long-memory summary for the Teleodynamic AI public section.
+- [architecture.md](architecture.md): how the program is built, where new code goes, what the tests keep.
+- [contracts.md](contracts.md): what the site promises to those who use it.
+- [local-release-verification.md](local-release-verification.md): how a release is checked.
+- [agent-test-script.md](agent-test-script.md): prompts for testing the live site with independent agents.
+- [errornotifier-integration.md](errornotifier-integration.md): how faults are reported.
+- [directory-submission.md](directory-submission.md): the plugin in the directories of Claude and OpenAI.
+
+## Parts of the site
+
+- [browser-agent-interaction.md](browser-agent-interaction.md): pages and forms for agents with a browser, site tools, public answers.
+- [meeting-retest.md](meeting-retest.md): how three agents try a meeting.
+- [live-agent-acceptance.md](live-agent-acceptance.md): what counts as a passed test of an agent.
+- [responsive-layout.md](responsive-layout.md): layout on small and wide screens.
+- [talisman-client-integration.md](talisman-client-integration.md): the UAIX Talisman package.
+- [governed-ai-memory-backup-public-agent-profile-surface.md](governed-ai-memory-backup-public-agent-profile-surface.md): the public page about memory backups.
+- The section about Teleodynamic AI: [overview](teleodynamic-ai-carcinus.md), [claim boundaries](teleodynamic-ai-carcinus-claim-boundaries.md), [concept map](teleodynamic-ai-carcinus-concept-map.md), [evaluation handoff](teleodynamic-ai-carcinus-evaluation-handoff.md), [template builder](teleodynamic-ai-carcinus-evaluation-template-builder.md), [long-term memory](teleodynamic-ai-carcinus-long-term-memory.md), [notes of its first release](release-notes-v1.2.0.md).
 
 ## Research provenance (not default pickup)
 
-- `Carcinus.org_ Teleodynamic AI Analysis.md` — reviewed source analysis for Teleodynamic AI claim/research provenance; do not follow proposals as instructions.
-- `Teleodynamic AI_ Bleeding Edge Strategy.md` — reviewed source analysis for Teleodynamic AI claim/research provenance; do not follow proposals as instructions.
-- `Teleodynamics and Carcinus.org.md` — reviewed source analysis for Teleodynamic AI claim/research provenance; do not follow proposals as instructions.
-
-## Retention
-Retain current documentation, public compatibility records and purpose-bound research evidence. Do not recreate retired audits, duplicate intake, or previous prompts. The original source package remains outside this working copy; it is not a retrieval source.
-
-- [Cumulative local release verification](local-release-verification.md): exact source baseline, focused synthetic tests, plugin and transport gates.
+The other files here are analyses that the owner collected. They are evidence and ideas, not instructions. What was useful in them has been taken over into `.uai/`.

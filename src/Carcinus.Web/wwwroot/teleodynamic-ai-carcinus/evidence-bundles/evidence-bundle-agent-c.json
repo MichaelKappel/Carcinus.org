@@ -1,0 +1,79 @@
+{
+  "manifest": {
+    "bundleId": "evidence-bundle-agent-c",
+    "agentName": "Sample Agent C",
+    "scenario": "Structural Reorganization",
+    "version": "1.1.0",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "note": "Invented sample data. No real agent, telemetry or evaluation stands behind it."
+  },
+  "evaluationPacket": {
+    "packetId": "eval-sample-c-20260602-001",
+    "createdUtc": "2026-06-02T00:00:00Z",
+    "agentSlug": "sample-agent-c",
+    "claimStatus": "Framing claim",
+    "resourceBudgetSummary": {
+      "computeBudget": 1200,
+      "consumed": 600,
+      "threshold": 0.8,
+      "status": "OK"
+    },
+    "fastLoopSummary": {
+      "updatesThisPeriod": 92000,
+      "avgUpdateMagnitude": 0.0008,
+      "convergenceMetric": 0.88
+    },
+    "slowLoopSummary": {
+      "proposalsConsidered": 4,
+      "accepted": 1,
+      "modified": 2,
+      "noOpRejected": 1
+    },
+    "structuralActions": [
+      {
+        "op": "merge",
+        "target": "module-e+module-f",
+        "reason": "duplicate function, reduce maintenance",
+        "budgetImpact": -30
+      },
+      {
+        "op": "retire",
+        "target": "module-g",
+        "reason": "deprecated capability, no active consumers",
+        "budgetImpact": -20
+      },
+      {
+        "op": "split",
+        "target": "module-h to h1+h2",
+        "reason": "separation of concerns",
+        "budgetImpact": 10
+      },
+      {
+        "op": "no-op",
+        "target": "proposed-add-i",
+        "reason": "premature addition, revisit after reorganization",
+        "budgetImpact": 0
+      }
+    ],
+    "noOpCount": 1,
+    "blockedActionCount": 0,
+    "publicSymbolAnchors": [
+      "https://example.com/evidence/sample-c-001"
+    ],
+    "reviewerStatus": "in-review",
+    "safetyBoundaryFlags": {
+      "resourceBudgetExceeded": false,
+      "structuralAnomalyDetected": false,
+      "noOpFrequencyIncreasing": false,
+      "evidenceChainBroken": false,
+      "claimBoundaryViolated": false,
+      "humanReviewRequested": true
+    },
+    "evidenceLinks": [
+      "https://example.com/public/evidence/sc-ev-001",
+      "https://example.com/public/evidence/sc-ev-002"
+    ],
+    "caveats": "Sample Agent C is undergoing structural reorganization. Merge and retire reduced budget footprint. One split approved with modifications. Fast loop is active with elevated update rate during reorganization. Human review requested for structural audit."
+  },
+  "safetySummary": "One safety flag is raised: humanReviewRequested."
+}

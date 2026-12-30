@@ -18,7 +18,7 @@ public sealed class ConfigManager
     public static ConfigManager Load(string? configFile = null)
     {
         string path = Path.GetFullPath(configFile ?? DefaultConfigFile);
-        var config = File.Exists(path)
+        ConfigManager config = File.Exists(path)
             ? JsonSerializer.Deserialize<ConfigManager>(File.ReadAllText(path), JsonOpts) ?? new ConfigManager()
             : new ConfigManager();
         config._configFile = path;
@@ -30,7 +30,7 @@ public sealed class ConfigManager
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_configFile)!);
         // Environment-supplied values are session configuration, not consent to persist secrets.
-        var snapshot = new ConfigManager
+        ConfigManager snapshot = new ConfigManager
         {
             ApiUrl = _apiUrlFromEnvironment ? null : ApiUrl,
             DefaultToken = _tokenFromEnvironment ? null : DefaultToken
@@ -58,7 +58,7 @@ public sealed class ConfigManager
 
     public string GetDisplayValue(string key)
     {
-        var value = Get(key);
+        string? value = Get(key);
         return value is null ? "not set" : string.Equals(key, "token", StringComparison.OrdinalIgnoreCase) ? "****" : value;
     }
 

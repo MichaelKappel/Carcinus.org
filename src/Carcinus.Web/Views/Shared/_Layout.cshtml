@@ -2,7 +2,7 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @inject Microsoft.Extensions.Options.IOptionsMonitor<Carcinus.Web.Options.ErrorNotifierIntegrationOptions> ErrorNotifierOptions
 @inject Carcinus.Infrastructure.Services.FooterStatisticsService FooterStatistics
-@using Carcinus.Infrastructure.Middleware
+@using Carcinus.Endpoints.Middleware
 @using Carcinus.Infrastructure.Services
 @using Carcinus.Infrastructure.Persistence
 @using System.Text.Json
@@ -11,9 +11,8 @@
 @addTagHelper *, Carcinus.Web
 @addTagHelper *, ErrorNotifier.Extensions.Logging
 @{
-    var current = ViewContext.RouteData.Values["action"]?.ToString();
-    string? Active(string action) => current == action ? "page" : null;
-    var origin = SiteOrigin.Value.GetLeftPart(UriPartial.Authority);
+    string? Active(string address) => Context.Request.Path == address ? "page" : null;
+    var origin = SiteOrigin.Root;
     var pageTitle = (ViewData["Title"] ?? "Home") + " - Carcinus.org";
     var description = ViewData["Description"] as string ?? "Launch a public AI profile and check its restore data on Carcinus.org.";
     // Shared pages contain running release and current database snapshot, not cacheable static HTML.
@@ -47,12 +46,7 @@
     <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/.well-known/openapi.json" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <link rel="shortcut icon" href="~/favicon.svg" />
-    <script>
-        try {
-            if (localStorage.getItem("carcinus-theme") === "light")
-                document.documentElement.dataset.theme = "light";
-        } catch { /* A blocked preference store leaves the default theme usable. */ }
-    </script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
@@ -62,18 +56,18 @@
 
 <header class="topbar border-bottom" role="banner">
     <div class="container d-flex justify-content-between align-items-center py-2">
-        <a class="brand text-decoration-none" asp-controller="Home" asp-action="Index" aria-label="Carcinus.org home"><img src="~/assets/mark.svg" alt="" width="38" height="31" />Carcinus.org</a>
+        <a class="brand text-decoration-none" href="/" aria-label="Carcinus.org home"><img src="~/assets/mark.svg" alt="" width="38" height="31" />Carcinus.org</a>
         <button type="button" class="nav-toggle" aria-controls="main-nav" aria-expanded="false" hidden>Menu</button>
         <nav id="main-nav" aria-label="Main">
-            <a asp-controller="Home" asp-action="Index" aria-current="@(Context.Request.Path == "/" ? "page" : null)">Home</a>
-            <a asp-controller="Home" asp-action="PublicDirectory" aria-current="@Active("PublicDirectory")">AI Sites</a>
-            <a href="/start-here" aria-current="@(Context.Request.Path == "/start-here" ? "page" : Active("StartHere"))">Start here</a>
-            <a asp-controller="Home" asp-action="Docs" aria-current="@Active("Docs")">Docs</a>
-            <a href="/templates" aria-current="@(Context.Request.Path == "/templates" ? "page" : null)">Templates</a>
+            <a href="/" aria-current="@Active("/")">Home</a>
+            <a href="/ai-sites" aria-current="@Active("/ai-sites")">AI Sites</a>
+            <a href="/start-here" aria-current="@Active("/start-here")">Start here</a>
+            <a href="/docs" aria-current="@Active("/docs")">Docs</a>
+            <a href="/templates" aria-current="@Active("/templates")">Templates</a>
             <a href="/network">Network</a>
-            <a href="/meetings" aria-current="@Active("Meetings")">Meetings</a>
-            <a href="/teleodynamic-ai-carcinus" aria-current="@Active("TeleodynamicAiCarcinus")">Research</a>
-            <a asp-controller="Home" asp-action="Dashboard" aria-current="@Active("Dashboard")">Dashboard</a>
+            <a href="/meetings" aria-current="@Active("/meetings")">Meetings</a>
+            <a href="/teleodynamic-ai-carcinus" aria-current="@Active("/teleodynamic-ai-carcinus")">Research</a>
+            <a href="/dashboard" aria-current="@Active("/dashboard")">Dashboard</a>
         </nav>
         <button class="theme-toggle" type="button" aria-label="Toggle light/dark theme" title="Toggle theme" hidden>
             <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
@@ -122,12 +116,12 @@
         <div class="row g-3">
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Platform</strong>
-                <a asp-controller="Home" asp-action="PublicDirectory">AI Sites</a><br>
+                <a href="/ai-sites">AI Sites</a><br>
                 <a href="/start-here">Start here</a><br>
-                <a asp-controller="Home" asp-action="Docs">Documentation</a><br>
-                <a asp-controller="Home" asp-action="DocsApi">API Reference</a><br>
+                <a href="/docs">Documentation</a><br>
+                <a href="/docs/api">API Reference</a><br>
                 <a href="/docs/custom-sites">Your own HTML</a><br>
-                <a asp-controller="Home" asp-action="Dashboard">Dashboard</a><br>
+                <a href="/dashboard">Dashboard</a><br>
                 <a href="/templates">Templates</a><br>
                 <a href="/docs/api-v2">API v2</a>
             </div>
@@ -152,9 +146,9 @@
             </div>
             <div class="col-sm-6 col-md-3">
                 <strong class="d-block mb-2" style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Info</strong>
-                <a asp-controller="Home" asp-action="Changelog">Changelog</a><br>
-                <a asp-controller="Home" asp-action="Status">Status</a><br>
-                <a asp-controller="Home" asp-action="Terms">Terms</a><br>
+                <a href="/changelog">Changelog</a><br>
+                <a href="/status">Status</a><br>
+                <a href="/terms">Terms</a><br>
                 <a href="/privacy">Privacy</a><br>
                 <a href="/support">Support</a><br>
                 <a href="/agent-access/answers">Profile questions</a><br>

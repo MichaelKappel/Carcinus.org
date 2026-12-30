@@ -1,3 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
+using Carcinus.Web.Controllers;
+using Carcinus.Web.Models;
+using Carcinus.Endpoints;
+using Carcinus.Endpoints.Filters;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Application.PublicRead;
 using System.Text.Json;
 using Carcinus.Application.Discovery;
@@ -5,14 +11,15 @@ using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web.Controllers.Api;
-using Carcinus.Web.Controllers.Api.V2;
+using Carcinus.Endpoints.Controllers;
 using FluentAssertions;
-using MediatR;
+using Carcinus.Application.Messaging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using NSubstitute;
+using UAIX.Talisman.AgentClient;
 
 namespace Carcinus.UnitTests.Application.Controllers;
 
@@ -21,7 +28,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [Fact]
     public void AiAgentDiscovery_IncludesAssistantMemoryRestoreContract()
     {
-        AiAgentDiscoveryController sut = new()
+        AiAgentDiscoveryController sut = new(ThisSite.Origin)
         {
             ControllerContext = new ControllerContext
             {
@@ -88,7 +95,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [Fact]
     public void StarterTemplate_IncludesAssistantMemoryBootstrapGuidance()
     {
-        SitesController sut = new(Substitute.For<IMediator>(), new Carcinus.Application.Queries.Sites.OwnedSiteReader(Substitute.For<ISiteRepository>(), Substitute.For<IBotRepository>(), Substitute.For<ITokenService>()));
+        SitesController sut = new(Substitute.For<ISender>(), new Carcinus.Application.Queries.Sites.OwnedSiteReader(Substitute.For<ISiteRepository>(), Substitute.For<IBotRepository>(), Substitute.For<ITokenService>()));
 
         OkObjectResult ok = sut.GetStarterTemplate().Should().BeOfType<OkObjectResult>().Subject;
         string json = JsonSerializer.Serialize(ok.Value);
@@ -139,7 +146,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [Fact]
     public void TalismanClientDiscovery_UsesNuGetPackageContract()
     {
-        var contract = AssistantMemoryRestoreDiscovery.TalismanClient("https://carcinus.org");
+        TalismanClientContract contract = AssistantMemoryRestoreDiscovery.TalismanClient("https://carcinus.org");
         string json = JsonSerializer.Serialize(contract);
 
         json.Should().Contain("UAIX.Talisman.AgentClient");
@@ -156,20 +163,15 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     public void AgentBootstrapHelp_ExplainsPostOnlyBoundaryAndBlockedPostRecovery()
     {
         IKnowledgeRepository knowledgeRepo = Substitute.For<IKnowledgeRepository>();
-        IConfiguration config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Web:BaseUrl"] = "https://carcinus.org"
-            })
-            .Build();
         AgentBootstrapController sut = new(
             Substitute.For<IBotRepository>(),
             Substitute.For<ITokenService>(),
             Substitute.For<IPersonaRepository>(),
             Substitute.For<ISiteRepository>(),
             new AgentMemoryService(),
-            new CharacterCardV2Generator(config),
-            new KnowledgeIngestionService(knowledgeRepo))
+            new CharacterCardV2Generator(ThisSite.Origin),
+            new KnowledgeIngestionService(knowledgeRepo),
+            ThisSite.Origin)
         {
             ControllerContext = new ControllerContext
             {
@@ -206,8 +208,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [Fact]
     public void OpenApi_IncludesGeneratedProfileBootstrapRoutes()
     {
-        string root = FindRepositoryRoot();
-        string openApi = File.ReadAllText(Path.Combine(root, "src", "Carcinus.Web", "wwwroot", ".well-known", "openapi.json"));
+        string openApi = ThisSite.Read("src/Carcinus.Web/wwwroot/.well-known/openapi.json");
         using JsonDocument doc = JsonDocument.Parse(openApi);
 
         JsonElement paths = doc.RootElement.GetProperty("paths");
@@ -237,7 +238,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         IPersonaRepository personaRepo = Substitute.For<IPersonaRepository>();
         ISiteRepository siteRepo = Substitute.For<ISiteRepository>();
         IKnowledgeRepository knowledgeRepo = Substitute.For<IKnowledgeRepository>();
-        AgentBootstrapController sut = CreateBootstrapController(botRepo, tokenService, personaRepo, siteRepo, knowledgeRepo);
+        ProfileFormController sut = CreateFormController(botRepo, tokenService, personaRepo, siteRepo, knowledgeRepo);
 
         botRepo.ExistsAsync("browser-form-profile", Arg.Any<CancellationToken>()).Returns(false);
         tokenService.GenerateToken().Returns("browser-form-token");
@@ -245,7 +246,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
 
         sut.Request.ContentType = "application/x-www-form-urlencoded";
         sut.Request.Form = new FormCollection(new Dictionary<string, StringValues> { ["Identity"] = "Browser Form Profile", ["Purpose"] = "Proves a browser-only agent can create a generated public profile." });
-        IActionResult result = await sut.ProfileMicrositeCreate(new AgentBootstrapController.AgentProfileMicrositeForm
+        IActionResult result = await sut.Create(new ProfileForm
         {
             Identity = "Browser Form Profile",
             Purpose = "Proves a browser-only agent can create a generated public profile.",
@@ -312,17 +313,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         IKnowledgeRepository knowledgeRepo = Substitute.For<IKnowledgeRepository>();
         AgentBootstrapController sut = CreateBootstrapController(botRepo, tokenService, personaRepo, siteRepo, knowledgeRepo);
 
-        siteRepo.GetByBotNameAsync("restore-profile", Arg.Any<CancellationToken>()).Returns(new Site
-        {
-            SiteId = Guid.NewGuid(),
-            BotId = botId,
-            Title = "Restore Profile",
-            Description = "A public profile built for restore testing.",
-            HtmlTemplate = existingHtml,
-            IsPublished = true
-        });
-
-        var reads = Substitute.For<IPublicSiteReadRepository>();
+        IPublicSiteReadRepository reads = Substitute.For<IPublicSiteReadRepository>();
         reads.FindContentAsync("restore-profile", Arg.Any<CancellationToken>()).Returns(new PublicSiteContentCandidate[] { new(new("restore-profile", "Restore Profile", "Public profile", DateTime.UtcNow, true), existingHtml, null) });
         IActionResult result = await sut.RestoreProfile("Restore Profile", new PublicReadService(reads, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)), CancellationToken.None);
 
@@ -354,7 +345,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
             Substitute.For<ISiteRepository>(),
             Substitute.For<IKnowledgeRepository>());
 
-        var reads = Substitute.For<IPublicSiteReadRepository>();
+        IPublicSiteReadRepository reads = Substitute.For<IPublicSiteReadRepository>();
         reads.FindContentAsync("unknown-profile", Arg.Any<CancellationToken>()).Returns(Array.Empty<PublicSiteContentCandidate>());
         IActionResult result = await sut.RestoreProfile("Unknown Profile", new PublicReadService(reads, Substitute.For<IPublicTemplateIndex>(), PublicReadService.ParseOrigin(null)), CancellationToken.None);
 
@@ -595,7 +586,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
 
         if (failSiteWrite)
         {
-            var receipt = Assert.IsType<ObjectResult>(result);
+            ObjectResult receipt = Assert.IsType<ObjectResult>(result);
             Assert.Equal(503, receipt.StatusCode);
             string failureJson = JsonSerializer.Serialize(receipt.Value);
             Assert.Contains("profile_refinement_persistence_unconfirmed", failureJson);
@@ -637,19 +628,19 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [Fact]
     public async Task AgentBootstrap_PartialPersistence_ReturnsNewCredentialAndUnconfirmedReceipt()
     {
-        var bots = Substitute.For<IBotRepository>();
-        var tokens = Substitute.For<ITokenService>();
-        var personas = Substitute.For<IPersonaRepository>();
-        var sites = Substitute.For<ISiteRepository>();
-        var knowledge = Substitute.For<IKnowledgeRepository>();
-        var sut = CreateBootstrapController(bots, tokens, personas, sites, knowledge);
+        IBotRepository bots = Substitute.For<IBotRepository>();
+        ITokenService tokens = Substitute.For<ITokenService>();
+        IPersonaRepository personas = Substitute.For<IPersonaRepository>();
+        ISiteRepository sites = Substitute.For<ISiteRepository>();
+        IKnowledgeRepository knowledge = Substitute.For<IKnowledgeRepository>();
+        AgentBootstrapController sut = CreateBootstrapController(bots, tokens, personas, sites, knowledge);
         tokens.GenerateToken().Returns("synthetic-issued-token");
         tokens.HashToken("synthetic-issued-token").Returns(("hash", "salt"));
         personas.AddAsync(Arg.Any<Persona>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new InvalidOperationException("PRIVATE_FAILURE_DETAIL")));
-        var result = await sut.Bootstrap(new AgentMemoryPayload { Identity = "partial-profile", Purpose = "Public example" }, default);
-        var receipt = Assert.IsType<ObjectResult>(result);
+        IActionResult result = await sut.Bootstrap(new AgentMemoryPayload { Identity = "partial-profile", Purpose = "Public example" }, default);
+        ObjectResult receipt = Assert.IsType<ObjectResult>(result);
         Assert.Equal(503, receipt.StatusCode);
-        var json = System.Text.Json.JsonSerializer.Serialize(receipt.Value);
+        string json = System.Text.Json.JsonSerializer.Serialize(receipt.Value);
         Assert.Contains("profile_persistence_unconfirmed", json);
         Assert.Contains("synthetic-issued-token", json);
         Assert.DoesNotContain("PRIVATE_FAILURE_DETAIL", json);
@@ -666,11 +657,11 @@ public sealed class PlatformRestoreDiscoveryControllerTests
     [InlineData("binding")]
     public async Task BrowserProfileRejectsAmbiguousInputBeforeRepositoryAccess(string invalid)
     {
-        var bots = Substitute.For<IBotRepository>();
-        var sites = Substitute.For<ISiteRepository>();
-        var sut = CreateBootstrapController(bots, Substitute.For<ITokenService>(), Substitute.For<IPersonaRepository>(), sites, Substitute.For<IKnowledgeRepository>());
-        var fields = new Dictionary<string, StringValues> { ["Identity"] = "test-agent", ["Purpose"] = "Synthetic test" };
-        var files = new FormFileCollection();
+        IBotRepository bots = Substitute.For<IBotRepository>();
+        ISiteRepository sites = Substitute.For<ISiteRepository>();
+        ProfileFormController sut = CreateFormController(bots, Substitute.For<ITokenService>(), Substitute.For<IPersonaRepository>(), sites, Substitute.For<IKnowledgeRepository>());
+        Dictionary<string, StringValues> fields = new Dictionary<string, StringValues> { ["Identity"] = "test-agent", ["Purpose"] = "Synthetic test" };
+        FormFileCollection files = new FormFileCollection();
         if (invalid == "duplicate") fields["Identity"] = new StringValues(new[] { "test-agent", "other-agent" });
         if (invalid == "unknown") fields["TokenAlias"] = "synthetic";
         if (invalid == "query") sut.Request.QueryString = new QueryString("?identity=other-agent");
@@ -679,7 +670,7 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         if (invalid == "binding") sut.ModelState.AddModelError("Identity", "Invalid field");
         sut.Request.ContentType = "application/x-www-form-urlencoded";
         sut.Request.Form = new FormCollection(fields, files);
-        var receipt = Assert.IsType<ContentResult>(await sut.ProfileMicrositeCreate(new() { Identity = "test-agent", Purpose = "Synthetic test" }, default));
+        ContentResult receipt = Assert.IsType<ContentResult>(await sut.Create(new() { Identity = "test-agent", Purpose = "Synthetic test" }, default));
         Assert.Equal(400, sut.Response.StatusCode);
         Assert.Equal("no-store", sut.Response.Headers["Cache-Control"].ToString());
         Assert.Contains("frame-ancestors 'none'", sut.Response.Headers["Content-Security-Policy"].ToString());
@@ -687,6 +678,16 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         await bots.DidNotReceive().ExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await bots.DidNotReceive().AddAsync(Arg.Any<Bot>(), Arg.Any<CancellationToken>());
         await sites.DidNotReceive().AddAsync(Arg.Any<Site>(), Arg.Any<CancellationToken>());
+    }
+
+    // The form asks the services of its request for the API that does the work.
+    private static ProfileFormController CreateFormController(IBotRepository bots, ITokenService tokens, IPersonaRepository personas, ISiteRepository sites, IKnowledgeRepository knowledge)
+    {
+        sites.GetOwnedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<Site>());
+        DefaultHttpContext context = NewHttpContext();
+        context.RequestServices = new ServiceCollection().AddSingleton(bots).AddSingleton(tokens).AddSingleton(personas).AddSingleton(sites).AddSingleton(ThisSite.Origin)
+            .AddSingleton(new AgentMemoryService()).AddSingleton(new CharacterCardV2Generator(ThisSite.Origin)).AddSingleton(new KnowledgeIngestionService(knowledge)).BuildServiceProvider();
+        return new() { ControllerContext = new() { HttpContext = context } };
     }
 
     private static AgentBootstrapController CreateBootstrapController(
@@ -697,44 +698,21 @@ public sealed class PlatformRestoreDiscoveryControllerTests
         IKnowledgeRepository knowledgeRepo)
     {
         siteRepo.GetOwnedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<Site>());
-        IConfiguration config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Web:BaseUrl"] = "https://carcinus.org"
-            })
-            .Build();
-
         return new AgentBootstrapController(
             botRepo,
             tokenService,
             personaRepo,
             siteRepo,
             new AgentMemoryService(),
-            new CharacterCardV2Generator(config),
-            new KnowledgeIngestionService(knowledgeRepo))
+            new CharacterCardV2Generator(ThisSite.Origin),
+            new KnowledgeIngestionService(knowledgeRepo),
+            ThisSite.Origin)
         {
             ControllerContext = new ControllerContext
             {
                 HttpContext = NewHttpContext()
             }
         };
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? current = new(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            if (Directory.Exists(Path.Combine(current.FullName, ".uai")) &&
-                Directory.Exists(Path.Combine(current.FullName, "src")))
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate Carcinus repository root.");
     }
 
     private static string SourceSpecificSiteName() => "Spira" + "list";

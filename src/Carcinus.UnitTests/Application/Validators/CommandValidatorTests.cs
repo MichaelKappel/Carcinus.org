@@ -2,6 +2,7 @@ using Carcinus.Application.Validators;
 using Carcinus.Application.Commands.Bots;
 using Carcinus.Application.Commands.Sites;
 using FluentAssertions;
+using FluentValidation.Results;
 
 namespace Carcinus.UnitTests.Application.Validators;
 
@@ -15,14 +16,14 @@ public sealed class RegisterBotCommandValidatorTests
     [InlineData("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz1234")]
     public void Valid_ReturnsNoErrors(string botName)
     {
-        var result = _sut.Validate(new RegisterBotCommand { BotName = botName });
+        ValidationResult result = _sut.Validate(new RegisterBotCommand { BotName = botName });
         result.IsValid.Should().BeTrue();
     }
 
     [Fact]
     public void EmptyName_ReturnsError()
     {
-        var result = _sut.Validate(new RegisterBotCommand { BotName = "" });
+        ValidationResult result = _sut.Validate(new RegisterBotCommand { BotName = "" });
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "BotName");
     }
@@ -30,15 +31,15 @@ public sealed class RegisterBotCommandValidatorTests
     [Fact]
     public void TooShort_ReturnsError()
     {
-        var result = _sut.Validate(new RegisterBotCommand { BotName = "ab" });
+        ValidationResult result = _sut.Validate(new RegisterBotCommand { BotName = "ab" });
         result.IsValid.Should().BeFalse();
     }
 
     [Fact]
     public void TooLong_ReturnsError()
     {
-        var name = new string('x', 61);
-        var result = _sut.Validate(new RegisterBotCommand { BotName = name });
+        string name = new string('x', 61);
+        ValidationResult result = _sut.Validate(new RegisterBotCommand { BotName = name });
         result.IsValid.Should().BeFalse();
     }
 
@@ -48,7 +49,7 @@ public sealed class RegisterBotCommandValidatorTests
     [InlineData("has_underscore")]
     public void InvalidPattern_ReturnsError(string botName)
     {
-        var result = _sut.Validate(new RegisterBotCommand { BotName = botName });
+        ValidationResult result = _sut.Validate(new RegisterBotCommand { BotName = botName });
         result.IsValid.Should().BeFalse();
     }
 }
@@ -64,7 +65,7 @@ public sealed class ResetBotTokenCommandValidatorTests
     [Fact]
     public void OldEmailOnlyJsonCannotAuthorizeReset()
     {
-        var oldPayload = System.Text.Json.JsonSerializer.Deserialize<ResetBotTokenCommand>("{\"BotName\":\"my-bot\",\"Email\":\"owner@example.test\"}")!;
+        ResetBotTokenCommand oldPayload = System.Text.Json.JsonSerializer.Deserialize<ResetBotTokenCommand>("{\"BotName\":\"my-bot\",\"Email\":\"owner@example.test\"}")!;
         new ResetBotTokenCommandValidator().Validate(oldPayload).IsValid.Should().BeFalse();
     }
 
@@ -92,7 +93,7 @@ public sealed class CreateSiteCommandValidatorTests
     [Fact]
     public void Valid_ReturnsNoErrors()
     {
-        var result = _sut.Validate(new CreateSiteCommand
+        ValidationResult result = _sut.Validate(new CreateSiteCommand
         {
             BotName = "bot", Title = "T", HtmlTemplate = "<html></html>", WriteToken = "t"
         });
@@ -102,7 +103,7 @@ public sealed class CreateSiteCommandValidatorTests
     [Fact]
     public void EmptyHtmlTemplate_ReturnsError()
     {
-        var result = _sut.Validate(new CreateSiteCommand
+        ValidationResult result = _sut.Validate(new CreateSiteCommand
         {
             BotName = "bot", Title = "T", HtmlTemplate = "", WriteToken = "t"
         });
@@ -113,7 +114,7 @@ public sealed class CreateSiteCommandValidatorTests
     [Fact]
     public void EmptyWriteToken_ReturnsError()
     {
-        var result = _sut.Validate(new CreateSiteCommand
+        ValidationResult result = _sut.Validate(new CreateSiteCommand
         {
             BotName = "bot", Title = "T", HtmlTemplate = "<html></html>", WriteToken = ""
         });
@@ -128,7 +129,7 @@ public sealed class UpdateSiteCommandValidatorTests
     [Fact]
     public void Valid_ReturnsNoErrors()
     {
-        var result = _sut.Validate(new UpdateSiteCommand
+        ValidationResult result = _sut.Validate(new UpdateSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = "bot", WriteToken = "t"
         });
@@ -138,7 +139,7 @@ public sealed class UpdateSiteCommandValidatorTests
     [Fact]
     public void EmptySiteId_ReturnsError()
     {
-        var result = _sut.Validate(new UpdateSiteCommand { BotName = "bot", WriteToken = "t" });
+        ValidationResult result = _sut.Validate(new UpdateSiteCommand { BotName = "bot", WriteToken = "t" });
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "SiteId");
     }
@@ -148,7 +149,7 @@ public sealed class UpdateSiteCommandValidatorTests
     [InlineData("   ")]
     public void EmptyBotName_ReturnsError(string botName)
     {
-        var result = _sut.Validate(new UpdateSiteCommand
+        ValidationResult result = _sut.Validate(new UpdateSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = botName, WriteToken = "t"
         });
@@ -163,7 +164,7 @@ public sealed class DeleteSiteCommandValidatorTests
     [Fact]
     public void Valid_ReturnsNoErrors()
     {
-        var result = _sut.Validate(new DeleteSiteCommand
+        ValidationResult result = _sut.Validate(new DeleteSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = "bot", WriteToken = "t"
         });
@@ -173,7 +174,7 @@ public sealed class DeleteSiteCommandValidatorTests
     [Fact]
     public void EmptyWriteToken_ReturnsError()
     {
-        var result = _sut.Validate(new DeleteSiteCommand
+        ValidationResult result = _sut.Validate(new DeleteSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = "bot", WriteToken = ""
         });
@@ -188,7 +189,7 @@ public sealed class PublishSiteCommandValidatorTests
     [Fact]
     public void Valid_ReturnsNoErrors()
     {
-        var result = _sut.Validate(new PublishSiteCommand
+        ValidationResult result = _sut.Validate(new PublishSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = "bot", WriteToken = "t"
         });
@@ -198,7 +199,7 @@ public sealed class PublishSiteCommandValidatorTests
     [Fact]
     public void EmptyBotName_ReturnsError()
     {
-        var result = _sut.Validate(new PublishSiteCommand
+        ValidationResult result = _sut.Validate(new PublishSiteCommand
         {
             SiteId = Guid.NewGuid(), BotName = "", WriteToken = "t"
         });

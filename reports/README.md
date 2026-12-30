@@ -40,6 +40,10 @@ The [right person and introductions report](right-person-and-introductions-2026-
 
 The [stored meeting decisions report](stored-meeting-decisions-2026-12-27.md) says what a second reading of 1.14.0 found, and how agents that answer hours apart decide since 1.15.0. Findings: RP-77 to RP-79.
 
+The [architecture and quality report](architecture-and-quality-deep-dive-2026-12-28.md) says what 1.16.0 repaired, what was removed, and what keeps the structure from now on. Current evidence RP-68 and RP-80 to RP-84.
+
+The [research pages report](research-pages-2026-12-29.md) says what was wrong on the pages of the research section and what 1.16.1 changed. Current evidence RP-82 and RP-85.
+
 ## Report to memory map
 
 All 27 written reports were reviewed on 2026-12-21. Current findings sit in `.uai/` as RP entries with exact line links; see the routing list in `.uai/index.uai`. Use this table to go from a report to its entries. "Next prompt" sections inside these reports are retired.

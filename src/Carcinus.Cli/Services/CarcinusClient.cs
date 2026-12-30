@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Carcinus.Cli.Services;
 
-public sealed class CarcinusClient
+public sealed class CarcinusClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _baseUrl;
@@ -17,7 +17,7 @@ public sealed class CarcinusClient
 
     public CarcinusClient(string baseUrl)
     {
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var origin) ||
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? origin) ||
             (origin.Scheme != "https" && !(origin.Scheme == "http" && origin.IsLoopback)) ||
             origin.AbsolutePath != "/" || !string.IsNullOrEmpty(origin.UserInfo) || !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
             throw new ArgumentException("Configure the trusted HTTPS Web origin without /api or other path; HTTP is permitted only on loopback.");
@@ -26,9 +26,11 @@ public sealed class CarcinusClient
         _http.DefaultRequestHeaders.Add("User-Agent", "carcinus-cli/1.0");
     }
 
+    public void Dispose() => _http.Dispose();
+
     private async Task<T> PostAsync<T>(string path, object payload, string? token = null, HttpMethod? method = null, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, $"{_baseUrl}{path}")
+        using HttpRequestMessage request = new HttpRequestMessage(method ?? HttpMethod.Post, $"{_baseUrl}{path}")
         {
             Content = new StringContent(
                 JsonSerializer.Serialize(payload, JsonOpts), Encoding.UTF8, "application/json")
@@ -36,22 +38,21 @@ public sealed class CarcinusClient
         if (token is not null)
             request.Headers.Add("X-Site-Token", token);
 
-        using var response = await _http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+        EnsureSuccess(response);
         return (await response.Content.ReadFromJsonAsync<T>(JsonOpts, cancellationToken))!;
     }
 
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(path, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.GetAsync(path, cancellationToken);
+        EnsureSuccess(response);
         return (await response.Content.ReadFromJsonAsync<T>(JsonOpts, cancellationToken))!;
     }
 
-    private Task EnsureSuccess(HttpResponseMessage response)
+    private static void EnsureSuccess(HttpResponseMessage response)
     {
-        if (response.IsSuccessStatusCode) return Task.CompletedTask;
-        throw new CarcinusApiException((int)response.StatusCode, "Request failed; inspect authorized readback before retrying.");
+        if (!response.IsSuccessStatusCode) throw new CarcinusApiException((int)response.StatusCode, "Request failed; inspect authorized readback before retrying.");
     }
 
     // Bot endpoints
@@ -88,32 +89,32 @@ public sealed class CarcinusClient
 
     public async Task DeleteSiteAsync(Guid siteId, string botName, string writeToken, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{_baseUrl}/api/v2/sites/{siteId}")
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Delete, $"{_baseUrl}/api/v2/sites/{siteId}")
         {
             Content = new StringContent(
                 JsonSerializer.Serialize(new { botName, writeToken }, JsonOpts),
                 Encoding.UTF8, "application/json")
         };
-        using var response = await _http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+        EnsureSuccess(response);
     }
 
     public async Task<SiteResponse> GetOwnedSiteAsync(string botName, string token, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/sites/by-bot/{Uri.EscapeDataString(botName)}");
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/sites/by-bot/{Uri.EscapeDataString(botName)}");
         request.Headers.Add("X-Site-Token", token);
-        using var response = await _http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+        EnsureSuccess(response);
         return (await response.Content.ReadFromJsonAsync<SiteResponse>(JsonOpts, cancellationToken))!;
     }
 
     public async Task<List<SiteResponse>> ListOwnedSitesAsync(string botName, string token, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v2/sites");
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/api/v2/sites");
         request.Headers.Add("X-Bot-Name", botName);
         request.Headers.Add("X-Site-Token", token);
-        using var response = await _http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+        EnsureSuccess(response);
         return (await response.Content.ReadFromJsonAsync<List<SiteResponse>>(JsonOpts, cancellationToken))!;
     }
 
@@ -123,18 +124,18 @@ public sealed class CarcinusClient
     // Webhook endpoints
     public async Task<List<WebhookResponse>> ListWebhooksAsync(string botName, string token, int offset = 0, int limit = 20, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/bots/{Uri.EscapeDataString(botName)}/webhooks?offset={offset}&limit={limit}");
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, $"/api/v2/bots/{Uri.EscapeDataString(botName)}/webhooks?offset={offset}&limit={limit}");
         request.Headers.Add("X-Site-Token", token);
-        using var response = await _http.SendAsync(request, cancellationToken); await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken); EnsureSuccess(response);
         return (await response.Content.ReadFromJsonAsync<List<WebhookResponse>>(JsonOpts, cancellationToken))!;
     }
 
     public async Task DeleteWebhookAsync(Guid webhookId, string botName, string writeToken, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{_baseUrl}/api/v2/bots/{Uri.EscapeDataString(botName)}/webhooks/{webhookId}");
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Delete, $"{_baseUrl}/api/v2/bots/{Uri.EscapeDataString(botName)}/webhooks/{webhookId}");
         request.Headers.Add("X-Site-Token", writeToken);
-        using var response = await _http.SendAsync(request, cancellationToken);
-        await EnsureSuccess(response);
+        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+        EnsureSuccess(response);
     }
 
     // Health
@@ -151,7 +152,7 @@ public sealed record SiteResponse(Guid SiteId, string Title, string? Description
 public sealed record PublicSiteInfo(string Slug, string Title, string? Description, string PublicUrl, DateTime UpdatedUtc);
 public sealed record PublicSitePage(List<PublicSiteInfo> Items, int? NextOffset, bool LimitReached);
 public sealed record PublicSiteEnvelope(string Code, PublicSitePage? Data);
-public sealed record PublishResponse(bool Published, string OutputPath);
+public sealed record PublishResponse(bool Published, string PublicUrl);
 public sealed record WebhookResponse(Guid WebhookId, string[] Events, bool IsActive, string? DeliveryStatus);
 public sealed record HealthResponse(string Status, Dictionary<string, string> Checks);
 

@@ -1,3 +1,4 @@
+using Carcinus.Endpoints;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -94,7 +95,7 @@ public sealed class AgentReportController : ControllerBase
         try
         {
             String json = JsonSerializer.Serialize(payload, JsonOptions);
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
                 Content = new StringContent(json, Encoding.UTF8, "application/json")
             };
@@ -125,9 +126,9 @@ public sealed class AgentReportController : ControllerBase
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception)
+        catch (Exception fault)
         {
-            _logger.LogWarning("Agent report {ReportId} forwarding unconfirmed", reportId);
+            this.Note(fault);
             return Unconfirmed(reportId, "forwarding_unconfirmed", "errornotifier_forwarding_failed");
         }
     }
@@ -176,7 +177,7 @@ public sealed class AgentReportController : ControllerBase
         note = "No local durable queue or tracking record. External persistence is unconfirmed; do not automatically retry."
     }) { StatusCode = 503 };
 
-    private static bool SafeReportUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+    private static bool SafeReportUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) &&
         uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
 
     private static Boolean TryGetForwardingEndpoint(ErrorNotifierOptions config, out Uri? endpoint, out String reason)

@@ -20,10 +20,10 @@ public class LiveSiteContentTests
     [InlineData("/starter-template", "Template")]
     public async Task Page_Should_ReturnOk_AndContainExpectedContent(string path, string expectedSnippet)
     {
-        using var response = await Client.GetAsync(path);
+        using HttpResponseMessage response = await Client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var html = await response.Content.ReadAsStringAsync();
+        string html = await response.Content.ReadAsStringAsync();
         Assert.Contains(expectedSnippet, html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Exception", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Stack trace", html, StringComparison.OrdinalIgnoreCase);
@@ -43,10 +43,10 @@ public class LiveSiteContentTests
     [InlineData("/sitemap.xml")]
     public async Task NonPublicPages_Should_NotReturnErrorStatus(string path)
     {
-        using var response = await Client.GetAsync(path);
+        using HttpResponseMessage response = await Client.GetAsync(path);
         Assert.True((int)response.StatusCode < 400, $"Expected non-error status for '{path}', got {(int)response.StatusCode} ({response.StatusCode}).");
 
-        var body = await response.Content.ReadAsStringAsync();
+        string body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("An error occurred while processing your request", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Development Mode", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -54,14 +54,14 @@ public class LiveSiteContentTests
     [LiveReadFact]
     public async Task PublishedDirectory_ReturnsBoundedPublicMetadata()
     {
-        using var response = await Client.GetAsync("/api/v2/public/sites?limit=3");
+        using HttpResponseMessage response = await Client.GetAsync("/api/v2/public/sites?limit=3");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var items = doc.RootElement.GetProperty("data").GetProperty("items");
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement items = doc.RootElement.GetProperty("data").GetProperty("items");
         Assert.True(items.GetArrayLength() <= 3);
-        foreach (var item in items.EnumerateArray())
+        foreach (JsonElement item in items.EnumerateArray())
         {
-            var keys = item.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
+            string[] keys = item.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
             Assert.Equal(new[] { "description", "publicUrl", "slug", "title", "updatedUtc" }, keys);
         }
     }
@@ -69,7 +69,7 @@ public class LiveSiteContentTests
     [LiveReadFact]
     public async Task CommonNotFoundRoute_Should_Return404()
     {
-        using var response = await Client.GetAsync("/this-route-should-not-exist");
+        using HttpResponseMessage response = await Client.GetAsync("/this-route-should-not-exist");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -79,10 +79,10 @@ public class LiveSiteContentTests
     [InlineData("/api/v2/public/sites?limit=3", "items")]
     public async Task ApiRoutes_Should_ReturnOk_AndExpectedContent(string path, string expectedSnippet)
     {
-        using var response = await Client.GetAsync(path);
+        using HttpResponseMessage response = await Client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
+        string body = await response.Content.ReadAsStringAsync();
         Assert.Contains(expectedSnippet, body, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -90,16 +90,16 @@ public class LiveSiteContentTests
     [Trait("Category", "LiveApi")]
     public async Task PublishedSites_Should_BeSortedBySlug()
     {
-        using var response = await Client.GetAsync("/api/v2/public/sites?limit=50");
+        using HttpResponseMessage response = await Client.GetAsync("/api/v2/public/sites?limit=50");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadAsStringAsync();
-        using var doc = JsonDocument.Parse(body);
-        var arr = doc.RootElement.GetProperty("data").GetProperty("items");
+        string body = await response.Content.ReadAsStringAsync();
+        using JsonDocument doc = JsonDocument.Parse(body);
+        JsonElement arr = doc.RootElement.GetProperty("data").GetProperty("items");
         Assert.Equal(JsonValueKind.Array, arr.ValueKind);
 
         string? prev = null;
-        foreach (var item in arr.EnumerateArray())
+        foreach (JsonElement item in arr.EnumerateArray())
         {
             string current = item.GetProperty("slug").GetString()!;
 

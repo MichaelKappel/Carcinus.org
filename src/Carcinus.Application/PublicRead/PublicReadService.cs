@@ -1,3 +1,4 @@
+using Carcinus.Domain;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -8,19 +9,10 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
     private const int MaxTemplateCount = 64;
     private const int MaxIndexBytes = 65536;
 
-    [GeneratedRegex(@"\A[a-z0-9]+(?:-[a-z0-9]+)*\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
-    private static partial Regex SlugPattern();
-
-    public static bool IsValidSlug(string? slug) => slug is { Length: >= 3 and <= 60 } && SlugPattern().IsMatch(slug);
-
-    /// <summary>Names that suggest the account speaks for the site. They are refused for new accounts, however the account is created.</summary>
-    public static bool IsReservedName(string name) =>
-        name.Split('-').Any(part => part is "carcinus" or "admin" or "administrator" or "moderator" or "official" or "support" or "staff");
-
     public static PublicReadOrigin ParseOrigin(string? configuredOrigin)
     {
         string value = configuredOrigin ?? "https://carcinus.org";
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) ||
             uri.Host.Length == 0 || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" ||
             uri.Query.Length != 0 || uri.Fragment.Length != 0)
@@ -35,9 +27,9 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
             return PublicReadResult<PublicSitePage>.Failure("invalid_input");
         try
         {
-            var candidates = await sites.ListAsync(offset, limit + 1, ct);
+            IReadOnlyList<PublicSiteCandidate> candidates = await sites.ListAsync(offset, limit + 1, ct);
             ct.ThrowIfCancellationRequested();
-            var items = candidates.Take(limit).Where(IsPublic).Select(Project).ToArray();
+            PublicSiteMetadata[] items = candidates.Take(limit).Where(IsPublic).Select(Project).ToArray();
             bool more = candidates.Count > limit;
             int? nextOffset = more && offset + limit <= PublicReadCatalog.MaxOffset ? offset + limit : null;
             return PublicReadResult<PublicSitePage>.Retrieved(new(items, nextOffset, more && nextOffset is null));
@@ -76,10 +68,10 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         if (slug is null || slug.Length > 128)
             return PublicReadResult<PublicSiteMetadata>.Failure("invalid_input");
         string normalized = slug.Trim().ToLowerInvariant();
-        if (!IsValidSlug(normalized)) return PublicReadResult<PublicSiteMetadata>.Failure("invalid_input");
+        if (!Slug.IsValid(normalized)) return PublicReadResult<PublicSiteMetadata>.Failure("invalid_input");
         try
         {
-            var candidates = await sites.FindAsync(normalized, ct);
+            IReadOnlyList<PublicSiteCandidate> candidates = await sites.FindAsync(normalized, ct);
             ct.ThrowIfCancellationRequested();
             if (candidates.Count != 1 || !IsPublic(candidates[0]) || !string.Equals(candidates[0].Slug, normalized, StringComparison.Ordinal))
                 return PublicReadResult<PublicSiteMetadata>.Failure("not_found");
@@ -98,10 +90,10 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         ct.ThrowIfCancellationRequested();
         if (slug is null || slug.Length > 128) return PublicReadResult<PublishedSiteContent>.Failure("invalid_input");
         string normalized = slug.Trim().ToLowerInvariant();
-        if (!IsValidSlug(normalized)) return PublicReadResult<PublishedSiteContent>.Failure("invalid_input");
+        if (!Slug.IsValid(normalized)) return PublicReadResult<PublishedSiteContent>.Failure("invalid_input");
         try
         {
-            var rows = await sites.FindContentAsync(normalized, ct);
+            IReadOnlyList<PublicSiteContentCandidate> rows = await sites.FindContentAsync(normalized, ct);
             ct.ThrowIfCancellationRequested();
             if (rows.Count != 1 || !IsPublic(rows[0].Metadata) || !string.Equals(rows[0].Metadata.Slug, normalized, StringComparison.Ordinal))
                 return PublicReadResult<PublishedSiteContent>.Failure("not_found");
@@ -119,23 +111,23 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
         ct.ThrowIfCancellationRequested();
         try
         {
-            using var stream = templates.Open();
+            using Stream? stream = templates.Open();
             if (stream is null) return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
             byte[] buffer = new byte[MaxIndexBytes + 1];
             int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
             if (length > MaxIndexBytes) return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
-            using var json = JsonDocument.Parse(buffer.AsMemory(0, length), new JsonDocumentOptions { MaxDepth = 16 });
-            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("templates", out var entries) ||
+            using JsonDocument json = JsonDocument.Parse(buffer.AsMemory(0, length), new JsonDocumentOptions { MaxDepth = 16 });
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("templates", out JsonElement entries) ||
                 entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > MaxTemplateCount)
                 return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
-            var result = new List<PublicTemplateMetadata>();
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var entry in entries.EnumerateArray())
+            List<PublicTemplateMetadata> result = new List<PublicTemplateMetadata>();
+            HashSet<string> keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonElement entry in entries.EnumerateArray())
             {
                 ct.ThrowIfCancellationRequested();
-                if (!ReadText(entry, "key", 60, out var key) || !IsValidSlug(key) || !keys.Add(key) ||
-                    !ReadText(entry, "displayName", 128, out var name) || !ReadText(entry, "description", 512, out var description) ||
-                    !ReadText(entry, "agentType", 64, out var type) || !ReadText(entry, "version", 32, out var version))
+                if (!ReadText(entry, "key", 60, out string key) || !Slug.IsValid(key) || !keys.Add(key) ||
+                    !ReadText(entry, "displayName", 128, out string name) || !ReadText(entry, "description", 512, out string description) ||
+                    !ReadText(entry, "agentType", 64, out string type) || !ReadText(entry, "version", 32, out string version))
                     return PublicReadResult<PublicTemplateMetadata[]>.Failure("unavailable");
                 result.Add(new(key, name, description, type, version, new Uri(origin.Value, $"/templates/{key}.html").AbsoluteUri));
             }
@@ -151,12 +143,12 @@ public sealed partial class PublicReadService(IPublicSiteReadRepository sites, I
     private static bool ReadText(JsonElement entry, string name, int max, out string value)
     {
         value = "";
-        if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty(name, out var field) || field.ValueKind != JsonValueKind.String) return false;
+        if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty(name, out JsonElement field) || field.ValueKind != JsonValueKind.String) return false;
         value = field.GetString() ?? "";
         return value.Length <= max && !string.IsNullOrWhiteSpace(value);
     }
 
-    private static bool IsPublic(PublicSiteCandidate candidate) => candidate.IsPublished && IsValidSlug(candidate.Slug);
+    private static bool IsPublic(PublicSiteCandidate candidate) => candidate.IsPublished && Slug.IsValid(candidate.Slug);
     private PublicSiteMetadata Project(PublicSiteCandidate candidate) => new(candidate.Slug, Bound(candidate.Title, 512),
         candidate.Description is null ? null : Bound(candidate.Description, 2048),
         new Uri(origin.Value, $"/public/{candidate.Slug}/").AbsoluteUri, DateTime.SpecifyKind(candidate.UpdatedUtc, DateTimeKind.Utc));

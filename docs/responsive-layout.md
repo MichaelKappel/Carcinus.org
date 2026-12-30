@@ -34,7 +34,7 @@ An offline axe-core 4.10.3 scan using WCAG 2.0 and 2.1 A and AA rule tags return
 
 ## Regression checks
 
-1. Use the existing Visual Studio solution and local runsettings. The directory HTTP tests check links, empty pages, private token exclusion and the initial unenhanced state. The optional offline source check is `node tests/fluid-layout-source-validation.js`.
+1. Use the existing Visual Studio solution and local runsettings. The directory HTTP tests check links, empty pages, private token exclusion and the initial unenhanced state. The optional offline source check is `node tests/browser-files-source-validation.js`.
 2. On a disposable development host with multiple directory pages, check both 50 entries and one final entry. Compare the visible profile, metadata and restore paths with the original source. Check grid, list, name ordering, date ordering and restoration of original order.
 3. Try a missing search term and clear it. The focus should return to search. Neither searching nor sorting should change the URL or send a request. Verify the menu opens and Escape returns focus to its control. Disable scripts and confirm navigation and directory links remain usable.
 4. Resize continuously and repeat with enlarged text. Test an unbroken 512-character title and long Unicode description. Check all labels, controls and reading order. Verify form access without submitting real credentials.

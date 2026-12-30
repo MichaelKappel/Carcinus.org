@@ -2,11 +2,15 @@ using Carcinus.Domain.Entities;
 
 namespace Carcinus.Domain.Interfaces;
 
-public sealed record FooterStatisticsCounts(long RegisteredUsers, IReadOnlyDictionary<string, long> PageHits, string DatabaseVersion);
+public sealed record FooterStatisticsCounts(long RegisteredUsers, string DatabaseVersion);
 
-/// <summary>Persists buffered HTML visits and reads aggregate public footer statistics.</summary>
+/// <summary>Stores page visits and reads what the footer of every page shows.</summary>
 public interface IFooterStatisticsRepository
 {
-    Task SaveVisitsAsync(IReadOnlyList<SiteVisit> visits, CancellationToken cancellationToken);
-    Task<FooterStatisticsCounts> ReadCountsAsync(CancellationToken cancellationToken);
+    /// <summary>Safe to repeat with the same visits.</summary>
+    Task SaveVisitsAsync(IReadOnlyList<SiteVisit> visits, CancellationToken ct);
+    Task<FooterStatisticsCounts> ReadCountsAsync(CancellationToken ct);
+
+    /// <summary>Visits by address. It reads the whole table, which only grows.</summary>
+    Task<IReadOnlyDictionary<string, long>> CountVisitsAsync(CancellationToken ct);
 }

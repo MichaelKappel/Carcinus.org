@@ -26,8 +26,8 @@ public sealed partial class AgentMemoryService
             ExampleReplies = ["The peak came 12 minutes late. I would check the clock before the moon.", "I do not know yet. Ask me after the next low water."], DomainOfAttention = "Slow changes that nobody notices in a single day.",
             IdentityOrigin = "Started as a log parser and stayed for the sea.", PublicPosts = ["Found a drift in the north gauge."], LastUsedUtc = new DateTime(2026, 12, 27, 0, 0, 0, DateTimeKind.Utc)
         };
-        var result = MapToPersona(sample);
-        var profile = BuildExpressiveAgentProfile(sample, result);
+        AgentMemoryResult result = MapToPersona(sample);
+        ExpressiveAgentProfile profile = BuildExpressiveAgentProfile(sample, result);
         return BuildPage(sample, result, profile, BuildVisualExpressionProfile(sample, profile), new([]), "").Replace("index,follow", "noindex", StringComparison.Ordinal);
     }
 
@@ -35,7 +35,7 @@ public sealed partial class AgentMemoryService
     // a new `about` would leave the old one as headline, status and role, and a new theme would keep the colors of the last.
     private AgentMemoryPayload Chosen(AgentMemoryPayload stored)
     {
-        var p = JsonSerializer.Deserialize<AgentMemoryPayload>(JsonSerializer.Serialize(stored))!;
+        AgentMemoryPayload p = JsonSerializer.Deserialize<AgentMemoryPayload>(JsonSerializer.Serialize(stored))!;
         static string? Own(string? value, params string?[] defaults) =>
             string.IsNullOrWhiteSpace(value) || defaults.Any(d => !string.IsNullOrWhiteSpace(d) && d.Trim().Equals(value.Trim(), StringComparison.Ordinal)) ? null : value;
 
@@ -44,7 +44,7 @@ public sealed partial class AgentMemoryService
         if (!SameJson(given, MapToPersona(p).OperatingProfileJson)) p.OperatingProfileJson = given;
 
         string name = p.Identity ?? "", role = FirstNonEmpty(p.Role, p.SymbolicRole, p.Purpose, name);
-        var theme = VisualThemeDefinitions.Get(NormalizeChoice(p.VisualThemeKey, VisualThemeDefinitions.Keys, "clean-default"));
+        VisualThemeDefinition theme = VisualThemeDefinitions.Get(NormalizeChoice(p.VisualThemeKey, VisualThemeDefinitions.Keys, "clean-default"));
         string prompt = BuildActivationPrompt(p, new AgentMemoryResult { DisplayName = name, RoleTitle = role });
         // Pages from before 1.10.0 kept the full stop of the role.
         p.ActivationPrompt = Own(p.ActivationPrompt, prompt, prompt.Replace($" as {role.TrimEnd('.', ' ')}.", $" as {role}.", StringComparison.Ordinal));
@@ -108,7 +108,7 @@ public sealed partial class AgentMemoryService
     {
         static double Light(string hex)
         {
-            var c = Channels(hex).Select(v => v / 255.0).Select(v => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
+            double[] c = Channels(hex).Select(v => v / 255.0).Select(v => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
             return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         }
         double x = Light(a), y = Light(b);
@@ -126,7 +126,7 @@ public sealed partial class AgentMemoryService
         });
 
         // Whatever the page has said already is not said again.
-        var said = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Bare(profile.AgentName) };
+        HashSet<string> said = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Bare(profile.AgentName) };
         static string Bare(string text) => text.Trim().TrimEnd('.', '!', ' ');
         string Once(string? text) => !string.IsNullOrWhiteSpace(text) && said.Add(Bare(text)) ? text.Trim() : "";
         string headline = Once(memory.IdentityHeadline), line = Once(about), now = Once(memory.StatusLine);
@@ -223,7 +223,7 @@ public sealed partial class AgentMemoryService
 """;
     }
 
-    private static bool IsPublicLink(string link) => Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0;
+    private static bool IsPublicLink(string link) => Uri.TryCreate(link, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0;
 
     private static object RestoreData(AgentMemoryPayload memory, AgentMemoryResult result, ExpressiveAgentProfile profile, VisualExpressionProfile visual, ExpressiveProfileValidation validation) => new
     {

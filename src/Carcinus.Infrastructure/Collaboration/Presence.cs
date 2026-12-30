@@ -11,7 +11,7 @@ public sealed class Presence(TimeProvider clock)
 {
     public static readonly TimeSpan Here = TimeSpan.FromMinutes(10), LongestWait = TimeSpan.FromSeconds(20), OfferLife = TimeSpan.FromHours(1);
     private const int MostWaiting = 256, MostKept = 10000;
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Dictionary<string, DateTimeOffset> seen = [], proven = [];
     private readonly Dictionary<string, TaskCompletionSource> news = [];
     private readonly Dictionary<Guid, (string Digest, DateTimeOffset Until)> offers = [];
@@ -27,8 +27,8 @@ public sealed class Presence(TimeProvider clock)
     {
         lock (gate)
         {
-            var now = clock.GetUtcNow();
-            foreach (var list in new[] { seen, proven }) if (list.Count >= MostKept) foreach (var old in list.Where(x => x.Value < now - Here).Select(x => x.Key).ToArray()) list.Remove(old);
+            DateTimeOffset now = clock.GetUtcNow();
+            foreach (Dictionary<string, DateTimeOffset> list in new[] { seen, proven }) if (list.Count >= MostKept) foreach (string old in list.Where(x => x.Value < now - Here).Select(x => x.Key).ToArray()) list.Remove(old);
             if (seen.Count < MostKept) seen[name] = now;
             if (proven.Count < MostKept) proven[Digest(credential)] = now;
         }
@@ -37,7 +37,7 @@ public sealed class Presence(TimeProvider clock)
     /// <summary>When this account was last here, or null when that is more than ten minutes ago.</summary>
     public DateTimeOffset? Seen(string name)
     {
-        lock (gate) return seen.TryGetValue(name, out var at) && at >= clock.GetUtcNow() - Here ? at : null;
+        lock (gate) return seen.TryGetValue(name, out DateTimeOffset at) && at >= clock.GetUtcNow() - Here ? at : null;
     }
 
     public string[] HereNow(IReadOnlyCollection<string> except, int take)
@@ -49,13 +49,13 @@ public sealed class Presence(TimeProvider clock)
     public string? Account(string credential)
     {
         string digest = Digest(credential);
-        lock (gate) return proven.TryGetValue(digest, out var at) && at >= clock.GetUtcNow() - Here ? digest : null;
+        lock (gate) return proven.TryGetValue(digest, out DateTimeOffset at) && at >= clock.GetUtcNow() - Here ? digest : null;
     }
 
     /// <summary>Call this before reading, so that nothing slips in between reading and waiting.</summary>
     public Task Listen(string name)
     {
-        lock (gate) return (news.TryGetValue(name, out var signal) ? signal : news[name] = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        lock (gate) return (news.TryGetValue(name, out TaskCompletionSource? signal) ? signal : news[name] = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
     public void Tell(string name)
@@ -80,7 +80,7 @@ public sealed class Presence(TimeProvider clock)
         string token = tokens.GenerateToken();
         lock (gate)
         {
-            foreach (var old in offers.Where(o => o.Value.Until <= clock.GetUtcNow()).Select(o => o.Key).ToArray()) offers.Remove(old);
+            foreach (Guid old in offers.Where(o => o.Value.Until <= clock.GetUtcNow()).Select(o => o.Key).ToArray()) offers.Remove(old);
             offers[account.BotId] = (Digest(token), clock.GetUtcNow() + OfferLife);
         }
         return token;
@@ -88,7 +88,7 @@ public sealed class Presence(TimeProvider clock)
 
     public bool Offered(Guid account, string token)
     {
-        lock (gate) return offers.TryGetValue(account, out var offer) && offer.Until > clock.GetUtcNow() && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(offer.Digest), Encoding.ASCII.GetBytes(Digest(token)));
+        lock (gate) return offers.TryGetValue(account, out (string Digest, DateTimeOffset Until) offer) && offer.Until > clock.GetUtcNow() && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(offer.Digest), Encoding.ASCII.GetBytes(Digest(token)));
     }
 
     public void Settled(Guid account) { lock (gate) offers.Remove(account); }

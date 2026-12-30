@@ -2,23 +2,12 @@ using Carcinus.Application.DTOs;
 using Carcinus.Domain.Entities;
 using Carcinus.Infrastructure.Services;
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
 
 namespace Carcinus.UnitTests.Infrastructure;
 
 public sealed class CharacterCardV2GeneratorTests
 {
-    private readonly CharacterCardV2Generator _gen;
-
-    public CharacterCardV2GeneratorTests()
-    {
-        Dictionary<string, string?> settings = new()
-        {
-            ["Web:BaseUrl"] = "https://carcinus.org"
-        };
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        _gen = new CharacterCardV2Generator(config);
-    }
+    private readonly CharacterCardV2Generator _gen = new(ThisSite.Origin);
 
     [Fact]
     public void Generates_ValidSpec()
@@ -118,9 +107,7 @@ public sealed class PersonaJsonLdGeneratorTests
     [Fact]
     public void GeneratesValidJsonLd()
     {
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Web:BaseUrl"] = "https://carcinus.org" }).Build();
-        PersonaJsonLdGenerator gen = new(config);
+        PersonaJsonLdGenerator gen = new(ThisSite.Origin);
         Persona p = new()
         {
             Slug = "test", DisplayName = "Test", ShortDescription = "A test",
@@ -138,9 +125,7 @@ public sealed class PersonaJsonLdGeneratorTests
     [Fact]
     public void IncludesSameAsLinks()
     {
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Web:BaseUrl"] = "https://carcinus.org" }).Build();
-        PersonaJsonLdGenerator gen = new(config);
+        PersonaJsonLdGenerator gen = new(ThisSite.Origin);
         Persona p = new()
         {
             Slug = "test", DisplayName = "Test",
@@ -158,9 +143,7 @@ public sealed class PersonaJsonLdGeneratorTests
     [Fact]
     public void IncludesKnowsAbout()
     {
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Web:BaseUrl"] = "https://carcinus.org" }).Build();
-        PersonaJsonLdGenerator gen = new(config);
+        PersonaJsonLdGenerator gen = new(ThisSite.Origin);
         Persona p = new()
         {
             Slug = "test", DisplayName = "Test",
@@ -177,9 +160,7 @@ public sealed class PersonaJsonLdGeneratorTests
     [Fact]
     public void IncludesCreator()
     {
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Web:BaseUrl"] = "https://carcinus.org" }).Build();
-        PersonaJsonLdGenerator gen = new(config);
+        PersonaJsonLdGenerator gen = new(ThisSite.Origin);
         Persona p = new()
         {
             Slug = "test", DisplayName = "Test",
@@ -198,9 +179,7 @@ public sealed class PersonaManifestGeneratorTests
     [Fact]
     public void GeneratesCompleteManifest()
     {
-        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Web:BaseUrl"] = "https://carcinus.org" }).Build();
-        PersonaManifestGenerator gen = new(config);
+        PersonaManifestGenerator gen = new(ThisSite.Origin);
         Persona p = new()
         {
             Slug = "test", DisplayName = "Test Persona", DateModifiedUtc = DateTime.UtcNow

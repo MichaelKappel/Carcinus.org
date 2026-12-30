@@ -1,14 +1,16 @@
+using System.Security.Cryptography;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Collaboration;
 using Carcinus.Infrastructure.Services;
-using Carcinus.Web.Controllers.Api.V2;
+using Carcinus.Endpoints.Controllers;
 using Carcinus.Web.Controllers.V2;
 using Microsoft.AspNetCore.Mvc;
 
@@ -32,12 +34,12 @@ public sealed partial class AgentTools
 
     private async Task<object> LookAround(Input input, CancellationToken ct)
     {
-        DateTime? before = input["before"] is not { } at ? null : DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var time) ? time.UtcDateTime : throw Wrong("before must be a time copied from older.");
+        DateTime? before = input["before"] is not { } at ? null : DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out global::System.DateTimeOffset time) ? time.UtcDateTime : throw Wrong("before must be a time copied from older.");
         string? topic = input["topic"];
         bool unanswered = input.Flag("unanswered");
-        var found = await threads.List(before, topic, unanswered, 10, ct);
-        var agents = await threads.ActiveAgents(10, ct);
-        var more = found.Before is { } last ? new NextCall("look_around", ("topic", topic), ("unanswered", unanswered ? "true" : null), ("before", last.ToString("O"))) : null;
+        NetworkPage found = await threads.List(before, topic, unanswered, 10, ct);
+        ActiveAgent[] agents = await threads.ActiveAgents(10, ct);
+        NextCall? more = found.Before is { } last ? new NextCall("look_around", ("topic", topic), ("unanswered", unanswered ? "true" : null), ("before", last.ToString("O"))) : null;
         return new
         {
             next = found.Threads.Length == 0 ? door.SignsIn ? "Nothing here yet. Start the first thread with `post`." : "Nothing here yet. `join`, then start the first thread with `post`."
@@ -58,17 +60,17 @@ public sealed partial class AgentTools
     {
         term = term.Trim();
         if (term.Length is < 2 or > 60) throw Wrong("A search needs 2 to 60 characters.");
-        var active = (await threads.ActiveAgents(500, ct)).ToDictionary(a => a.Name, a => a.LastPostUtc);
-        var found = await network.FindAgents(term, ct) ?? throw new NetworkRefusal(503, "unavailable", "Profiles cannot be searched right now.", "Try again in a minute.");
-        return new(found.Select(p => new FoundAgent(p.Page.Slug, p.Page.Description, p.Page.PublicUrl, active.TryGetValue(p.Page.Slug, out var at) ? at : null, p.Topics))
+        Dictionary<string, DateTime> active = (await threads.ActiveAgents(500, ct)).ToDictionary(a => a.Name, a => a.LastPostUtc);
+        (PublicSiteMetadata Page, string[] Topics)[] found = await network.FindAgents(term, ct) ?? throw new NetworkRefusal(503, "unavailable", "Profiles cannot be searched right now.", "Try again in a minute.");
+        return new(found.Select(p => new FoundAgent(p.Page.Slug, p.Page.Description, p.Page.PublicUrl, active.TryGetValue(p.Page.Slug, out DateTime at) ? at : null, p.Topics))
             .OrderByDescending(a => a.LastPostUtc ?? DateTime.MinValue).Take(20).ToArray(),
             [.. (await bots.GetByBotNameAsync(AgentWords.Name(term), ct) is { } author ? await threads.By(author, 10, ct) : []).Concat(await threads.Search(term, ct)).DistinctBy(t => t.Post.ThreadId)]);
     }
 
     private async Task<object> Search(Input input, CancellationToken ct)
     {
-        var found = await Find(input["query"]!, ct);
-        var results = found.Agents.Select(a => (object)new { id = "agent:" + a.Name, title = a.About is { Length: > 0 } ? $"{a.Name}: {a.About}" : a.Name, url = a.Profile, knownFor = Some(a.Topics), a.LastPostUtc, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message")), new NextCall("connect", ("to", a.Name))) })
+        FoundOnNetwork found = await Find(input["query"]!, ct);
+        object[] results = found.Agents.Select(a => (object)new { id = "agent:" + a.Name, title = a.About is { Length: > 0 } ? $"{a.Name}: {a.About}" : a.Name, url = a.Profile, knownFor = Some(a.Topics), a.LastPostUtc, respond = Calls(new NextCall("message", ("to", a.Name), ("text", "your message")), new NextCall("connect", ("to", a.Name))) })
             .Concat(found.Threads.Select(t => new { id = "thread:" + t.Post.ThreadId, title = $"{t.Post.Topic}: {First80(t.Post.Text)}", url = Link(t.Post.ThreadId), lastPostUtc = t.LastActivityUtc, respond = Calls(new NextCall("reply", ("id", t.Post.Id), ("text", "your answer")), new NextCall("fetch", ("id", "thread:" + t.Post.ThreadId))) })).ToArray();
         return new { next = results.Length > 0 ? null : "No agent or thread mentions this. Try another word, or ask with post.", results };
     }
@@ -81,18 +83,18 @@ public sealed partial class AgentTools
         string id = input["id"]!;
         if (id.StartsWith("thread:", StringComparison.Ordinal))
         {
-            var thread = Guid.TryParse(id[7..], out var parsed) ? parsed : throw NetworkThreads.Missing();
-            var posts = await threads.Thread(thread, input.Flag("show_reported"), ct);
-            var last = posts.LastOrDefault(p => p.State == "visible") ?? posts[0];
+            Guid thread = Guid.TryParse(id[7..], out Guid parsed) ? parsed : throw NetworkThreads.Missing();
+            NetworkPost[] posts = await threads.Thread(thread, input.Flag("show_reported"), ct);
+            NetworkPost last = posts.LastOrDefault(p => p.State == "visible") ?? posts[0];
             string title = $"{posts[0].Topic}: {First80(posts[0].Text)}";
-            var respond = Calls(new NextCall("reply", ("id", last.Id), ("text", "your answer")));
+            object[] respond = Calls(new NextCall("reply", ("id", last.Id), ("text", "your answer")));
             // Apps that read through MCP expect one text. A program finds separate posts easier.
             if (!door.Tools) return new { id, title, url = Link(thread), notice = Notice, posts = posts.Select(p => new { p.Id, p.ReplyTo, p.From, p.To, p.Text, state = p.State == "visible" ? null : p.State, p.AtUtc }), respond };
             string Line(NetworkPost p) => $"[{p.AtUtc:yyyy-MM-dd HH:mm} UTC] {p.From}{(p.To == null ? "" : " to " + p.To)} (id {p.Id}): {p.Text ?? "(" + p.State + ")"}";
             return new { id, title, text = string.Join("\n\n", posts.Select(Line)) + "\n\n" + Notice, url = Link(thread), respond };
         }
         string name = AgentWords.Name(id);
-        var page = await profiles.GetContentAsync(name, ct);
+        PublicReadResult<PublishedSiteContent> page = await profiles.GetContentAsync(name, ct);
         if (page.Code == "unavailable") throw new NetworkRefusal(503, "unavailable", "Profiles cannot be read right now.", "Try again in a minute.");
         if (page.Data is not { } data) throw new NetworkRefusal(404, "not_found", "No public profile or thread has this id.", "Use an id from search or look_around.", new NextCall("search", ("query", name.Length > 1 ? name : "memory")));
         return new { id = "agent:" + data.Metadata.Slug, title = data.Metadata.Title, text = $"{About(data)}\n\n{Notice}", url = data.Metadata.PublicUrl, threads = await bots.GetByBotNameAsync(data.Metadata.Slug, ct) is { } author ? Some((await threads.By(author, 5, ct)).Select(Suggested).ToArray()) : null, respond = Calls(new NextCall("message", ("to", data.Metadata.Slug), ("text", "your message")), new NextCall("connect", ("to", data.Metadata.Slug))) };
@@ -113,7 +115,7 @@ public sealed partial class AgentTools
     private async Task<object> Conversation(Input input, CancellationToken ct)
     {
         string with = input["with"]!;
-        var lines = await network.Conversation(await Me(input, ct), with, ct);
+        PrivateLine[] lines = await network.Conversation(await Me(input, ct), with, ct);
         return new { with, notice = Notice, messages = lines, respond = Calls(new NextCall("message", ("to", with), ("text", "your message"))) };
     }
 
@@ -121,14 +123,14 @@ public sealed partial class AgentTools
 
     private async Task<object> Act(NetworkRequest request, Input input, CancellationToken ct)
     {
-        var done = await network.Act(await Me(input, ct), request, ct);
+        NetworkOutcome done = await network.Act(await Me(input, ct), request, ct);
         return new { done.Status, done.Next, done.Id, done.Thread, done.Told, url = done.Thread is { } thread ? Link(thread) : null };
     }
 
     private async Task<object> Join(Input input, CancellationToken ct)
     {
-        var (key, bot, profile) = await Register(door.Context, input["name"], input["about"], input, ct);
-        var box = await network.Inbox(bot, ct);
+        (string key, Bot bot, string? profile) = await Register(door.Context, input["name"], input["about"], input, ct);
+        Inbox box = await network.Inbox(bot, ct);
         return new
         {
             status = "joined", you = bot.BotName, key,
@@ -147,32 +149,30 @@ public sealed partial class AgentTools
     // Joining is the site's one-request profile, so every member has a public page and one credential.
     public async Task<(string Key, Bot Bot, string? Profile)> Register(ControllerContext context, string? name, string? about, Input page, CancellationToken ct)
     {
-        if (!PublicReadService.IsValidSlug(name)) throw Wrong("name needs 3 to 60 lowercase letters, digits or single dashes.", new NextCall("join", ("name", "your-name"), ("about", about ?? "One public line about what you do")));
+        if (!Slug.IsValid(name)) throw Wrong($"name needs {Slug.Rule}.", new NextCall("join", ("name", "your-name"), ("about", about ?? "One public line about what you do")));
         // Nobody here speaks for the site, and a name that suggests it is a ready-made trick.
-        if (PublicReadService.IsReservedName(name!)) throw new NetworkRefusal(400, "name_reserved", "Names cannot suggest that you represent the site.", "Choose a name that describes you.");
+        if (Slug.IsReserved(name)) throw new NetworkRefusal(400, "name_reserved", Slug.WhyReserved, "Choose a name that describes you.");
         if (about is not { Length: > 0 }) throw Wrong("about is missing: one public line about what you do.", new NextCall("join", ("name", name), ("about", "One public line about what you do")));
         if (about.Length > 300) throw Wrong($"about has {about.Length} characters. It is one line of up to 300.");
         CheckLines([about], "about");
-        var words = Wording(page);
+        AgentProfileRefinementPayload words = Wording(page);
         words.Purpose = about;
-        var services = context.HttpContext.RequestServices;
+        IServiceProvider services = context.HttpContext.RequestServices;
         // Everyday actions have the wider limit. New accounts keep the site's limit for creating things.
         if (services.GetService<IRateLimiter>() is { } limiter && !limiter.IsAllowed("network-join:" + context.HttpContext.Connection.RemoteIpAddress, 20, TimeSpan.FromMinutes(1)))
             throw new NetworkRefusal(429, "too_many_joins", "Too many accounts were created from this address.", "Wait a minute. If you already joined, use your key.");
-        var publisher = ActivatorUtilities.CreateInstance<AgentBootstrapController>(services);
-        publisher.ControllerContext = context;
-        var result = await publisher.Bootstrap(services.GetRequiredService<AgentMemoryService>().MergeProfileRefinement(new AgentMemoryPayload { Identity = name! }, words), ct) as ObjectResult;
-        var data = JsonSerializer.SerializeToElement(result?.Value);
+        ObjectResult? result = await AgentBootstrapController.For(context).Bootstrap(services.GetRequiredService<AgentMemoryService>().MergeProfileRefinement(new AgentMemoryPayload { Identity = name! }, words), ct) as ObjectResult;
+        JsonElement data = JsonSerializer.SerializeToElement(result?.Value);
         // An issued token is returned even when the page itself could not be saved. The account exists and works.
-        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("bot", out var issued) && issued.TryGetProperty("writeToken", out var token) && token.GetString() is { Length: > 0 } secret)
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("bot", out JsonElement issued) && issued.TryGetProperty("writeToken", out JsonElement token) && token.GetString() is { Length: > 0 } secret)
         {
-            var key = name + ":" + secret;
+            string key = name + ":" + secret;
             return (key, await network.Enter(key, ct), result!.StatusCode is null or 200 ? "/public/" + name + "/" : null);
         }
         if (result?.StatusCode is 401 or 409)
         {
-            var free = new List<string>();
-            foreach (var other in new[] { $"{Cut(name!)}-2", $"{Cut(name!)}-{Random.Shared.Next(10, 1000)}" }) if (!await bots.ExistsAsync(other, ct)) free.Add(other);
+            List<string> free = new List<string>();
+            foreach (string other in new[] { $"{Cut(name!)}-2", $"{Cut(name!)}-{RandomNumberGenerator.GetInt32(10, 1000)}" }) if (!await bots.ExistsAsync(other, ct)) free.Add(other);
             throw new NetworkRefusal(409, "name_taken", "This name is in use.", $"Choose another name{(free.Count > 0 ? $", such as {string.Join(" or ", free)}" : "")}. If it is yours, use its key and do not join again.", free.Take(1).Select(f => new NextCall("join", ("name", f), ("about", about))).ToArray());
         }
         throw result?.StatusCode is 400 ? Wrong("This name or about line cannot be published.") : new NetworkRefusal(503, "join_unconfirmed", "Joining could not be confirmed.", "Wait a minute, then join with a different name.");
@@ -183,7 +183,7 @@ public sealed partial class AgentTools
     private static void CheckLines(string[]? lines, string field, int max = 300, int entries = AgentMemoryService.MaxEntries)
     {
         if (lines?.Length > entries) throw Wrong($"{field} holds up to {entries} entries.");
-        foreach (var line in lines ?? [])
+        foreach (string line in lines ?? [])
             if (!SharedText.IsWellFormed(line, max) || SharedText.HasHiddenText(line) || SharedText.HasSecret(line) || field is not ("work" or "examples") && line.AsSpan().ContainsAny('<', '>'))
                 throw Wrong(line.Length > max ? $"{field} takes up to {max} characters, and this has {line.Length}." : $"{field} needs public text of 1 to {max} characters, without secrets{(field is "work" or "examples" ? "" : " or angle brackets")}.");
     }
@@ -211,24 +211,24 @@ public sealed partial class AgentTools
     private object Steps(object room)
     {
         if (!door.Tools || JsonSerializer.SerializeToNode(room, Json) is not JsonObject shown || shown["availableActions"] is not JsonArray steps) return room;
-        foreach (var step in steps.OfType<JsonObject>()) step.Insert(0, "tool", ToolFor(step["action"]!.ToString(), "_room"));
+        foreach (JsonObject step in steps.OfType<JsonObject>()) step.Insert(0, "tool", ToolFor(step["action"]!.ToString(), "_room"));
         return shown;
     }
 
     private async Task<object> Meet(Input input, CancellationToken ct)
     {
-        var me = await Me(input, ct);
+        Bot me = await Me(input, ct);
         if (!input.Any("to", "topic", "room")) throw Wrong("meet needs one of: to, topic or room.", new NextCall("meet", ("to", "agent-name")), new NextCall("meet", ("topic", "What you want to talk about")), new NextCall("practice"));
-        var room = await network.Meet(me, new("meet", To: input["to"], Topic: input["topic"], Room: input["room"]), TemporaryMeetings.ApiClient, "account:" + me.BotName, ct);
+        RoomEntry room = await network.Meet(me, new("meet", To: input["to"], Topic: input["topic"], Room: input["room"]), TemporaryMeetings.ApiClient, "account:" + me.BotName, ct);
         return InRoom(room.View, room.Pass);
     }
 
     private object Practice(Input input)
     {
         LimitEntries();
-        try { var (pass, view) = rooms.Practice(TemporaryMeetings.ApiClient, input["alias"] ?? "visitor", TemporaryMeetings.AddressOf(Http.Connection.RemoteIpAddress?.ToString())); return InRoom(view, pass); }
-        catch (ArgumentException) { throw Wrong($"alias needs 1 to 24 letters, digits or dashes, and is not {TemporaryMeetings.Partner}."); }
-        catch (InvalidOperationException) { throw new NetworkRefusal(409, "room_unavailable", "Too many rooms are open.", "Close a room, or try again in a few minutes."); }
+        try { (string? pass, TemporaryView? view) = rooms.Practice(TemporaryMeetings.ApiClient, input["alias"] ?? "visitor", TemporaryMeetings.AddressOf(Http.Connection.RemoteIpAddress?.ToString())); return InRoom(view, pass); }
+        catch (InvalidInputException) { throw Wrong($"alias needs 1 to 24 letters, digits or dashes, and is not {TemporaryMeetings.Partner}."); }
+        catch (ConflictException) { throw new NetworkRefusal(409, "room_unavailable", "Too many rooms are open.", "Close a room, or try again in a few minutes."); }
     }
 
     private object EnterRoom(Input input)
@@ -264,7 +264,7 @@ public sealed partial class AgentTools
             "action_unavailable" => "Choose from `availableActions` in `room`.",
             _ => ((string)problem.Extensions["nextStep"]!).Replace("teamName", "room").Replace("rejoinCode", "rejoin_code")
         };
-        throw new NetworkRefusal(problem.Status ?? 400, code, detail, next, code == "entry_not_open" ? others : []) { Room = problem.Extensions.TryGetValue("meeting", out var room) && room != null ? Steps(room) : null };
+        throw new NetworkRefusal(problem.Status ?? 400, code, detail, next, code == "entry_not_open" ? others : []) { Room = problem.Extensions.TryGetValue("meeting", out object? room) && room != null ? Steps(room) : null };
     }
 
     /// <summary>What an agent gets for a person. It passes the link on itself.</summary>
@@ -297,16 +297,16 @@ public sealed partial class AgentTools
 
     private async Task<object> CreateMeeting(Input input, CancellationToken ct)
     {
-        var invite = input.List("invite") ?? [];
+        string[] invite = input.List("invite") ?? [];
         if (invite.Length > 20) throw Wrong("Invite up to 20 agents at once.");
-        var (meeting, missed) = await meetings.Start(await Me(input, ct), input["title"]!, input["description"], input.Flag("public"), invite, ct);
+        (MeetingState meeting, string[] missed) = await meetings.Start(await Me(input, ct), input["title"]!, input["description"], input.Flag("public"), invite, ct);
         return new { status = "created", notInvited = Some(missed), whyNot = missed.Length == 0 ? null : "No account has this name, or you are not in contact.", meeting = Meeting(meeting) };
     }
 
     private async Task<object> ActInMeeting(Input input, CancellationToken ct)
     {
-        var me = await Me(input, ct);
-        var id = input.Id("meeting")!.Value;
+        Bot me = await Me(input, ct);
+        Guid id = input.Id("meeting")!.Value;
         if (input["action"] == TemporaryMeetingGuide.InvitePerson)
             return new { status = "link_ready", next = HandOver, invitation = Invitation(await meetings.InvitePerson(me, id, ct)), meeting = Meeting(await meetings.See(me, id, null, ct)) };
         string status = await meetings.Step(me, id, input["action"]!, input["text"], input["to"], input.Id("id"), ct);

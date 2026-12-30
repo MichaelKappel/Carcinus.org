@@ -1,6 +1,6 @@
+using Carcinus.Application.Commands.Bots;
 using Carcinus.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using System.Net;
 
@@ -20,40 +20,47 @@ public sealed class BotRecoveryEmailTests
         }
     }
 
+    private readonly WrittenDown<MailgunEmailSender> log = new();
+
     [Theory]
     [InlineData(HttpStatusCode.OK, true)]
     [InlineData(HttpStatusCode.BadRequest, false)]
     [InlineData(HttpStatusCode.TemporaryRedirect, false)]
     public async Task SendsOnlyChallengeAndRequiresProviderSuccess(HttpStatusCode status, bool success)
     {
-        var handler = new MailHandler(status);
-        var factory = Substitute.For<IHttpClientFactory>();
+        MailHandler handler = new MailHandler(status);
+        IHttpClientFactory factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient("Carcinus.BotRecovery").Returns(new HttpClient(handler));
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        IConfigurationRoot config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Mailgun:ApiKey"] = "synthetic-not-a-real-key", ["Mailgun:Domain"] = "example.test",
             ["Mailgun:BaseUrl"] = "https://mail.example.test"
         }).Build();
-        var sender = new MailgunEmailSender(config, factory, NullLogger<MailgunEmailSender>.Instance);
+        MailgunEmailSender sender = new MailgunEmailSender(config, factory, log);
         if (success)
             await sender.SendResetChallengeAsync("owner@example.test", "synthetic-bot", "synthetic-proof");
         else
             await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendResetChallengeAsync("owner@example.test", "synthetic-bot", "synthetic-proof"));
+        Assert.Equal(success ? "" : $"Recovery mail was not sent: the mail provider answered {(int)status}.", log.Text);
         Assert.Contains("synthetic-proof", handler.Body!);
         Assert.DoesNotContain("New+API+key", handler.Body!);
+        // The mail names the time that the proof really lasts.
+        Assert.Contains($"expires+in+{BotResetProofService.Lifetime.TotalMinutes}+minutes", handler.Body!);
+        Assert.InRange(BotResetProofService.Lifetime, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15));
     }
 
     [Fact]
     public async Task PlainHttpProviderIsRejectedWithoutSending()
     {
-        var factory = Substitute.For<IHttpClientFactory>();
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        IHttpClientFactory factory = Substitute.For<IHttpClientFactory>();
+        IConfigurationRoot config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Mailgun:ApiKey"] = "synthetic-not-a-real-key", ["Mailgun:Domain"] = "example.test",
             ["Mailgun:BaseUrl"] = "http://mail.example.test"
         }).Build();
-        var sender = new MailgunEmailSender(config, factory, NullLogger<MailgunEmailSender>.Instance);
+        MailgunEmailSender sender = new MailgunEmailSender(config, factory, log);
         await Assert.ThrowsAsync<InvalidOperationException>(() => sender.SendResetChallengeAsync("owner@example.test", "synthetic-bot", "synthetic-proof"));
         factory.DidNotReceive().CreateClient(Arg.Any<string>());
+        Assert.Contains("no plain HTTPS address", log.Text);
     }
 }

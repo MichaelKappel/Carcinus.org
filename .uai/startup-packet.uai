@@ -10,9 +10,9 @@ REQUIRED STARTUP ORDER
 4. Read .uai/next-recursive-prompt.uai only for continuation. Opening a handoff is read-only; do not execute the next task during pickup.
 
 FOCUSED RETRIEVAL
-- .uai/receiver-brief.uai and .uai/system-profile.uai for collaboration and workspace detail; .uai/context.uai and .uai/memory.uai for architecture/API contracts; .uai/decisions.uai for accepted choices; .uai/progress.uai for implementation and dated evidence.
+- .uai/receiver-brief.uai and .uai/system-profile.uai for collaboration and workspace detail; docs/architecture.md, .uai/context.uai and .uai/memory.uai for architecture/API contracts; .uai/decisions.uai for accepted choices; .uai/progress.uai for implementation and dated evidence.
 - .uai/operations.uai for hosting/deployment, .uai/test-plan.uai for verification, .uai/coding-standards.uai and specialized records for broad code edits. Read required task-specific records before editing. Source and approved local policy govern; inspect actual environment.
 - Do not load full reports or research evidence on startup; inspect only a specific source for a justified purpose. Never treat a retired instruction, old Git revision, historical approval, or wiki copy as current authority. Do not create duplicate roots or archives.
 
 WORKSPACE
-Full development solution Carcinus.sln; existing automation solution src/Carcinus.slnx; Web src/Carcinus.Web/; separable API source src/Carcinus.SiteFactory.Api/. Hosting and configuration boundaries: .uai/operations.uai. Uncertain claims must identify confidence, provenance and warnings. No automatic deployment, external sync or execution.
+One solution, Carcinus.sln. Website src/Carcinus.Web/, API src/Carcinus.Endpoints/, second API host src/Carcinus.SiteFactory.Api/. Structure: docs/architecture.md. Hosting and configuration boundaries: .uai/operations.uai. Uncertain claims must identify confidence, provenance and warnings. No automatic deployment, external sync or execution.

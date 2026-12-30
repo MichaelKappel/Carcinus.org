@@ -29,18 +29,13 @@ public sealed class Persona
     public Int32 VersionNumber { get; set; } = 1;
     public ICollection<KnowledgeBase> KnowledgeBases { get; set; } = new List<KnowledgeBase>();
 
-    public String[] GetTagsArray() =>
-        string.IsNullOrWhiteSpace(Tags) ? Array.Empty<string>() : Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    public string[] GetTagsArray() => CommaList.Read(Tags);
+    public void SetTags(string[] tags) => Tags = CommaList.Write(tags);
 
-    public void SetTags(String[] tags) => Tags = string.Join(",", tags);
+    public string[] GetCapabilitiesArray() => CommaList.Read(Capabilities);
+    public void SetCapabilities(string[] capabilities) => Capabilities = CommaList.Write(capabilities);
 
-    public String[] GetCapabilitiesArray() =>
-        string.IsNullOrWhiteSpace(Capabilities) ? Array.Empty<string>() : Capabilities.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    public void SetCapabilities(String[] caps) => Capabilities = string.Join(",", caps);
-
-    public String[] GetSameAsArray() =>
-        string.IsNullOrWhiteSpace(SameAsLinks) ? Array.Empty<string>() : SameAsLinks.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    public void SetSameAs(String[] urls) => SameAsLinks = string.Join(",", urls);
+    public string[] GetSameAsArray() => CommaList.Read(SameAsLinks);
+    // An address may hold a comma of its own.
+    public void SetSameAs(string[] urls) => SameAsLinks = CommaList.Write(urls.Select(u => u.Replace(",", "%2C", StringComparison.Ordinal)));
 }

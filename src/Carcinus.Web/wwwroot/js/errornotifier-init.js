@@ -1,41 +1,33 @@
-(function (window, document) {
-    "use strict";
-
-    var configElement = document.getElementById("carcinus-errornotifier-config");
-    if (!configElement) {
+"use strict";
+// Starts the monitoring in the browser. The settings stand in the page, and the program comes from errornotifier.com and may arrive later than this one.
+(() => {
+    const page = window;
+    const read = () => {
+        var _a;
+        try {
+            return JSON.parse(((_a = document.getElementById("carcinus-errornotifier-config")) === null || _a === void 0 ? void 0 : _a.textContent) || "{}");
+        }
+        catch {
+            return null;
+        }
+    };
+    const settings = read();
+    if (!settings || settings.enabled === false || !settings.projectKey)
         return;
-    }
-
-    var config;
-    try {
-        config = JSON.parse(configElement.textContent || "{}");
-    } catch (error) {
-        return;
-    }
-
-    if (!config || config.enabled === false || !config.projectKey) {
-        return;
-    }
-
-    function initialize() {
-        if (!window.ErrorNotifier || typeof window.ErrorNotifier.init !== "function") {
+    const start = () => {
+        const sdk = page.ErrorNotifier;
+        if (typeof (sdk === null || sdk === void 0 ? void 0 : sdk.init) !== "function")
             return false;
-        }
-
-        var client = window.ErrorNotifier.init(config);
-        window.CarcinusErrorNotifier = client;
+        page.CarcinusErrorNotifier = sdk.init(settings);
         return true;
-    }
-
-    if (initialize()) {
+    };
+    if (start())
         return;
-    }
-
-    var attempts = 0;
-    var retry = window.setInterval(function () {
+    let attempts = 0;
+    const retry = window.setInterval(() => {
         attempts += 1;
-        if (initialize() || attempts >= 10) {
+        if (start() || attempts >= 10)
             window.clearInterval(retry);
-        }
     }, 250);
-})(window, document);
+})();
+//# sourceMappingURL=errornotifier-init.js.map

@@ -1,6 +1,5 @@
 namespace Carcinus.Application.DTOs;
 
-public sealed record KnowledgeBaseDto(Guid KnowledgeBaseId, Guid PersonaId, string Title, string? Description, int DocumentCount, int ChunkCount, DateTime DateCreatedUtc, DateTime DateModifiedUtc);
 public sealed record KnowledgeDocumentDto(Guid DocumentId, string Title, string SourceType, string? SourceUrl, string? OriginalFileName, int ChunkCount, DateTime DateCreatedUtc, string? ContentHash = null, string Authority = "untrusted_private_evidence");
 public sealed record KnowledgeQueryRequest(string Query, int MaxResults = 10, string[]? Tags = null, bool IncludeInactive = false);
 public sealed record KnowledgeQueryResponse(string Query, List<KnowledgeQueryResult> Results);

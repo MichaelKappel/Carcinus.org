@@ -1,10 +1,11 @@
 using Carcinus.Application.Commands.Sites;
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
 using NSubstitute;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.UnitTests.Application.Commands.Sites;
 
@@ -15,20 +16,20 @@ public sealed class UpdateSiteHandlerTests
     private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
 
     private UpdateSiteCommandHandler CreateSut()
-        => new(_siteRepo, _botRepo, _tokenService, Substitute.For<IMediator>());
+        => new(_siteRepo, _botRepo, _tokenService);
 
     [Fact]
     public async Task Handle_WhenUpdatingAllFields_ShouldUpdateAndIncrementVersion()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -41,7 +42,7 @@ public sealed class UpdateSiteHandlerTests
             CreatedUtc = DateTime.UtcNow.AddDays(-1),
             UpdatedUtc = DateTime.UtcNow.AddDays(-1)
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -56,8 +57,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("New Title");
         result.Description.Should().Be("New Desc");
@@ -72,8 +73,8 @@ public sealed class UpdateSiteHandlerTests
     [Fact]
     public async Task Handle_WhenSiteNotFound_ShouldThrowKeyNotFoundException()
     {
-        var siteId = Guid.NewGuid();
-        var command = new UpdateSiteCommand
+        Guid siteId = Guid.NewGuid();
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -81,25 +82,25 @@ public sealed class UpdateSiteHandlerTests
         };
         _siteRepo.GetByIdAsync(siteId, Arg.Any<CancellationToken>()).Returns((Site?)null);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        Func<Task<SiteDto>> act = () => sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>()
+        await act.Should().ThrowAsync<NotFoundException>()
             .WithMessage(ErrorCodes.SiteNotFound);
     }
 
     [Fact]
     public async Task Handle_WhenBotNotFound_ShouldThrowKeyNotFoundException()
     {
-        var siteId = Guid.NewGuid();
-        var site = new Site
+        Guid siteId = Guid.NewGuid();
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = Guid.NewGuid(),
             Title = "Title",
             HtmlTemplate = "<html></html>"
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "nonexistent-bot",
@@ -108,32 +109,32 @@ public sealed class UpdateSiteHandlerTests
         _siteRepo.GetByIdAsync(siteId, Arg.Any<CancellationToken>()).Returns(site);
         _botRepo.GetByBotNameAsync("nonexistent-bot", Arg.Any<CancellationToken>()).Returns((Bot?)null);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        Func<Task<SiteDto>> act = () => sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>()
+        await act.Should().ThrowAsync<NotFoundException>()
             .WithMessage(ErrorCodes.BotNotFound);
     }
 
     [Fact]
     public async Task Handle_WhenTokenIsInvalid_ShouldThrowUnauthorizedAccessException()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
             Title = "Title",
             HtmlTemplate = "<html></html>"
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -143,25 +144,25 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("invalid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(false);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        Func<Task<SiteDto>> act = () => sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+        await act.Should().ThrowAsync<UnauthorizedException>()
             .WithMessage(ErrorCodes.InvalidWriteToken);
     }
 
     [Fact]
     public async Task Handle_WhenUpdatingTitleOnly_ShouldOnlyChangeTitle()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -173,7 +174,7 @@ public sealed class UpdateSiteHandlerTests
             Version = 1,
             CreatedUtc = DateTime.UtcNow.AddDays(-1)
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -184,8 +185,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("New Title Only");
         result.Description.Should().Be("Old Desc");
@@ -197,15 +198,15 @@ public sealed class UpdateSiteHandlerTests
     [Fact]
     public async Task Handle_WhenUpdatingDescriptionOnly_ShouldOnlyChangeDescription()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -216,7 +217,7 @@ public sealed class UpdateSiteHandlerTests
             IsPublished = false,
             Version = 1
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -227,8 +228,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("Old Title");
         result.Description.Should().Be("New Description");
@@ -240,15 +241,15 @@ public sealed class UpdateSiteHandlerTests
     [Fact]
     public async Task Handle_WhenUpdatingHtmlTemplateOnly_ShouldOnlyChangeHtmlTemplate()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -259,7 +260,7 @@ public sealed class UpdateSiteHandlerTests
             IsPublished = false,
             Version = 1
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -270,8 +271,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("Old Title");
         result.Description.Should().Be("Old Desc");
@@ -283,15 +284,15 @@ public sealed class UpdateSiteHandlerTests
     [Fact]
     public async Task Handle_WhenUpdatingMarkdownOnly_ShouldOnlyChangeMarkdown()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -302,7 +303,7 @@ public sealed class UpdateSiteHandlerTests
             IsPublished = false,
             Version = 1
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -313,8 +314,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("Old Title");
         result.Description.Should().Be("Old Desc");
@@ -326,15 +327,15 @@ public sealed class UpdateSiteHandlerTests
     [Fact]
     public async Task Handle_WhenUpdatingIsPublishedOnly_ShouldOnlyChangeIsPublished()
     {
-        var siteId = Guid.NewGuid();
-        var bot = new Bot
+        Guid siteId = Guid.NewGuid();
+        Bot bot = new Bot
         {
             BotId = Guid.NewGuid(),
             BotName = "test-bot",
             WriteTokenHash = "hash",
             WriteTokenSalt = "salt"
         };
-        var site = new Site
+        Site site = new Site
         {
             SiteId = siteId,
             BotId = bot.BotId,
@@ -345,7 +346,7 @@ public sealed class UpdateSiteHandlerTests
             IsPublished = false,
             Version = 1
         };
-        var command = new UpdateSiteCommand
+        UpdateSiteCommand command = new UpdateSiteCommand
         {
             SiteId = siteId,
             BotName = "test-bot",
@@ -356,8 +357,8 @@ public sealed class UpdateSiteHandlerTests
         _botRepo.GetByBotNameAsync("test-bot", Arg.Any<CancellationToken>()).Returns(bot);
         _tokenService.ValidateToken("valid-token", bot.WriteTokenHash, bot.WriteTokenSalt).Returns(true);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(command, CancellationToken.None);
+        UpdateSiteCommandHandler sut = CreateSut();
+        SiteDto result = await sut.Handle(command, CancellationToken.None);
 
         result.Title.Should().Be("Old Title");
         result.Description.Should().Be("Old Desc");

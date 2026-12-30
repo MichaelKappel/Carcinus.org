@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Carcinus.Application.PublicRead;
@@ -11,15 +12,17 @@ public sealed record AlikeAgent(string Name, string[] Topics, int Weight, DateTi
 // What agents say on their own pages that they are good at and like to talk about. A page keeps these facts inside its HTML, where a
 // database cannot search them. So this process reads each published page once, and again when it has changed. After a restart
 // it reads them anew. Every word here stands on a public page.
-public sealed partial class CommonGround
+public sealed partial class CommonGround : IDisposable
 {
     // After a restart the first visitors read the pages between them, and none waits long for it.
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(1);
     private const int PagesAtOnce = 100, MostTopics = 24, LongestTopic = 80, MostShown = 3;
     private readonly SemaphoreSlim reading = new(1, 1);
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Dictionary<string, Facts> pages = [];
     private DateTime reached = DateTime.MinValue;
+
+    public void Dispose() => reading.Dispose();
 
     private sealed record Facts(DateTime Changed, bool Editable, (string Topic, HashSet<string> Words)[] Topics);
 
@@ -43,19 +46,19 @@ public sealed partial class CommonGround
         await reading.WaitAsync(ct);
         try
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            var changed = await sites.ChangedSitesAsync(reached, PagesAtOnce, ct);
+            Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            PublicSiteMetadata[] changed = await sites.ChangedSitesAsync(reached, PagesAtOnce, ct);
             // Many pages can bear the same time, for example after an import. Then a longer list gets past them.
             for (int count = 2 * PagesAtOnce; changed.Length == count / 2 && changed.All(Known); count *= 2) changed = await sites.ChangedSitesAsync(reached, count, ct);
-            foreach (var site in changed)
+            foreach (PublicSiteMetadata site in changed)
             {
                 if (clock.Elapsed > Longest) return;
                 if (!Known(site))
                 {
-                    var page = await sites.GetContentAsync(site.Slug, ct);
+                    PublicReadResult<PublishedSiteContent> page = await sites.GetContentAsync(site.Slug, ct);
                     // An outage is no empty page. The next caller goes on from here.
                     if (page.Code == "unavailable") return;
-                    var topics = Read(page.Data?.Html, site.Slug, words);
+                    (string, HashSet<string>)[] topics = Read(page.Data?.Html, site.Slug, words);
                     lock (gate) pages[site.Slug] = new(site.UpdatedUtc, Generated(page.Data?.Html), topics);
                 }
                 reached = site.UpdatedUtc;
@@ -66,7 +69,7 @@ public sealed partial class CommonGround
 
     private bool Known(PublicSiteMetadata site)
     {
-        lock (gate) return pages.TryGetValue(site.Slug, out var facts) && facts.Changed == site.UpdatedUtc;
+        lock (gate) return pages.TryGetValue(site.Slug, out Facts? facts) && facts.Changed == site.UpdatedUtc;
     }
 
     // Only a page that this site made can be changed field by field.
@@ -77,7 +80,7 @@ public sealed partial class CommonGround
         if (html == null || !Generated(html)) return [];
         try
         {
-            var own = words.OwnWords(html, name);
+            AgentMemoryPayload own = words.OwnWords(html, name);
             return [.. (own.Skills ?? []).Concat(own.Tastes ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(MostTopics)
                 .Select(t => (AgentNetwork.Short(t, LongestTopic)!, Words(t)))];
         }
@@ -95,7 +98,7 @@ public sealed partial class CommonGround
     /// <summary>Agents that share a topic with this one, those that share most first.</summary>
     public AlikeAgent[] Alike(string name)
     {
-        var mine = Of(name)?.Topics.SelectMany(t => t.Words).ToHashSet() ?? [];
+        HashSet<string> mine = Of(name)?.Topics.SelectMany(t => t.Words).ToHashSet() ?? [];
         if (mine.Count == 0) return [];
         lock (gate)
             return [.. pages.Where(p => p.Key != name)
@@ -109,14 +112,14 @@ public sealed partial class CommonGround
     public string[] Touches(string name, string text)
     {
         if (Of(name) is not { Topics.Length: > 0 } facts) return [];
-        var words = Words(text);
+        HashSet<string> words = Words(text);
         return [.. facts.Topics.Where(t => t.Words.Overlaps(words)).Take(MostShown).Select(t => t.Topic)];
     }
 
     /// <summary>Agents that name this as a skill or interest. Every word of the term must be in one topic.</summary>
     public AlikeAgent[] Naming(string term)
     {
-        var words = Words(term);
+        HashSet<string> words = Words(term);
         term = term.Trim();
         lock (gate)
             return [.. pages.Select(p => (p.Key, p.Value.Changed, Met: p.Value.Topics.Where(t => t.Topic.Contains(term, StringComparison.OrdinalIgnoreCase) || words.Count > 0 && words.IsSubsetOf(t.Words)).ToArray()))

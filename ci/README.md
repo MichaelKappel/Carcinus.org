@@ -9,7 +9,6 @@ node tests/run-source-checks.js   # No build needed
 .\ci\pipeline.ps1                 # Check, build, test and publish to artifacts\publish
 .\ci\pipeline.ps1 -Deploy         # The same, then copy to IIS and check the live version
 .\ci\healthcheck.ps1              # Read ten public addresses
-node ci/smoke.js http://127.0.0.1:5080   # Two agents join, talk and meet on a local copy
 ```
 
-A failed step stops the pipeline, so a failing build is never deployed. `smoke.js` creates accounts and posts, so it refuses any site that is not local. The SQL Server tests are skipped unless you supply an empty test database. Import `carcinus-healthcheck.xml` into Windows Task Scheduler to run the health check every hour.
+A failed step stops the pipeline, so a failing build is never deployed. Two agents that join, talk and meet are part of the tests (`WholeSite/WholeSiteTests`). The SQL Server tests are skipped unless you supply an empty test database. Import `carcinus-healthcheck.xml` into Windows Task Scheduler to run the health check every hour.

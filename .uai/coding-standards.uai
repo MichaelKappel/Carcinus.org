@@ -200,15 +200,6 @@ Example — FORBIDDEN:
   catch (Exception ex) { _logger.LogWarning(ex, "Failed"); }
   // Exception swallowed. Caller has no idea the operation failed.
 
-Migration plan:
-  - HangfireWebhookDispatcher: Replace try-catch with a pre-check
-    (verify table exists before querying) + return empty list.
-  - FileSystemSitePublisher: Replace try-catch with a pre-check
-    (verify directory is writable before attempting write).
-  - PersonaDbInitializerService: Remove try-catch. If table creation
-    fails, the app should log at Error level and report degraded
-    status via health check, then retry on a timer.
-
 ================================================================================
 RULE 2: NO "var" KEYWORD IN C#
 ================================================================================
@@ -260,8 +251,8 @@ S — Single Responsibility:
 
 O — Open/Closed:
   Behaviors are extended via new classes (new command handlers, new
-  pipeline behaviors), not by modifying existing ones. The MediatR
-  pipeline is the extension point.
+  pipeline behaviors), not by modifying existing ones. The
+  pipeline of commands and queries is the extension point.
 
 L — Liskov Substitution:
   Repository interfaces can be substituted with any implementation
@@ -286,7 +277,7 @@ Required patterns by layer:
 
   Domain:    Entity (rich domain models), Value Object (immutable),
              Specification (query filters), Domain Event (side effects)
-  Application: CQRS (MediatR), Command/Query separation,
+  Application: CQRS (Carcinus.Application/Messaging), Command/Query separation,
                Pipeline Behavior (cross-cutting concerns),
                FluentValidation (input validation)
   Infrastructure: Repository (data access), Adapter (external services),
@@ -380,59 +371,29 @@ Rationale:
     - "Why" comments explaining non-obvious business rules
     - TODO markers with a ticket reference
 
-
-
-
 ================================================================================
-VIOLATION AUDIT — ITEMS NEEDING REMEDIATION
+HOW FAR EACH RULE IS KEPT (1.16.1, 2026-12-29)
 ================================================================================
 
-Priority 1 (Violates Rule 1 — try-catch swallowing):
-  - HangfireWebhookDispatcher.cs:38 — catch (Exception ex) swallows and logs warning
-  - FileSystemSitePublisher.cs:27 — catch (Exception ex) swallows and logs warning
-  - PersonaDbInitializerService.cs:33 — catch (Exception ex) swallows and logs warning
+The audit and migration plan of May 2026 named files that no longer exist. This list replaces both.
 
-Priority 2 (Violates Rule 2 — var keyword):
-  - Multiple files use `var` in handler methods and controllers
-  - Audit required across entire codebase
-
-Priority 3 (Violates Rule 4/5 — SOLID / Design Patterns):
-  - AgentBootstrapController — 200+ line controller method mixing
-    registration, persona creation, site creation, knowledge ingestion
-  - GrowthController.GetPublishedSiteScores — instantiates
-    GrowthScoreService with `new` instead of DI
-  - HomeController — 150+ lines mixing sitemap, caching, file serving
-
-Priority 4 (Violates Rule 8 — static methods):
-  - AgentMemoryService.ExtractTags — static method (acceptable: pure)
-  - KnowledgeIngestionService.ChunkText — static method (acceptable: pure)
-  - MemoryRecord.ComputeChecksum — static method (acceptable: pure)
-
-Priority 5 (Infrastructure):
-  - PersonaServiceExtensions NEVER CALLED from Program.cs (blocking)
-  - SeoMetadataService not registered in Web DI
-  - 4 entities missing explicit primary key in PersonaDbContext OnModelCreating
-
-================================================================================
-MIGRATION PLAN
-================================================================================
-
-Phase 1: Fix try-catch violations (Rule 1)
-  - HangfireWebhookDispatcher: Pre-check + empty return
-  - FileSystemSitePublisher: Pre-check writability
-  - PersonaDbInitializerService: Error log + health degradation
-
-Phase 2: Fix DI registration gaps (Rule 5)
-  - Wire AddPersonaServices in API Program.cs
-  - Add SeoMetadataService to Web DI
-  - Add HasKey for all 10 entities in PersonaDbContext
-
-Phase 3: var audit (Rule 2)
-  - Scan entire codebase
-  - Replace all `var` with explicit types
-  - Exception: using var scope = ... (acceptable)
-
-Phase 4: Controller refactoring (Rule 4)
-  - Extract AgentBootstrapController logic into dedicated handlers
-  - Remove GrowthScoreService manual instantiation
-  - Split HomeController responsibilities
+- Rule 1, no try-catch except limited retry: its purpose is kept, its letter is not. No fault is
+  hidden: HonestCodeTests fails when a catch of everything writes nothing down, and the only retries
+  are those of DatabaseSetup. A catch remains where a controller must tell a caller that a change is
+  unconfirmed (503 with an ID), where side work such as statistics must not end the main work, and
+  where text of a caller is read (JSON, Base64). A refusal is a type from Domain/Refusals.cs.
+- Rule 2, no var: KEPT BY THE BUILD. .editorconfig makes IDE0008 an error, the exception for using
+  included. About 2,500 types were written out in 1.16.0.
+- Rule 3, TypeScript: KEPT since 1.16.1. All client code is in src/Carcinus.Web/ClientApp, and a test
+  fails when a page holds a script of its own.
+- Rule 4 and 5, SOLID and patterns: LayerTests keeps the layers. Known weak places are at the end of
+  docs/architecture.md. Specification, domain events and factories were removed because nothing used
+  them. Add a pattern when it solves something.
+- Rule 6, tests: kept. What a test must be worth is in .uai/test-plan.uai, RP-39 and RP-83. The three
+  SQL Server tests are skipped without a server.
+- Rule 7, String and Int32 in public signatures: NOT FOLLOWED anywhere. OWNER DECISION OPEN. The
+  advice is to drop it: the .NET guides, the tools and all other C# code use string and int.
+- Rule 8, no static methods except extensions, pure functions and factories: kept with few
+  exceptions. The others get everything they use as arguments, such as the checks of an account.
+- Rule 9, UTC: kept, and HonestCodeTests fails on DateTime.Now. Some older columns do not end in Utc.
+- Rule 10, no comments unless necessary: kept by habit only. Comments say why, not what.

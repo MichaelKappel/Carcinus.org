@@ -1,3 +1,4 @@
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -10,25 +11,16 @@ internal sealed class EfKnowledgeRepository : IKnowledgeRepository
 
     public EfKnowledgeRepository(PersonaDbContext db) => _db = db;
 
-    public async Task<KnowledgeBase?> GetByIdAsync(Guid knowledgeBaseId, CancellationToken ct = default) =>
-        await _db.KnowledgeBases.FirstOrDefaultAsync(k => k.KnowledgeBaseId == knowledgeBaseId, ct);
-
     public async Task<KnowledgeBase?> GetByPersonaIdAsync(Guid personaId, CancellationToken ct = default)
     {
-        var matches = await _db.KnowledgeBases.Where(k => k.PersonaId == personaId && k.IsActive).Take(2).ToListAsync(ct);
-        if (matches.Count > 1) throw new InvalidOperationException("ambiguous_knowledge_base");
+        List<KnowledgeBase> matches = await _db.KnowledgeBases.Where(k => k.PersonaId == personaId && k.IsActive).Take(2).ToListAsync(ct);
+        if (matches.Count > 1) throw new ConflictException("ambiguous_knowledge_base");
         return matches.SingleOrDefault();
     }
 
     public async Task AddAsync(KnowledgeBase knowledgeBase, CancellationToken ct = default)
     {
         _db.KnowledgeBases.Add(knowledgeBase);
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task UpdateAsync(KnowledgeBase knowledgeBase, CancellationToken ct = default)
-    {
-        _db.KnowledgeBases.Update(knowledgeBase);
         await _db.SaveChangesAsync(ct);
     }
 
@@ -46,52 +38,18 @@ internal sealed class EfKnowledgeRepository : IKnowledgeRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<List<KnowledgeChunk>> SearchChunksAsync(Guid knowledgeBaseId, string query, Int32 maxResults, Boolean includeInactive, CancellationToken ct = default)
+    public Task<List<KnowledgeChunk>> SearchChunksAsync(Guid knowledgeBaseId, string query, string[] tags, int maxResults, CancellationToken ct = default)
     {
-        IQueryable<KnowledgeChunk> chunks = _db.KnowledgeChunks
-            .Where(c => _db.KnowledgeDocuments
-                .Where(d => d.KnowledgeBaseId == knowledgeBaseId && d.KnowledgeBase!.IsActive && (includeInactive || d.IsActive))
-                .Select(d => d.DocumentId)
-                .Contains(c.DocumentId));
-
+        IQueryable<KnowledgeDocument> documents = _db.KnowledgeDocuments.Where(d => d.KnowledgeBaseId == knowledgeBaseId && d.KnowledgeBase!.IsActive && d.IsActive);
+        if (tags.Length > 0) documents = documents.Where(d => _db.KnowledgeTags.Any(t => t.DocumentId == d.DocumentId && tags.Contains(t.Tag)));
+        IQueryable<KnowledgeChunk> chunks = _db.KnowledgeChunks.Where(c => c.ChunkText.Length <= 2048 && documents.Select(d => d.DocumentId).Contains(c.DocumentId));
         if (!string.IsNullOrWhiteSpace(query))
         {
-            string lowerQuery = query.ToLowerInvariant();
-            chunks = chunks.Where(c => c.ChunkText.ToLower().Contains(lowerQuery));
+            string text = query.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311 // This runs in the database, as LOWER.
+            chunks = chunks.Where(c => c.ChunkText.ToLower().Contains(text));
+#pragma warning restore CA1304, CA1311
         }
-
-        return await chunks.Where(c => c.ChunkText.Length <= 2048).AsNoTracking().Include(c => c.Document).OrderBy(c => c.ChunkText.Length).ThenBy(c => c.DocumentId).ThenBy(c => c.ChunkIndex).ThenBy(c => c.ChunkId)
-            .Take(Math.Clamp(maxResults, 1, 50))
-            .ToListAsync(ct);
-    }
-
-    public async Task<List<KnowledgeChunk>> SearchChunksByTagsAsync(Guid knowledgeBaseId, string query, string[] tags, Int32 maxResults, Boolean includeInactive, CancellationToken ct = default)
-    {
-        IQueryable<Guid> taggedDocIds = _db.KnowledgeTags
-            .Where(t => tags.Contains(t.Tag))
-            .Select(t => t.DocumentId)
-            .Distinct();
-
-        IQueryable<KnowledgeChunk> chunks = _db.KnowledgeChunks
-            .Where(c => taggedDocIds.Contains(c.DocumentId));
-
-        if (!includeInactive)
-            chunks = chunks.Where(c => _db.KnowledgeDocuments
-                .Where(d => d.DocumentId == c.DocumentId && d.IsActive).Any());
-
-        chunks = chunks.Where(c => _db.KnowledgeDocuments
-            .Where(d => d.KnowledgeBaseId == knowledgeBaseId && d.KnowledgeBase!.IsActive)
-            .Select(d => d.DocumentId)
-            .Contains(c.DocumentId));
-
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            string lowerQuery = query.ToLowerInvariant();
-            chunks = chunks.Where(c => c.ChunkText.ToLower().Contains(lowerQuery));
-        }
-
-        return await chunks.Where(c => c.ChunkText.Length <= 2048).AsNoTracking().Include(c => c.Document).OrderBy(c => c.ChunkText.Length).ThenBy(c => c.DocumentId).ThenBy(c => c.ChunkIndex).ThenBy(c => c.ChunkId)
-            .Take(Math.Clamp(maxResults, 1, 50))
-            .ToListAsync(ct);
+        return chunks.AsNoTracking().Include(c => c.Document).OrderBy(c => c.ChunkText.Length).ThenBy(c => c.DocumentId).ThenBy(c => c.ChunkIndex).ThenBy(c => c.ChunkId).Take(Math.Clamp(maxResults, 1, 50)).ToListAsync(ct);
     }
 }

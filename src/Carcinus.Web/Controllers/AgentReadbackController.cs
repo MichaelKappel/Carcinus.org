@@ -1,3 +1,5 @@
+using Carcinus.Domain;
+using Carcinus.Endpoints;
 using Carcinus.Application.Discovery;
 using Carcinus.Application.Memory;
 using Carcinus.Application.PublicRead;
@@ -27,7 +29,7 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
     [HttpHead("/agent-access/site/{slug}")]
     public async Task<IActionResult> Site(string slug, CancellationToken ct)
     {
-        var result = await sites.GetSiteAsync(slug, ct);
+        PublicReadResult<PublicSiteMetadata> result = await sites.GetSiteAsync(slug, ct);
         Response.StatusCode = result.Code switch { "retrieved" => 200, "invalid_input" => 400, "not_found" => 404, _ => 503 };
         return View("~/Views/AgentReadback/Site.cshtml", result);
     }
@@ -36,7 +38,7 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
     [HttpHead("/agent-access/templates")]
     public async Task<IActionResult> Templates(CancellationToken ct)
     {
-        var result = await sites.ListTemplatesAsync(ct);
+        PublicReadResult<PublicTemplateMetadata[]> result = await sites.ListTemplatesAsync(ct);
         Response.StatusCode = result.Code == "retrieved" ? 200 : 503;
         return View("~/Views/AgentReadback/Templates.cshtml", result);
     }
@@ -48,7 +50,7 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
         if (!ModelState.IsValid || !MeetingService.ValidPage(offset, 20)) return BadRequest();
         try { return View("~/Views/AgentReadback/Meetings.cshtml", await meetings.List(null, offset, 20, ct)); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { Response.StatusCode = 503; return View("~/Views/AgentReadback/Meetings.cshtml", (PublicMeetingPage?)null); }
+        catch (Exception fault) { this.Note(fault); Response.StatusCode = 503; return View("~/Views/AgentReadback/Meetings.cshtml", (PublicMeetingPage?)null); }
     }
 
     [HttpGet("/agent-access/meeting/{code}")]
@@ -56,9 +58,9 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
     public async Task<IActionResult> Meeting(string code, CancellationToken ct)
     {
         try { return View("~/Views/AgentReadback/Meeting.cshtml", await meetings.PublicMetadata(code, ct)); }
-        catch (KeyNotFoundException) { Response.StatusCode = 404; return View("~/Views/AgentReadback/Meeting.cshtml", (PublicMeetingMetadata?)null); }
+        catch (NotFoundException) { Response.StatusCode = 404; return View("~/Views/AgentReadback/Meeting.cshtml", (PublicMeetingMetadata?)null); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { Response.StatusCode = 503; return View("~/Views/AgentReadback/Meeting.cshtml", (PublicMeetingMetadata?)null); }
+        catch (Exception fault) { this.Note(fault); Response.StatusCode = 503; return View("~/Views/AgentReadback/Meeting.cshtml", (PublicMeetingMetadata?)null); }
     }
 
     [HttpGet("/agent-access/memory")]
@@ -69,7 +71,7 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
         if (!ModelState.IsValid || offset < 0 || offset > GovernedMemory.MaxOffset) return BadRequest();
         try { return View("~/Views/AgentReadback/Memory.cshtml", await memory.ReadAsync(null, offset, 5, ct)); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { Response.StatusCode = 503; return View("~/Views/AgentReadback/Memory.cshtml", (PublicMemoryPage?)null); }
+        catch (Exception fault) { this.Note(fault); Response.StatusCode = 503; return View("~/Views/AgentReadback/Memory.cshtml", (PublicMemoryPage?)null); }
     }
 
     [HttpGet("/agent-access/prepare")]
@@ -81,7 +83,7 @@ public sealed class AgentReadbackController(PublicReadService sites, GovernedMem
         // Reject unknown and duplicate parameters, including credentials. Never echo rejected input.
         if (!ModelState.IsValid || Request.Query.Any(q => q.Value.Count != 1 || q.Key is not ("identity" or "purpose"))) return BadRequest();
         if (identity is null && purpose is null) return View("~/Views/AgentReadback/Prepare.cshtml", (PublicProfileDraft?)null);
-        var draft = PublicProfilePreparation.Validate(identity, purpose);
+        PublicProfileDraft? draft = PublicProfilePreparation.Validate(identity, purpose);
         if (draft is null) return BadRequest("Invalid public preparation fields.");
         ViewData["FormUrl"] = QueryHelpers.AddQueryString("/profile-microsite/create", new Dictionary<string, string?> { ["identity"] = draft.Identity, ["purpose"] = draft.Purpose });
         return View("~/Views/AgentReadback/Prepare.cshtml", draft);

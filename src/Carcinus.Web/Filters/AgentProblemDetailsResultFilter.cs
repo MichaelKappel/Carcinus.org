@@ -18,7 +18,7 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
             return;
         }
 
-        var result = new ObjectResult(problem)
+        ObjectResult result = new ObjectResult(problem)
         {
             StatusCode = statusCode
         };
@@ -74,8 +74,8 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
 
         // A refusal that names its own code and next step knows more than the general advice for its status.
         if (includeOriginalPayload && errorPayload.Extensions is Dictionary<string, JsonElement> own)
-            foreach (var name in new[] { "code", "nextStep" })
-                if (own.TryGetValue(name, out var said) && said.ValueKind == JsonValueKind.String && said.GetString() is { Length: > 0 } text) problem[name] = text;
+            foreach (string name in new[] { "code", "nextStep" })
+                if (own.TryGetValue(name, out JsonElement said) && said.ValueKind == JsonValueKind.String && said.GetString() is { Length: > 0 } text) problem[name] = text;
 
         string retryAfter = http.Response.Headers["Retry-After"].ToString();
         if (statusCode == StatusCodes.Status429TooManyRequests && !string.IsNullOrWhiteSpace(retryAfter))
@@ -117,7 +117,7 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
                    json.TryGetProperty("type", out _) &&
                    json.TryGetProperty("status", out _);
         }
-        catch
+        catch (Exception e) when (e is JsonException or NotSupportedException)
         {
             return false;
         }
@@ -141,7 +141,7 @@ public sealed class AgentProblemDetailsResultFilter : IAsyncResultFilter
                 _ => new ErrorPayload(json.ToString(), json.Clone())
             };
         }
-        catch
+        catch (Exception e) when (e is JsonException or NotSupportedException)
         {
             return new ErrorPayload(value.ToString(), null);
         }

@@ -23,11 +23,11 @@ internal sealed class AlsoForSqlServer<T> : IQueryExpressionInterceptor where T 
     {
         // The query that is written a second time comes by here as well.
         if (data.Context == null || data.Context.Database.IsSqlServer()) return query;
-        using var other = (T)Activator.CreateInstance(typeof(T), new DbContextOptionsBuilder<T>().UseSqlServer("Server=unused").Options)!;
-        var moved = new Move(other.Model).Visit(query);
+        using T other = (T)Activator.CreateInstance(typeof(T), new DbContextOptionsBuilder<T>().UseSqlServer("Server=unused").Options)!;
+        Expression moved = new Move(other.Model).Visit(query);
         bool many = moved.Type.IsGenericType && moved.Type.IsAssignableTo(typeof(IQueryable)) && moved.Type.GetGenericArguments().Length == 1;
-        var result = many ? typeof(IAsyncEnumerable<>).MakeGenericType(moved.Type.GetGenericArguments()[0]) : typeof(Task<>).MakeGenericType(moved.Type);
-        var context = other.GetService<IQueryCompilationContextFactory>().Create(true);
+        Type result = many ? typeof(IAsyncEnumerable<>).MakeGenericType(moved.Type.GetGenericArguments()[0]) : typeof(Task<>).MakeGenericType(moved.Type);
+        QueryCompilationContext context = other.GetService<IQueryCompilationContextFactory>().Create(true);
         try { typeof(QueryCompilationContext).GetMethod(nameof(QueryCompilationContext.CreateQueryExecutor))!.MakeGenericMethod(result).Invoke(context, [moved]); }
         catch (TargetInvocationException e) { throw new InvalidOperationException("SQL Server cannot be asked this: " + e.InnerException!.Message, e.InnerException); }
         Interlocked.Increment(ref written);
@@ -39,7 +39,9 @@ internal sealed class AlsoForSqlServer<T> : IQueryExpressionInterceptor where T 
     {
         protected override Expression VisitExtension(Expression node) => node switch
         {
+#pragma warning disable EF1001 // Entity Framework has no public name for a query that starts with SQL of its own.
             FromSqlQueryRootExpression sql => new FromSqlQueryRootExpression(model.FindEntityType(sql.EntityType.Name)!, sql.Sql, sql.Argument),
+#pragma warning restore EF1001
             EntityQueryRootExpression root when root.GetType() == typeof(EntityQueryRootExpression) => new EntityQueryRootExpression(model.FindEntityType(root.EntityType.Name)!),
             _ => base.VisitExtension(node)
         };

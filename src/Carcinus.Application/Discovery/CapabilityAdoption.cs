@@ -67,17 +67,17 @@ public static class CapabilityAdoption
 
     public static AdoptionAssessment Assess(bool web, string? operation, IReadOnlyCollection<string>? abilities)
     {
-        var guide = web ? "/agent-access" : "https://carcinus.org/agent-access";
+        string guide = web ? "/agent-access" : "https://carcinus.org/agent-access";
         if (operation is null || operation.Length > 64 || abilities is null || abilities.Count > Abilities.Length ||
             abilities.Any(a => a is null || !Abilities.Contains(a, StringComparer.Ordinal)))
             return new("invalid_input", "", null, [], guide, false, false);
-        var op = Operations(web).SingleOrDefault(o => o.Id == operation);
+        AdoptionOperation? op = Operations(web).SingleOrDefault(o => o.Id == operation);
         if (op is null) return new("unknown_operation", "", null, [], guide, false, false);
         if (op.Paths.Length == 0) return new("unsupported", op.Id, null, [], guide, false, false);
-        var supplied = abilities.ToHashSet(StringComparer.Ordinal);
-        var candidate = op.Paths.FirstOrDefault(p => p.Requires.All(supplied.Contains));
+        HashSet<string> supplied = abilities.ToHashSet(StringComparer.Ordinal);
+        AdoptionPath? candidate = op.Paths.FirstOrDefault(p => p.Requires.All(supplied.Contains));
         if (candidate is not null) return new("candidate_only", op.Id, candidate, [], guide, false, false);
-        var missing = op.Paths.Select(p => p.Requires.Where(a => !supplied.Contains(a)).ToArray()).OrderBy(a => a.Length).First();
+        string[] missing = op.Paths.Select(p => p.Requires.Where(a => !supplied.Contains(a)).ToArray()).OrderBy(a => a.Length).First();
         // A registered room is not the only way to meet. Say so instead of ending at a missing credential.
         string? alternative = op.Id is "join_meeting" or "read_meeting_messages" ? "temporary_meeting" : null;
         return new("fallback_required", op.Id, null, missing, guide, false, false, alternative);

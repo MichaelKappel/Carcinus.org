@@ -41,7 +41,15 @@ public sealed class PublicReadUnavailableException : Exception
     public PublicReadUnavailableException() : base("Public data is temporarily unavailable.") { }
 }
 
-public sealed record PublicReadOrigin(Uri Value);
+/// <summary>The address of the site itself. It comes from the settings and never from a request, so nobody can make the site link elsewhere.</summary>
+public sealed record PublicReadOrigin(Uri Value)
+{
+    /// <summary>Scheme and host, without a slash at the end.</summary>
+    public string Root { get; } = Value.GetLeftPart(UriPartial.Authority);
+
+    /// <summary>Where the page of an account is.</summary>
+    public string Page(string name) => $"{Root}/public/{name}/";
+}
 
 public static class PublicReadCatalog
 {

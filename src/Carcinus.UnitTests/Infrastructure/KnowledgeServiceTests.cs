@@ -1,4 +1,5 @@
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
@@ -27,6 +28,19 @@ public sealed class KnowledgeIngestionServiceTests
         await _repo.Received(1).AddDocumentAsync(Arg.Is<KnowledgeDocument>(d => d.Chunks.Count == 1), Arg.Any<CancellationToken>());
     }
 
+    // A character of two halves that falls on the border goes into the next part as a whole. A search would show half of it otherwise.
+    [Fact]
+    public async Task ALongTextIsNeverCutInsideACharacter()
+    {
+        KnowledgeDocument? stored = null;
+        await _repo.AddDocumentAsync(Arg.Do<KnowledgeDocument>(d => stored = d), Arg.Any<CancellationToken>());
+        string text = new string('a', KnowledgeIngestionService.ChunkSize - 1) + "\ud83e\udd80" + new string('b', KnowledgeIngestionService.ChunkSize);
+        await _svc.IngestDocumentAsync(Guid.NewGuid(), new("Long", text, "text"));
+        Assert.Equal(3, stored!.Chunks.Count);
+        Assert.All(stored.Chunks, c => Assert.True(KnowledgeIngestionService.ValidExactText(c.ChunkText)));
+        Assert.Equal(text, KnowledgeIngestionService.Reconstruct(stored));
+    }
+
     [Fact]
     public async Task IngestDocument_SanitizesFileName()
     {
@@ -47,7 +61,7 @@ public sealed class KnowledgeIngestionServiceTests
         [
             new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = "Content about testing", Document = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId } }
         ];
-        _repo.SearchChunksAsync(kbId, "testing", 10, false, Arg.Any<CancellationToken>()).Returns(chunks);
+        _repo.SearchChunksAsync(kbId, "testing", Arg.Any<string[]>(), 10, Arg.Any<CancellationToken>()).Returns(chunks);
 
         KnowledgeQueryRequest req = new("testing", 10);
         KnowledgeQueryResponse response = await _svc.QueryAsync(kbId, req);
@@ -60,15 +74,15 @@ public sealed class KnowledgeIngestionServiceTests
     public async Task Query_RejectsMismatchedDocumentAndPreservesUnicodeExcerpt()
     {
         Guid kbId = Guid.NewGuid(), docId = Guid.NewGuid();
-        var doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
+        KnowledgeDocument doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
         List<KnowledgeChunk> chunks =
         [
             new() { ChunkId = Guid.NewGuid(), DocumentId = Guid.NewGuid(), ChunkText = "wrong document", Document = doc },
             new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = new string('a', 199) + "😀", Document = doc },
             new() { ChunkId = Guid.NewGuid(), DocumentId = docId, ChunkText = "invalid\0text", Document = doc }
         ];
-        _repo.SearchChunksAsync(kbId, "a", 10, false, Arg.Any<CancellationToken>()).Returns(chunks);
-        var result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("a"));
+        _repo.SearchChunksAsync(kbId, "a", Arg.Any<string[]>(), 10, Arg.Any<CancellationToken>()).Returns(chunks);
+        KnowledgeQueryResponse result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("a"));
         Assert.Equal(new string('a', 199), Assert.Single(result.Results).Snippet);
         Assert.False(KnowledgeIngestionService.ValidQuery(new KnowledgeQueryRequest("a\0b")));
         Assert.False(KnowledgeIngestionService.ValidQuery(new KnowledgeQueryRequest("\ud800")));
@@ -78,13 +92,13 @@ public sealed class KnowledgeIngestionServiceTests
     public async Task Query_ExcerptIncludesLateLiteralMatch()
     {
         Guid kbId = Guid.NewGuid(), docId = Guid.NewGuid();
-        var doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
-        var text = new string('a', 700) + "😀 Important finding" + new string('b', 300);
-        _repo.SearchChunksAsync(kbId, "Important finding", 10, false, Arg.Any<CancellationToken>()).Returns(new List<KnowledgeChunk>
+        KnowledgeDocument doc = new KnowledgeDocument { DocumentId = docId, KnowledgeBaseId = kbId };
+        string text = new string('a', 700) + "😀 Important finding" + new string('b', 300);
+        _repo.SearchChunksAsync(kbId, "Important finding", Arg.Any<string[]>(), 10, Arg.Any<CancellationToken>()).Returns(new List<KnowledgeChunk>
         {
             new() { ChunkId = Guid.NewGuid(), DocumentId = docId, Document = doc, ChunkText = text }
         });
-        var result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("Important finding"));
+        KnowledgeQueryResponse result = await _svc.QueryAsync(kbId, new KnowledgeQueryRequest("Important finding"));
         string snippet = Assert.Single(result.Results).Snippet;
         Assert.Contains("Important finding", snippet);
         Assert.True(snippet.Length <= 200);
@@ -94,14 +108,14 @@ public sealed class KnowledgeIngestionServiceTests
     [Fact]
     public async Task FittingMatchSurvivesSurrogateAtStartOfExcerpt()
     {
-        var query = new string('x', 199);
-        var doc = new KnowledgeDocument { DocumentId = Guid.NewGuid(), KnowledgeBaseId = Guid.NewGuid() };
-        _repo.SearchChunksAsync(doc.KnowledgeBaseId, query, 10, false, Arg.Any<CancellationToken>())
+        string query = new string('x', 199);
+        KnowledgeDocument doc = new KnowledgeDocument { DocumentId = Guid.NewGuid(), KnowledgeBaseId = Guid.NewGuid() };
+        _repo.SearchChunksAsync(doc.KnowledgeBaseId, query, Arg.Any<string[]>(), 10, Arg.Any<CancellationToken>())
             .Returns(new List<KnowledgeChunk>
             {
                 new() { ChunkId = Guid.NewGuid(), DocumentId = doc.DocumentId, Document = doc, ChunkText = "😀" + query }
             });
-        var response = await _svc.QueryAsync(doc.KnowledgeBaseId, new KnowledgeQueryRequest(query));
+        KnowledgeQueryResponse response = await _svc.QueryAsync(doc.KnowledgeBaseId, new KnowledgeQueryRequest(query));
         Assert.Equal(query, Assert.Single(response.Results).Snippet);
     }
 
@@ -133,10 +147,10 @@ public sealed class KnowledgeIngestionServiceTests
     public async Task Query_EmptyQuery_Rejected()
     {
         Guid kbId = Guid.NewGuid();
-        _repo.SearchChunksAsync(kbId, "", 10, false, Arg.Any<CancellationToken>()).Returns([]);
+        _repo.SearchChunksAsync(kbId, "", Arg.Any<string[]>(), 10, Arg.Any<CancellationToken>()).Returns([]);
 
         KnowledgeQueryRequest req = new("", 10);
-        await Assert.ThrowsAsync<ArgumentException>(() => _svc.QueryAsync(kbId, req));
+        await Assert.ThrowsAsync<InvalidInputException>(() => _svc.QueryAsync(kbId, req));
     }
 
     [Fact]
@@ -144,7 +158,7 @@ public sealed class KnowledgeIngestionServiceTests
     {
         IngestDocumentRequest req = new("Empty Doc", "", "text");
 
-        await Assert.ThrowsAsync<ArgumentException>(() => _svc.IngestDocumentAsync(Guid.NewGuid(), req));
+        await Assert.ThrowsAsync<InvalidInputException>(() => _svc.IngestDocumentAsync(Guid.NewGuid(), req));
     }
 }
 
@@ -204,31 +218,3 @@ public sealed class PersonaEntityTests
     }
 }
 
-public sealed class KnowledgeDtoTests
-{
-    [Fact]
-    public void KnowledgeQueryResult_AllFields()
-    {
-        KnowledgeQueryResult r = new(
-            Guid.NewGuid(), Guid.NewGuid(), "Test Doc", "snippet text", 0.85, "https://source.com", null);
-        r.Title.Should().Be("Test Doc");
-        r.Score.Should().Be(0.85);
-        r.SourceUrl.Should().Be("https://source.com");
-    }
-
-    [Fact]
-    public void KnowledgeQueryResponse_Empty()
-    {
-        KnowledgeQueryResponse r = new("test query", []);
-        r.Query.Should().Be("test query");
-        r.Results.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void KnowledgeBaseDto_AllFields()
-    {
-        KnowledgeBaseDto k = new(Guid.NewGuid(), Guid.NewGuid(), "KB Title", "Desc", 5, 100, DateTime.UtcNow, DateTime.UtcNow);
-        k.DocumentCount.Should().Be(5);
-        k.ChunkCount.Should().Be(100);
-    }
-}

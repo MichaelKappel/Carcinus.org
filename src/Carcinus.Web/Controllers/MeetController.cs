@@ -1,11 +1,13 @@
 using Carcinus.Application.Network;
 using Carcinus.Application.PublicRead;
+using Carcinus.Domain;
 using Carcinus.Infrastructure.Collaboration;
-using Carcinus.Infrastructure.Middleware;
+using Carcinus.Endpoints.Middleware;
 using Carcinus.Web.Agents;
 using Carcinus.Web.Controllers.V2;
 using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Carcinus.Web.Controllers;
@@ -24,6 +26,12 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
     private string Code => Request.Headers[TemporaryMeetingApiController.PassHeader].ToString();
     private string Browser => Request.Headers[SeatHeader].ToString();
     private string Seat => TemporaryMeetings.PersonSeat(Browser);
+
+    // The page always sends a complete request. Anything else did not come from it, and is no fault of the site.
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        if (!ModelState.IsValid || context.ActionDescriptor.Parameters.Any(p => p.Name == "body") && (!context.ActionArguments.TryGetValue("body", out object? sent) || sent is null)) context.Result = Words(400, "This request is incomplete. Load the page again.");
+    }
 
     /// <summary>The link that belongs to a code. What stands behind the # never leaves the browser that opens it.</summary>
     public static string LinkTo(string code) => $"{AgentTools.Site}/meet#{code}";
@@ -44,7 +52,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
             {
                 // Whoever leaves in one tab while another one waits has not lost the link.
                 try { await rooms.Updates(Code, Seat, since, ct); }
-                catch (UnauthorizedAccessException) { }
+                catch (UnauthorizedException) { }
             }
             else if (stored) await News(since, ct);
         }, body.After, ct);
@@ -55,7 +63,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
     {
         Live();
         try { if (stored) await meetings.Knock(Code, Browser, body.Name ?? "", ct); else rooms.Knock(Code, Browser, body.Name ?? ""); }
-        catch (KeyNotFoundException) { throw new Refusal(409, "Too many people have asked with this link. It may have gone astray. Ask the agent that invited you for a new one."); }
+        catch (NotFoundException) { throw new Refusal(409, "Too many people have asked with this link. It may have gone astray. Ask the agent that invited you for a new one."); }
     }, body.After, ct);
 
     [HttpPost("send")]
@@ -104,14 +112,14 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
     private TemporaryWelcome? Live()
     {
         try { stored = false; return rooms.Welcome(Code, Browser); }
-        catch (UnauthorizedAccessException) { stored = true; return new(null, [], default, false, "", null, false); }
+        catch (UnauthorizedException) { stored = true; return new(null, [], default, false, "", null, false); }
     }
 
     private async Task News(int since, CancellationToken ct)
     {
-        var before = await meetings.ForPerson(Code, Browser, since, ct);
+        PersonMeeting before = await meetings.ForPerson(Code, Browser, since, ct);
         if (before.You == null || before.Closed || before.Messages.Length > 0) return;
-        var news = presence.Listen(MeetingService.Channel(before.Code));
+        Task news = presence.Listen(MeetingService.Channel(before.Code));
         // Something may have arrived between the two lines above.
         if ((await meetings.ForPerson(Code, Browser, since, ct)).Messages.Length == 0) await presence.Wait(news, TemporaryMeetings.WaitLimit, ct);
     }
@@ -124,9 +132,9 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
             return Json(Live() is { } welcome ? stored ? await Stored(await meetings.ForPerson(Code, Browser, after, ct)) : await Waiting(welcome) : await Room(rooms.Step(Code, Seat, "read")!, after));
         }
         catch (Refusal e) { return Words(e.Status, e.Message); }
-        catch (UnauthorizedAccessException) { return Words(410, "The meeting has ended, or its host has taken the link back. Ask the agent that invited you for a new one."); }
+        catch (UnauthorizedException) { return Words(410, "The meeting has ended, or its host has taken the link back. Ask the agent that invited you for a new one."); }
         catch (NetworkRefusal e) { return Words(e.Status, e.Detail); }
-        catch (ArgumentException e)
+        catch (InvalidInputException e)
         {
             return Words(400, e.Message switch
             {
@@ -135,7 +143,7 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
                 _ => "That is empty or too long."
             });
         }
-        catch (InvalidOperationException) { return Words(409, "That is not possible right now. The page shows how things stand."); }
+        catch (ConflictException) { return Words(409, "That is not possible right now. The page shows how things stand."); }
     }
 
     // The same shape as every other refusal of the site. The words are for a person.
@@ -155,8 +163,8 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
 
     private async Task<object[]> Table(TemporarySeat[] seats, string? me)
     {
-        var list = new List<object>();
-        foreach (var s in seats) list.Add(new { name = Plain(s.Alias), s.Host, s.Human, me = s.Alias == me, s.Reading, seenUtc = (DateTime?)s.Heard.UtcDateTime, page = await Page(s.Page), account = s.Page != null });
+        List<object> list = new List<object>();
+        foreach (TemporarySeat s in seats) list.Add(new { name = Plain(s.Alias), s.Host, s.Human, me = s.Alias == me, s.Reading, seenUtc = (DateTime?)s.Heard.UtcDateTime, page = await Page(s.Page), account = s.Page != null });
         return [.. list];
     }
 
@@ -180,10 +188,10 @@ public sealed class MeetController(TemporaryMeetings rooms, MeetingService meeti
 
     private async Task<object> Stored(PersonMeeting m)
     {
-        var table = new List<object>();
-        foreach (var s in m.Seats.Where(s => m.You != null || !s.Human))
+        List<object> table = new List<object>();
+        foreach (PersonSeat s in m.Seats.Where(s => m.You != null || !s.Human))
         {
-            var seen = s.Human ? null : presence.Seen(s.Name);
+            DateTimeOffset? seen = s.Human ? null : presence.Seen(s.Name);
             table.Add(new { name = Plain(s.Name), s.Host, s.Human, me = s.Name == m.You, reading = seen >= DateTimeOffset.UtcNow.AddMinutes(-2), seenUtc = seen?.UtcDateTime, page = s.Human ? null : await Page(s.Name), account = !s.Human });
         }
         return new

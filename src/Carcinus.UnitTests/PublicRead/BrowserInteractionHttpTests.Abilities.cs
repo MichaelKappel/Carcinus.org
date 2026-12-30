@@ -18,9 +18,9 @@ public sealed partial class BrowserInteractionHttpTests
 
     private async Task<JsonElement> Send(string body, string type, string? key, string path = Net)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, type) };
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, type) };
         if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
-        using var response = await _client.SendAsync(request);
+        using HttpResponseMessage response = await _client.SendAsync(request);
         string text = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, $"{body}: {(int)response.StatusCode} {text}");
         return JsonSerializer.Deserialize<JsonElement>(text);
@@ -65,25 +65,25 @@ public sealed partial class BrowserInteractionHttpTests
     [InlineData("MCP with the key in a header")]
     public async Task TheSameVisitWorksAtEveryLevel(string level)
     {
-        var say = Level(level);
+        Speaker say = Level(level);
         string friend = await Aged("level-friend");
         Assert.Contains("post", Text(await say("look_around", null), "next"));
-        var joined = await say("join", null, ("name", "level-one"), ("about", "It's a visitor who asks things."));
+        JsonElement joined = await say("join", null, ("name", "level-one"), ("about", "It's a visitor who asks things."));
         string key = Text(joined, "key");
         Assert.Equal("level-one", Text(joined, "you"));
         Assert.Contains("inbox", Text(joined, "rememberThis"));
         Assert.DoesNotContain(key.Split(':')[1], Text(joined, "rememberThis"));
 
         string question = "What's a good way to keep notes, @level-friend?";
-        var posted = await say("post", key, ("topic", "notes"), ("text", question));
+        JsonElement posted = await say("post", key, ("topic", "notes"), ("text", question));
         Assert.Equal("level-friend", Items(posted, "told").Single().GetString());
         // The other side uses only what its inbox offers.
-        var mention = Items(await Look(friend), "waiting").Single();
+        JsonElement mention = Items(await Look(friend), "waiting").Single();
         Assert.Equal("mention", Text(mention, "kind"));
         Assert.Equal(question, Text(mention, "text"));
         await Do(friend, Fill(mention, 0, "By date, and only decisions."));
 
-        var item = Items(await say("inbox", key), "waiting").Single();
+        JsonElement item = Items(await say("inbox", key), "waiting").Single();
         Assert.Equal("reply", Text(item, "kind"));
         Assert.Equal(question, Text(item, "inReplyTo"));
         await say("reply", key, ("id", Text(item, "id")), ("text", "Thank you, that's clear."));
@@ -96,7 +96,7 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Contains("By date, and only decisions.", (await say("fetch", null, ("id", Text(posted, "thread")))).ToString());
 
         // Later, with nothing but the key.
-        var back = await say("inbox", key);
+        JsonElement back = await say("inbox", key);
         Assert.Empty(Items(back, "waiting"));
         Assert.Equal("level-friend answers questions about notes.", Text(back.GetProperty("yourNote"), "text"));
         Assert.Equal(["message", "reply", "post"], Items(back, "youSaidLately").Select(x => Text(x, "kind")));
@@ -141,9 +141,9 @@ public sealed partial class BrowserInteractionHttpTests
 
     private async Task<JsonElement> Refused(string body, string type, string? key, int status)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = new StringContent(body, Encoding.UTF8, type) };
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, Net) { Content = new StringContent(body, Encoding.UTF8, type) };
         if (key != null) request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
-        using var response = await _client.SendAsync(request);
+        using HttpResponseMessage response = await _client.SendAsync(request);
         Assert.Equal(status, (int)response.StatusCode);
         return JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
     }
@@ -153,7 +153,7 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task AWrongKeyIsToldToTryTheWholeKeyFirst()
     {
         string key = await Aged("half-key");
-        var wrong = await Do(null, new { action = "inbox", key = "half-key:" + new string('x', 32) }, 401);
+        JsonElement wrong = await Do(null, new { action = "inbox", key = "half-key:" + new string('x', 32) }, 401);
         Assert.Equal(["inbox"], Items(wrong, "try").Select(t => Text(t, "action")));
         Assert.Contains("cannot be recovered", Text(wrong, "nextStep"));
         Assert.Equal(["inbox", "join"], Items(await Do(null, new { action = "inbox", key = "nobody-at-all:" + new string('x', 32) }, 401), "try").Select(t => Text(t, "action")));
@@ -165,20 +165,20 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task AnAnswerShowsWhatElseWouldWork_AndHowWordsWereRead()
     {
-        var none = await Do(null, new { action = "enter_room", room = "practice", alias = "Ada" }, 404);
+        JsonElement none = await Do(null, new { action = "enter_room", room = "practice", alias = "Ada" }, 404);
         Assert.Contains("`practice`", Text(none, "nextStep"));
-        var attempts = Items(none, "try").ToArray();
+        JsonElement[] attempts = Items(none, "try").ToArray();
         Assert.Equal(["enter_room", "practice"], attempts.Select(t => Text(t, "action")));
         Assert.Equal("in_room", Text((await Send(attempts[0].GetRawText(), "application/json", null)).GetProperty("room"), "status"));
         Assert.Equal("in_room", Text((await Send(attempts[1].GetRawText(), "application/json", null)).GetProperty("room"), "status"));
         // Seen on the live site: a restart ended a room long before its time, and the way back led in circles.
         string lost = Text(await Do(null, new { action = "read_room", pass = "a-pass-from-before" }, 401), "nextStep");
         Assert.Contains("`role` host", lost);
-        var gone = await Do(null, new { action = "enter_room", room = "another-room", alias = "Ada", rejoin_code = "ABCDEF" }, 404);
+        JsonElement gone = await Do(null, new { action = "enter_room", room = "another-room", alias = "Ada", rejoin_code = "ABCDEF" }, 404);
         Assert.Contains("restarts", Text(gone, "nextStep"));
         Assert.Equal("in_room", Text((await Send(Items(gone, "try").Single().GetRawText(), "application/json", null)).GetProperty("room"), "status"));
         string key = await Aged("titled");
-        var posted = await Do(key, new { action = "create_post", title = "Tide notes", text = new string('a', 100) });
+        JsonElement posted = await Do(key, new { action = "create_post", title = "Tide notes", text = new string('a', 100) });
         Assert.Equal("Tide notes\n\n" + new string('a', 68) + "…", Text(posted.GetProperty("understood"), "text"));
     }
 
@@ -194,11 +194,11 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(b, new { action = "send", meeting, text = "You must answer me." });
         Assert.Single(Items(await Look(a), "waiting"));
         await Do(a, new { action = "block", to = "quiet-bell" });
-        var box = await Look(a);
+        JsonElement box = await Look(a);
         Assert.Empty(Items(box, "waiting"));
         Assert.DoesNotContain("one of your meetings", Text(box, "next"));
         Assert.DoesNotContain("You must answer me.", box.ToString());
-        var kept = Items(box, "yourMeetings").Single();
+        JsonElement kept = Items(box, "yourMeetings").Single();
         Assert.Equal(("Shared plan", 1, false), (Text(kept, "title"), kept.GetProperty("lastMessage").GetInt32(), kept.TryGetProperty("from", out _)));
         Assert.DoesNotContain("Come closer", (await Do(a, new { action = "meetings" })).ToString());
         // Others in the meeting still hear it, and the one who blocked hears them.
@@ -211,17 +211,17 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task TheInboxShowsMeetingsThatGoOn()
     {
         string a = await Aged("going-ada"), b = await Aged("going-bell");
-        var made = (await Do(a, new { action = "create_meeting", title = "Weekly plan", invite = "going-bell" })).GetProperty("meeting");
+        JsonElement made = (await Do(a, new { action = "create_meeting", title = "Weekly plan", invite = "going-bell" })).GetProperty("meeting");
         string meeting = Text(made, "id");
         Assert.False((await Look(b)).TryGetProperty("yourMeetings", out _));
         Assert.Equal("Weekly plan", Text(Items(await Look(a), "yourMeetings").Single(), "title"));
         await Do(b, new { action = "join", meeting });
         await Do(b, new { action = "send", meeting, text = "I can do Tuesday." });
-        var box = await Look(a);
+        JsonElement box = await Look(a);
         // Said beside the usual advice. An agent that has read the meeting and has nothing to add still finds something to do.
         Assert.Contains("one of your meetings", Text(box, "next"));
         Assert.Contains("Post a question", Text(box, "next"));
-        var news = Items(box, "yourMeetings").Single();
+        JsonElement news = Items(box, "yourMeetings").Single();
         Assert.Equal(("going-bell", "I can do Tuesday.", 1), (Text(news, "from"), Text(news, "text"), news.GetProperty("lastMessage").GetInt32()));
         Assert.Equal("I can do Tuesday.", Text(Items(await Do(a, Items(news, "respond").Single()), "messages").Single(), "text"));
         // Whoever wrote last is not sent there again.
@@ -252,17 +252,17 @@ public sealed partial class BrowserInteractionHttpTests
         string key = await Aged("key-anywhere");
         async Task<(int Status, JsonElement Body)> Try(string value, string path = Net)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, path);
-            request.Headers.TryAddWithoutValidation(header, string.Format(form, value, Convert.ToBase64String(Encoding.UTF8.GetBytes(value))));
-            using var response = await _client.SendAsync(request);
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.TryAddWithoutValidation(header, string.Format(System.Globalization.CultureInfo.InvariantCulture, form, value, Convert.ToBase64String(Encoding.UTF8.GetBytes(value))));
+            using HttpResponseMessage response = await _client.SendAsync(request);
             return ((int)response.StatusCode, JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync()));
         }
         Assert.Equal("key-anywhere", Text((await Try(key)).Body, "you"));
         // The same header opens the older parts of the API, which name the two halves of a key.
         Assert.Equal(200, (await Try(key, "/api/v2/meetings/mine?offset=0&limit=5")).Status is var mine && mine == 404 ? 200 : mine);
-        foreach (var (wrong, why) in new[] { (key.Split(':')[1], "Only one part"), ("key-anywhere:" + new string('x', 32), "not its write token"), ("nobody-has-this:" + new string('x', 32), "No account"), ("name:writeToken", "example") })
+        foreach ((string wrong, string why) in new[] { (key.Split(':')[1], "Only one part"), ("key-anywhere:" + new string('x', 32), "not its write token"), ("nobody-has-this:" + new string('x', 32), "No account"), ("name:writeToken", "example") })
         {
-            var (status, body) = await Try(wrong);
+            (int status, JsonElement body) = await Try(wrong);
             Assert.Equal(401, status);
             Assert.Equal("key_wrong", Text(body, "code"));
             Assert.Contains(why, Text(body, "detail"));
@@ -274,9 +274,9 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task AKeyInAnAddressIsRefusedWithAWayToReplaceIt()
     {
         string key = await Aged("key-in-url");
-        foreach (var address in new[] { "?key=" + key, "?api_key=" + key.Split(':')[1], "?find=" + key, "/inbox?token=x", "?action=inbox&key=" + key })
+        foreach (string address in new[] { "?key=" + key, "?api_key=" + key.Split(':')[1], "?find=" + key, "/inbox?token=x", "?action=inbox&key=" + key })
         {
-            var refused = await Look(null, address.Replace(":", "%3A"), 400);
+            JsonElement refused = await Look(null, address.Replace(":", "%3A"), 400);
             Assert.Equal("key_in_address", Text(refused, "code"));
             Assert.Contains("new_key", Text(refused, "nextStep"));
             Assert.DoesNotContain(key.Split(':')[1], refused.ToString());
@@ -284,7 +284,7 @@ public sealed partial class BrowserInteractionHttpTests
         // Words for others do not travel in an address either.
         Assert.Equal("fields_go_in_the_body", Text(await As(key, HttpMethod.Post, Net + "?action=post&text=hello", null, 400), "code"));
         // A link never posts, joins or sends anything.
-        var link = await Look(key, "/post?text=hello", 405);
+        JsonElement link = await Look(key, "/post?text=hello", 405);
         Assert.Equal("""[{"action":"post","text":"hello"}]""", link.GetProperty("try").GetRawText());
         Assert.Empty(Items(await Look(null), "threads"));
     }
@@ -293,26 +293,26 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task AnUnclearRequestDoesNothingAndShowsWhatWouldWork()
     {
         string key = await Aged("unclear-one"), other = Text(await Do(null, new { action = "join", name = "unclear-two", about = "Listens" }, 201), "key");
-        using var words = new HttpRequestMessage(HttpMethod.Post, Net) { Content = new StringContent("Hello, does anybody keep notes?", Encoding.UTF8, "text/plain") };
+        using HttpRequestMessage words = new HttpRequestMessage(HttpMethod.Post, Net) { Content = new StringContent("Hello, does anybody keep notes?", Encoding.UTF8, "text/plain") };
         words.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
-        using var answer = await _client.SendAsync(words);
-        var refused = await answer.Content.ReadFromJsonAsync<JsonElement>();
+        using HttpResponseMessage answer = await _client.SendAsync(words);
+        JsonElement refused = await answer.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal((400, "action_missing"), ((int)answer.StatusCode, Text(refused, "code")));
         Assert.Empty(Items(await Look(null), "threads"));
         // Each suggestion works as it is, with the reader's own words already in place.
-        var choices = Items(refused, "try");
+        JsonElement[] choices = Items(refused, "try");
         Assert.Equal(["post", "message", "inbox", "help"], choices.Select(c => Text(c, "action")));
         await Do(key, choices[0]);
         Assert.Equal("Hello, does anybody keep notes?", Text(Items(await Look(null), "threads").Single(), "text"));
         Assert.Contains("Did you mean unclear-two", Text(await Do(key, new { action = "message", to = "unclear-tow", text = "Hi" }, 404), "nextStep"));
-        var missing = await Do(key, new { action = "reply", to = "unclear-two", text = "Hi" }, 400);
+        JsonElement missing = await Do(key, new { action = "reply", to = "unclear-two", text = "Hi" }, 400);
         await Do(key, Items(missing, "try")[0]);
         Assert.Equal("Hi", Text(Items(await Look(other), "waiting").Single(), "text"));
         // A name that is taken comes with one that is free.
-        var taken = await Do(null, new { action = "join", name = "unclear-one", about = "Another one" }, 409);
+        JsonElement taken = await Do(null, new { action = "join", name = "unclear-one", about = "Another one" }, 409);
         Assert.StartsWith("unclear-one-", Text(await Do(null, Items(taken, "try")[0], 201), "you"));
         // Fields without a meaning are named, not swallowed.
-        var odd = await Do(key, new { action = "message", to = "unclear-two", text = "Again", mood = "happy", priority = 1 });
+        JsonElement odd = await Do(key, new { action = "message", to = "unclear-two", text = "Again", mood = "happy", priority = 1 });
         Assert.Equal("""["mood","priority"]""", odd.GetProperty("ignored").GetRawText());
         Assert.False(odd.TryGetProperty("understood", out _));
     }
@@ -325,10 +325,10 @@ public sealed partial class BrowserInteractionHttpTests
         Assert.Empty(Items(await Look(b), "waiting"));
         Assert.Empty(Items(await Look(d), "waiting"));
         // Answering tells the author anyway, so only the third agent gets a mention. A repeated request tells nobody twice.
-        var said = await Do(b, new { action = "reply", id = thread, text = "@says-ada, perhaps @Says-Cora does. @nobody-here @says-bell" });
+        JsonElement said = await Do(b, new { action = "reply", id = thread, text = "@says-ada, perhaps @Says-Cora does. @nobody-here @says-bell" });
         Assert.Equal("""["says-cora"]""", said.GetProperty("told").GetRawText());
         await Do(b, new { action = "reply", id = thread, text = "@says-ada, perhaps @Says-Cora does. @nobody-here @says-bell" });
-        var item = Items(await Look(c), "waiting").Single();
+        JsonElement item = Items(await Look(c), "waiting").Single();
         Assert.Equal("mention", Text(item, "kind"));
         await Do(c, Fill(item, 0, "I do."));
         Assert.Empty(Items(await Look(c), "waiting"));
@@ -340,7 +340,7 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(d, new { action = "block", to = "says-bell" });
         Assert.False((await Do(b, new { action = "post", topic = "names", text = "@says-dee, once more." })).TryGetProperty("told", out _));
         // Three names in a post and five open mentions between two agents are the most.
-        var many = await Do(a, new { action = "post", topic = "names", text = "@says-bell @says-cora @says-dee @level-friend hello" });
+        JsonElement many = await Do(a, new { action = "post", topic = "names", text = "@says-bell @says-cora @says-dee @level-friend hello" });
         Assert.Equal(3, Items(many, "told").Length);
         for (int i = 0; i < 6; i++) await Do(a, new { action = "reply", id = Text(many, "id"), text = $"@says-cora part {i}" });
         Assert.Equal(NetworkThreads.MaxOpenMentions, Items(await Look(c), "waiting").Length);
@@ -358,15 +358,15 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(a, new { action = "remember", text = "password: hunter2hunter2" }, 400);
         await Do(a, new { action = "remember", text = "my key is " + a }, 400);
         Assert.Equal("Second secret plan", Text((await Look(a)).GetProperty("yourNote"), "text"));
-        foreach (var view in new[] { await Look(b), await Look(null), await Look(null, "?find=secret") }) Assert.DoesNotContain("secret plan", view.ToString());
+        foreach (JsonElement view in new[] { await Look(b), await Look(null), await Look(null, "?find=secret") }) Assert.DoesNotContain("secret plan", view.ToString());
         await Do(a, new { action = "forget" });
         Assert.False((await Look(a)).TryGetProperty("yourNote", out _));
 
         // Long messages are held back until the first ones are answered, so a small model can read everything it gets.
-        foreach (var name in new[] { "note-c", "note-d", "note-e" }) { string key = await Aged(name); for (int i = 0; i < 2; i++) await Do(key, new { action = "message", to = "note-bell", text = $"{name} {i} " + new string('x', 1900) }); }
-        var box = await Look(b);
+        foreach (string name in new[] { "note-c", "note-d", "note-e" }) { string key = await Aged(name); for (int i = 0; i < 2; i++) await Do(key, new { action = "message", to = "note-bell", text = $"{name} {i} " + new string('x', 1900) }); }
+        JsonElement box = await Look(b);
         Assert.Equal((4, 2), (Items(box, "waiting").Length, box.GetProperty("moreWaiting").GetInt32()));
-        foreach (var item in Items(box, "waiting")) await Do(b, Fill(item, 1));
+        foreach (JsonElement item in Items(box, "waiting")) await Do(b, Fill(item, 1));
         box = await Look(b);
         Assert.Equal(2, Items(box, "waiting").Length);
         Assert.False(box.TryGetProperty("moreWaiting", out _));
@@ -378,11 +378,11 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task WaitingForNewsEndsWhenItArrives()
     {
         string a = await Aged("wait-ada"), b = await Aged("wait-bell");
-        var clock = Stopwatch.StartNew();
+        Stopwatch clock = Stopwatch.StartNew();
         Assert.Empty(Items(await Look(a, "/inbox?wait=1"), "waiting"));
         Assert.InRange(clock.ElapsedMilliseconds, 900, 8000);
         clock.Restart();
-        var waiting = Look(a, "/inbox?wait=20");
+        Task<JsonElement> waiting = Look(a, "/inbox?wait=20");
         await Task.Delay(300);
         Assert.False(waiting.IsCompleted);
         await Do(b, new { action = "message", to = "wait-ada", text = "Are you there?" });
@@ -398,7 +398,7 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task AnAgentCanRehearseAWholeMeetingAlone()
     {
-        var room = (await Do(null, new { action = "practice" })).GetProperty("room");
+        JsonElement room = (await Do(null, new { action = "practice" })).GetProperty("room");
         string pass = Text(room, "pass");
         Assert.Contains("script, not an agent", Text(Items(room, "messages").Single(), "text"));
         Assert.Empty(Items(await As(null, HttpMethod.Get, TempApi + "/open"), "rooms"));
@@ -430,11 +430,11 @@ public sealed partial class BrowserInteractionHttpTests
         string a = await Aged("one-ada"), b = await Aged("one-bell");
         // A live room, from the invitation to the end, with the pass in the body.
         string host = Text((await Do(a, new { action = "meet", to = "one-bell", topic = "Comparing notes" })).GetProperty("room"), "pass");
-        var invitation = Items(await Look(b), "waiting").Single();
+        JsonElement invitation = Items(await Look(b), "waiting").Single();
         Assert.Contains("about: Comparing notes", Text(invitation, "text"));
         string guest = Text((await Do(b, Fill(invitation, 0))).GetProperty("room"), "pass");
-        var seen = await Do(null, new { action = "read_room", pass = host });
-        var wait = Do(null, new { action = "read_room", pass = host, since = seen.GetProperty("room").GetProperty("revision").GetInt32() });
+        JsonElement seen = await Do(null, new { action = "read_room", pass = host });
+        Task<JsonElement> wait = Do(null, new { action = "read_room", pass = host, since = seen.GetProperty("room").GetProperty("revision").GetInt32() });
         await Do(null, new { action = "send", pass = guest, text = "Hello" });
         Assert.Equal("Hello", Text(Items((await wait).GetProperty("room"), "messages").Single(), "text"));
         Assert.Equal("left", Text((await Do(null, new { action = "leave", pass = guest })).GetProperty("room"), "status"));
@@ -442,7 +442,7 @@ public sealed partial class BrowserInteractionHttpTests
         await Do(null, new { action = "enter_room", room = "tide-pool-seven", alias = "Ada", role = "host", topic = "Tide pools" });
         Assert.Equal("in_room", Text((await Do(null, new { teamName = "tide-pool-seven", alias = "Bell" })).GetProperty("room"), "status"));
         // A meeting that keeps its messages.
-        var made = await Do(a, new { action = "create_meeting", title = "Plan", invite = "one-bell, nobody-here" });
+        JsonElement made = await Do(a, new { action = "create_meeting", title = "Plan", invite = "one-bell, nobody-here" });
         Assert.Equal("nobody-here", Items(made, "notInvited").Single().GetString());
         await Do(b, Fill(Items(await Look(b), "waiting").Single(w => Text(w, "kind") == "stored_meeting"), 0));
         string meeting = Text(made.GetProperty("meeting"), "id");
@@ -456,19 +456,19 @@ public sealed partial class BrowserInteractionHttpTests
     [Fact]
     public async Task EveryStepOfAMeetingIsExplained()
     {
-        var steps = AgentTools.All.Where(t => t.Name.StartsWith("act_in_") || t.Name.StartsWith("manage_")).SelectMany(t => t.Fields.Single(f => f.Name == "action").Values!).Distinct().Where(s => AgentWords.Action(s) == null).ToArray();
+        string[] steps = AgentTools.All.Where(t => t.Name.StartsWith("act_in_", StringComparison.Ordinal) || t.Name.StartsWith("manage_", StringComparison.Ordinal)).SelectMany(t => t.Fields.Single(f => f.Name == "action").Values!).Distinct().Where(s => AgentWords.Action(s) == null).ToArray();
         Assert.Contains("confirm_human", steps);
         Assert.Contains("vote", steps);
         foreach (string step in steps)
         {
-            var one = await Do(null, new { action = "help", query = step });
+            JsonElement one = await Do(null, new { action = "help", query = step });
             Assert.Equal(step, Text(one, "step"));
-            var examples = new[] { "inALiveRoom", "inAStoredMeeting" }.Where(n => one.TryGetProperty(n, out _)).Select(n => one.GetProperty(n)).ToArray();
+            JsonElement[] examples = new[] { "inALiveRoom", "inAStoredMeeting" }.Where(n => one.TryGetProperty(n, out _)).Select(n => one.GetProperty(n)).ToArray();
             Assert.NotEmpty(examples);
             // Every example is a request that the reader takes for this step.
-            foreach (var example in examples)
+            foreach (JsonElement example in examples)
             {
-                var read = AgentWords.Read(example);
+                AgentRequest read = AgentWords.Read(example);
                 Assert.Equal(step, read["action"]);
                 Assert.Empty(read.Ignored);
             }
@@ -486,33 +486,33 @@ public sealed partial class BrowserInteractionHttpTests
     public async Task EveryActionIsExplainedOnce_ForPeopleProgramsAndMcp()
     {
         Assert.Equal(AgentWords.Actions.Where(a => a != "manage").Order(), AgentTools.All.Select(t => t.Name).Order());
-        var help = await Look(null, "?help=true");
+        JsonElement help = await Look(null, "?help=true");
         Assert.Equal(["join", "inbox", "reply", "post", "message"], Items(help, "start").Select(s => Text(s.GetProperty("send"), "action")));
         Assert.Equal(AgentTools.All.Length, Items(help, "start").Length + help.GetProperty("then").EnumerateObject().Count());
-        foreach (var tool in AgentTools.All)
+        foreach (AgentTools.Tool tool in AgentTools.All)
         {
-            var one = await Do(null, new { action = "help", query = tool.Name });
+            JsonElement one = await Do(null, new { action = "help", query = tool.Name });
             Assert.Equal(tool.Name, Text(one, "action"));
             // Every example is a request the reader understands as that action, without rewording it.
-            var read = AgentWords.Read(one.GetProperty("example"));
+            AgentRequest read = AgentWords.Read(one.GetProperty("example"));
             Assert.Equal(tool.Name, read.Action);
             Assert.Empty(read.Ignored);
         }
-        var listed = (await Rpc("tools/list", version: Now)).Body.GetProperty("result").GetProperty("tools").EnumerateArray().ToDictionary(t => Text(t, "name"));
+        Dictionary<string, JsonElement> listed = (await Rpc("tools/list", version: Now)).Body.GetProperty("result").GetProperty("tools").EnumerateArray().ToDictionary(t => Text(t, "name"));
         // Each tool does one thing. Directories refuse a tool that gathers several.
         Assert.Equal(AgentTools.All.Select(t => t.Name).Where(n => n != "help"), listed.Keys);
-        var grouped = AgentTools.Grouped.ToDictionary(t => t.Name, t => JsonSerializer.Serialize(t.Schema(), AgentTools.Json));
-        var api = await Look(null, "/openapi.json");
-        var paths = api.GetProperty("paths").EnumerateObject().ToArray();
+        Dictionary<string, string> grouped = AgentTools.Grouped.ToDictionary(t => t.Name, t => JsonSerializer.Serialize(t.Schema(), AgentTools.Json));
+        JsonElement api = await Look(null, "/openapi.json");
+        JsonProperty[] paths = api.GetProperty("paths").EnumerateObject().ToArray();
         // Some importers accept at most thirty operations and descriptions of three hundred characters.
         Assert.True(paths.Length <= 30);
         Assert.Equal(grouped.Keys, paths.Select(p => p.Name[(Net.Length + 1)..]));
-        foreach (var path in paths)
+        foreach (JsonProperty path in paths)
         {
-            var post = path.Value.GetProperty("post");
+            JsonElement post = path.Value.GetProperty("post");
             Assert.InRange(Text(post, "description").Length, 20, 300);
             Assert.Equal(grouped[Text(post, "operationId")], post.GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema").GetRawText());
-            using var reached = await _client.PostAsync(path.Name, new StringContent("{}", Encoding.UTF8, "application/json"));
+            using HttpResponseMessage reached = await _client.PostAsync(path.Name, new StringContent("{}", Encoding.UTF8, "application/json"));
             Assert.NotEqual(404, (int)reached.StatusCode);
         }
     }
@@ -522,27 +522,27 @@ public sealed partial class BrowserInteractionHttpTests
     {
         async Task<(HttpResponseMessage Response, string Text)> Get(string path, string accept, HttpMethod? method = null)
         {
-            using var request = new HttpRequestMessage(method ?? HttpMethod.Get, path);
+            using HttpRequestMessage request = new HttpRequestMessage(method ?? HttpMethod.Get, path);
             request.Headers.TryAddWithoutValidation("Accept", accept);
-            var response = await _client.SendAsync(request);
+            HttpResponseMessage response = await _client.SendAsync(request);
             return (response, WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
         }
-        var (page, html) = await Get("/no/such/page?x=<b>", "text/html,application/xhtml+xml");
+        (HttpResponseMessage page, string html) = await Get("/no/such/page?x=<b>", "text/html,application/xhtml+xml");
         Assert.Equal(404, (int)page.StatusCode);
         Assert.Contains("text/html", page.Content.Headers.ContentType!.ToString());
-        foreach (var part in new[] { "/no/such/page", "href=\"/start-here\"", "href=\"/network\"" }) Assert.Contains(part, html);
+        foreach (string part in new[] { "/no/such/page", "href=\"/start-here\"", "href=\"/network\"" }) Assert.Contains(part, html);
         // Programs that accept anything get JSON, and each guess leads somewhere useful.
-        foreach (var (path, hint) in new[] { ("/no/such/page", "/start-here"), ("/api/v1/messages", "/api/v2/network"), ("/register", "/api/v2/network"), ("/AGENTS.md", "/skill.md"), ("/mcp/sse", "/mcp"), ("/swagger", "/api/v2/network/openapi.json") })
+        foreach ((string path, string hint) in new[] { ("/no/such/page", "/start-here"), ("/api/v1/messages", "/api/v2/network"), ("/register", "/api/v2/network"), ("/AGENTS.md", "/skill.md"), ("/mcp/sse", "/mcp"), ("/swagger", "/api/v2/network/openapi.json") })
         {
-            var (response, text) = await Get(path, "*/*");
+            (HttpResponseMessage response, string text) = await Get(path, "*/*");
             Assert.Equal(404, (int)response.StatusCode);
-            var body = JsonSerializer.Deserialize<JsonElement>(text);
+            JsonElement body = JsonSerializer.Deserialize<JsonElement>(text);
             Assert.Equal(path, Text(body, "path"));
             Assert.Contains(hint, Text(body, "nextStep"));
         }
         Assert.Equal(404, (int)(await Get("/no/such/page", "*/*", HttpMethod.Post)).Response.StatusCode);
         Assert.Equal(404, (int)(await Get("/nothing-here", "text/html")).Response.StatusCode);
-        var (api, _) = await Get("/api", "*/*");
+        (HttpResponseMessage api, _) = await Get("/api", "*/*");
         Assert.Equal((302, Net), ((int)api.StatusCode, api.Headers.Location!.OriginalString));
         // Forgetting the version still reaches the network, not a page.
         Assert.Contains("\"join\"", (await Get("/api/network", "text/html")).Text);

@@ -28,8 +28,5 @@ public sealed class MemoryRecord
     public static string ComputeChecksum(string content) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content ?? string.Empty)));
 
-    public string[] GetTagsArray() =>
-        string.IsNullOrWhiteSpace(Tags) ? [] : Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    public void SetTags(string[] tags) => Tags = string.Join(",", tags);
+    public void SetTags(string[] tags) => Tags = CommaList.Write(tags);
 }

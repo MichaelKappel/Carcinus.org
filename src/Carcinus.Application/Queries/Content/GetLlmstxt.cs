@@ -1,9 +1,9 @@
 using Carcinus.Application.DTOs;
-using MediatR;
+using Carcinus.Application.Messaging;
 
 namespace Carcinus.Application.Queries.Content;
 
-public sealed record GetLlmstxtQuery : IRequest<LLMTextResponse>;
+public sealed record GetLlmstxtQuery : IQuery<LLMTextResponse>;
 
 // Keep the first request independent of the database and of publisher-authored content.
 public sealed class GetLlmstxtQueryHandler : IRequestHandler<GetLlmstxtQuery, LLMTextResponse>

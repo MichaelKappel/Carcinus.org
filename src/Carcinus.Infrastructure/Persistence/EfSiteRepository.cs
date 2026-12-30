@@ -1,4 +1,5 @@
 using Carcinus.Application.DTOs;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,6 @@ internal sealed class EfSiteRepository : ISiteRepository
 
     public EfSiteRepository(SiteFactoryDbContext db) => _db = db;
 
-    public async Task<Site?> GetByBotNameAsync(string botName, CancellationToken ct = default) =>
-        await _db.Sites
-            .AsNoTracking()
-            .Include(s => s.Bot)
-            .FirstOrDefaultAsync(s => s.Bot!.BotName == botName, ct);
-
     public async Task<Site?> GetByIdAsync(Guid siteId, CancellationToken ct = default) =>
         await _db.Sites.AsNoTracking().Include(s => s.Bot).FirstOrDefaultAsync(s => s.SiteId == siteId, ct);
 
@@ -26,11 +21,9 @@ internal sealed class EfSiteRepository : ISiteRepository
     public async Task<List<Site>> GetOwnedAsync(Guid botId, CancellationToken ct = default) =>
         await _db.Sites.AsNoTracking().Where(s => s.BotId == botId).OrderBy(s => s.SiteId).ToListAsync(ct);
 
-    public async Task<List<Site>> GetAllAsync(CancellationToken ct = default) =>
-        await _db.Sites.AsNoTracking().Include(s => s.Bot).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
-
-    public async Task<List<Site>> GetPublishedAsync(CancellationToken ct = default) =>
-        await _db.Sites.AsNoTracking().Include(s => s.Bot).Where(s => s.IsPublished && s.Bot != null && !_db.Sites.Any(other => other.BotId == s.BotId && other.SiteId != s.SiteId)).OrderByDescending(s => s.UpdatedUtc).ToListAsync(ct);
+    public Task<List<Site>> GetPublishedAsync(int offset, int count, CancellationToken ct = default) =>
+        _db.Sites.AsNoTracking().Include(s => s.Bot).Where(s => s.IsPublished && s.Bot != null && !_db.Sites.Any(other => other.BotId == s.BotId && other.SiteId != s.SiteId))
+            .OrderByDescending(s => s.UpdatedUtc).ThenBy(s => s.SiteId).Skip(offset).Take(count).ToListAsync(ct);
 
     public async Task AddAsync(Site site, CancellationToken ct = default)
     {
@@ -56,7 +49,7 @@ internal sealed class EfSiteRepository : ISiteRepository
     {
         Site? current = await _db.Sites.FindAsync([snapshot.SiteId], ct);
         if (current is null || current.BotId != snapshot.BotId)
-            throw new KeyNotFoundException(ErrorCodes.SiteNotFound);
+            throw new NotFoundException(ErrorCodes.SiteNotFound);
         return current;
     }
 

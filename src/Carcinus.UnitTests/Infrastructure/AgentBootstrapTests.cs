@@ -14,7 +14,7 @@ public sealed class AgentMemoryServiceTests
         const string html = """
             <script type="application/json" id="carcinus-assistant-profile">{"lastUsedUtc":"2026-12-18T17:52:52.9499696-08:00"}</script>
             """;
-        var instant = _svc.MapFromPublicProfileHtml(html, "example").LastUsedUtc;
+        DateTime? instant = _svc.MapFromPublicProfileHtml(html, "example").LastUsedUtc;
         Assert.Equal(DateTimeKind.Utc, instant!.Value.Kind);
         Assert.Equal("2026-12-19T01:52:52.9499696Z", instant.Value.ToString("O"));
     }

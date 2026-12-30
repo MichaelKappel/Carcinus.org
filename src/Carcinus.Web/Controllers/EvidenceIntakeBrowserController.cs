@@ -1,9 +1,12 @@
+using Carcinus.Endpoints;
 using Carcinus.Application.DTOs;
 using Carcinus.Application.Security;
+using Carcinus.Domain;
 using Carcinus.Domain.Interfaces;
 using Carcinus.Infrastructure.Services;
 using Carcinus.Web.Models;
 using Microsoft.AspNetCore.Mvc;
+using Carcinus.Domain.Entities;
 
 namespace Carcinus.Web.Controllers;
 
@@ -34,23 +37,23 @@ public sealed class EvidenceIntakeBrowserController(IPersonaRepository personas,
         bool writeAttempted = false;
         try
         {
-            var persona = await PersonaAccess.OwnedAsync(personas, bots, tokens, slug, botName, writeToken, ct);
+            Persona? persona = await PersonaAccess.OwnedAsync(personas, bots, tokens, slug, botName, writeToken, ct);
             if (persona is null) return Receipt(404, new { code = "not_found" });
             if (!BrowserFormBoundary.Valid(Request, true, "slug", "botName", "writeToken", "documentId", "title", "sourceType", "content"))
                 return Receipt(400, new { code = "invalid_input" });
-            var text = await BrowserEvidenceInput.ReadAsync(content, evidenceFile, ct);
+            string? text = await BrowserEvidenceInput.ReadAsync(content, evidenceFile, ct);
             if (text is null) return Receipt(400, new { code = "invalid_document_text" });
             // Never use an uploaded filename as a filesystem path or fetch a supplied URL.
-            var request = new IngestDocumentRequest(title, text, sourceType, DocumentId: documentId);
+            IngestDocumentRequest request = new IngestDocumentRequest(title, text, sourceType, DocumentId: documentId);
             if (!KnowledgeIngestionService.ValidDocument(request)) return Receipt(400, new { code = "invalid_document" });
             writeAttempted = true;
-            var result = await ingestion.StoreForPersonaAsync(persona, request, ct);
+            KnowledgeDocumentDto result = await ingestion.StoreForPersonaAsync(persona, request, ct);
             return Receipt(200, new { code = "persisted", document = result, authority = "not_approved_or_published", readback = "/agent-access/evidence", note = "Use the same persona and document UUID with verified owner credentials to retrieve and verify content." });
         }
-        catch (UnauthorizedAccessException) { return Receipt(404, new { code = "not_found" }); }
-        catch (InvalidOperationException e) when (e.Message == "document_conflict") { return Receipt(409, new { code = "document_conflict", documentId }); }
+        catch (UnauthorizedException) { return Receipt(404, new { code = "not_found" }); }
+        catch (ConflictException e) when (e.Message == "document_conflict") { return Receipt(409, new { code = "document_conflict", documentId }); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { return writeAttempted ? Receipt(503, new { code = "persistence_unconfirmed", documentId, note = "Verify the same UUID using the private evidence readback form before retrying. No claim of rollback or success." }) : Receipt(503, new { code = "unavailable", note = "No evidence write attempted." }); }
+        catch (Exception fault) { this.Note(fault); return writeAttempted ? Receipt(503, new { code = "persistence_unconfirmed", documentId, note = "Verify the same UUID using the private evidence readback form before retrying. No claim of rollback or success." }) : Receipt(503, new { code = "unavailable", note = "No evidence write attempted." }); }
     }
 
     private IActionResult Receipt(int status, object data)

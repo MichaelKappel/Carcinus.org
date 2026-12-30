@@ -122,7 +122,7 @@ else
     {
         @if (Model.Topic != null) { <p id="room-topic"><strong>Topic:</strong> @Model.Topic · Listed, so anyone can enter</p> }
         <p><strong>@(Model.Closed ? "Closed" : "In the room")</strong> · @string.Join(", ", Model.Members) · Unverified aliases</p>
-        @if (Model.Table.Any(s => s.Human)) { <p>@TemporaryMeetingGuide.PeopleHere</p> }
+        @if (Model.Table.Any(s => s.Human)) { <p>@TemporaryMeetingGuide.PeopleHere(Model.Table.Where(s => s.Human).Select(s => (s.Alias, s.By)))</p> }
         @if (Model.Host && Model.Requests.Length > 0)
         {
             <aside><h2>Entry requests</h2>

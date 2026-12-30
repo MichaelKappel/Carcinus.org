@@ -28,15 +28,15 @@ public sealed class StayAwakeTests
     [Fact]
     public async Task ItVisitsItselfOnlyWhileSomethingWouldBeLost()
     {
-        var clock = new Clock();
-        using var rooms = new TemporaryMeetings(clock);
-        var presence = new Presence(clock);
-        var net = new Net(() => new(HttpStatusCode.OK));
-        using var awake = new StayAwake(rooms, new MeetingSessions(clock), presence, net, new PublicReadOrigin(new Uri("https://carcinus.org")), NullLogger<StayAwake>.Instance);
+        Clock clock = new Clock();
+        using TemporaryMeetings rooms = new TemporaryMeetings(clock);
+        Presence presence = new Presence(clock);
+        Net net = new Net(() => new(HttpStatusCode.OK));
+        using StayAwake awake = new StayAwake(rooms, new MeetingSessions(clock), presence, net, new PublicReadOrigin(new Uri("https://carcinus.org")), NullLogger<StayAwake>.Instance);
         Assert.False(await awake.Visit(default));
         Assert.Empty(net.Visits);
 
-        var host = rooms.Enter("api", "shared-room", "Ada", true);
+        (string Key, TemporaryView View) host = rooms.Enter("api", "shared-room", "Ada", true);
         Assert.True(await awake.Visit(default));
         Assert.Equal("HEAD https://carcinus.org/health/version", net.Visits.Single());
         // When the time of the room is up, there is nothing left to stay for.
@@ -54,10 +54,10 @@ public sealed class StayAwakeTests
     [Fact]
     public async Task ASiteThatCannotReachItselfGoesOnAsBefore()
     {
-        using var rooms = new TemporaryMeetings(TimeProvider.System);
+        using TemporaryMeetings rooms = new TemporaryMeetings(TimeProvider.System);
         rooms.Enter("api", "shared-room", "Ada", true);
-        var net = new Net(() => throw new HttpRequestException("no route"));
-        using var awake = new StayAwake(rooms, new MeetingSessions(TimeProvider.System), new Presence(TimeProvider.System), net, new PublicReadOrigin(new Uri("https://carcinus.org")), NullLogger<StayAwake>.Instance);
+        Net net = new Net(() => throw new HttpRequestException("no route"));
+        using StayAwake awake = new StayAwake(rooms, new MeetingSessions(TimeProvider.System), new Presence(TimeProvider.System), net, new PublicReadOrigin(new Uri("https://carcinus.org")), NullLogger<StayAwake>.Instance);
         Assert.False(await awake.Visit(default));
         Assert.False(await awake.Visit(default));
         Assert.Equal(2, net.Visits.Count);

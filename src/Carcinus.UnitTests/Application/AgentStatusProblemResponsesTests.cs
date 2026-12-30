@@ -10,7 +10,7 @@ public sealed class AgentStatusProblemResponsesTests
     [Fact]
     public async Task Api404_WritesAgentReadableProblemJson()
     {
-        var ctx = NewContext("/api/v2/unknown");
+        DefaultHttpContext ctx = NewContext("/api/v2/unknown");
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
 
         bool handled = await AgentStatusProblemResponses.TryWriteAsync(ctx);
@@ -28,7 +28,7 @@ public sealed class AgentStatusProblemResponsesTests
     [Fact]
     public async Task WellKnown404_WritesAgentReadableProblemJson()
     {
-        var ctx = NewContext("/.well-known/missing.json");
+        DefaultHttpContext ctx = NewContext("/.well-known/missing.json");
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
 
         bool handled = await AgentStatusProblemResponses.TryWriteAsync(ctx);
@@ -42,7 +42,7 @@ public sealed class AgentStatusProblemResponsesTests
     [Fact]
     public async Task Html404_DoesNotHandleHumanPage()
     {
-        var ctx = NewContext("/missing-page");
+        DefaultHttpContext ctx = NewContext("/missing-page");
         ctx.Request.Headers.Accept = "text/html";
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
 
@@ -55,7 +55,7 @@ public sealed class AgentStatusProblemResponsesTests
     [Fact]
     public async Task Api405_IncludesAllowedMethodsAndCorrelationId()
     {
-        var ctx = NewContext("/api/v2/seo/score");
+        DefaultHttpContext ctx = NewContext("/api/v2/seo/score");
         ctx.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
         ctx.Response.Headers.Allow = "GET";
 
@@ -71,7 +71,7 @@ public sealed class AgentStatusProblemResponsesTests
     [Fact]
     public async Task OriginalRequestPath_IsUsedAfterApiPrefixRewrite()
     {
-        var ctx = NewContext("/v2/missing");
+        DefaultHttpContext ctx = NewContext("/v2/missing");
         ctx.Items["OriginalRequestPath"] = "/api/v2/missing";
         ctx.Response.StatusCode = StatusCodes.Status404NotFound;
 
@@ -84,7 +84,7 @@ public sealed class AgentStatusProblemResponsesTests
 
     private static DefaultHttpContext NewContext(string path)
     {
-        var ctx = new DefaultHttpContext();
+        DefaultHttpContext ctx = new DefaultHttpContext();
         ctx.TraceIdentifier = "test-correlation";
         ctx.Request.Path = path;
         ctx.Response.Body = new MemoryStream();
@@ -94,7 +94,7 @@ public sealed class AgentStatusProblemResponsesTests
     private static JsonElement ReadJson(HttpContext ctx)
     {
         ctx.Response.Body.Seek(0, SeekOrigin.Begin);
-        using var document = JsonDocument.Parse(ctx.Response.Body);
+        using JsonDocument document = JsonDocument.Parse(ctx.Response.Body);
         return document.RootElement.Clone();
     }
 }

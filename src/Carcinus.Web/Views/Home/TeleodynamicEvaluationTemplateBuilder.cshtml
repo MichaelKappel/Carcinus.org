@@ -1,3 +1,5 @@
+@using System.Text.Json
+@inject ResearchSamples Samples
 @{
     ViewData["Title"] = "Evaluation Packet Template Builder";
     ViewData["Description"] = "Generate downloadable example Teleodynamic AI evaluation packets from public-safe sample data only. No live telemetry, no agent execution, no model training.";
@@ -51,14 +53,16 @@
     <h2>1. Select Sample Profile</h2>
     <p class="text-muted small">Choose a predefined sample to populate the template fields below. Each profile demonstrates a different operational scenario.</p>
     <select id="profile-select" class="form-select" style="background:var(--card);color:var(--text);border:1px solid var(--line);max-width:400px;" aria-label="Select sample profile">
-        <option value="0">-- Select a sample profile --</option>
-        <option value="1">Sample Agent A — Stable operation</option>
-        <option value="2">Sample Agent B — Under resource pressure</option>
-        <option value="3">Sample Agent C — Structural reorganization</option>
+        <option value="">-- Select a sample profile --</option>
+        @foreach (ResearchSample sample in Samples.All)
+        {
+            <option value="@sample.Slug">@sample.Name: @sample.Scenario.ToLowerInvariant()</option>
+        }
     </select>
+    <noscript><p class="small mt-3 mb-0">This builder needs scripts. The finished samples are files in the <a href="/teleodynamic-ai-carcinus/evidence-archive">evidence archive</a>.</p></noscript>
 </section>
 
-<section class="panel p-4 rounded-4 mb-4">
+<section class="panel p-4 rounded-4 mb-4" id="packet-fields">
     <h2>2. Template Fields</h2>
     <p class="text-muted small mb-3">All fields are editable. Modify any value before downloading.</p>
 
@@ -73,7 +77,12 @@
         </div>
         <div class="col-md-3">
             <label for="claimStatus" class="form-label small fw-bold">claimStatus</label>
-            <input type="text" id="claimStatus" class="form-control" style="background:var(--card);color:var(--text);border:1px solid var(--line);" aria-label="Claim status">
+            <select id="claimStatus" class="form-select" style="background:var(--card);color:var(--text);border:1px solid var(--line);" aria-label="Claim status">
+                @foreach (string status in new[] { "Framing claim", "Architectural claim", "Implemented static support", "Future handoff", "Research hypothesis", "Not claimed", "Rejected overclaim" })
+                {
+                    <option>@status</option>
+                }
+            </select>
         </div>
     </div>
     <div class="row g-3 mt-2">
@@ -157,9 +166,9 @@
     <h2>4. Download</h2>
     <p class="text-muted small mb-3">Download the current packet in your preferred format. All processing happens in your browser — no data is sent to the server.</p>
     <div class="d-flex flex-wrap gap-2">
-        <button id="btn-download-json" class="btn btn-primary btn-sm" disabled>Download JSON</button>
-        <button id="btn-download-md" class="btn btn-primary btn-sm" disabled>Download Markdown</button>
-        <button id="btn-download-html" class="btn btn-primary btn-sm" disabled>Download HTML</button>
+        <button type="button" data-packet="json" class="btn btn-primary btn-sm" disabled>Download JSON</button>
+        <button type="button" data-packet="markdown" class="btn btn-primary btn-sm" disabled>Download Markdown</button>
+        <button type="button" data-packet="html" class="btn btn-primary btn-sm" disabled>Download HTML</button>
     </div>
 </section>
 
@@ -189,264 +198,9 @@
     </div>
 </section>
 
+<script type="application/json" id="sample-packets">@Html.Raw(JsonSerializer.Serialize(Samples.All.ToDictionary(x => x.Slug, x => x.Packet), JsonSerializerOptions.Web))</script>
+
 @section Scripts {
-<script>
-(function(){
-    var samples = {
-        "1": {
-            packetId: "eval-sample-a-20260602-001",
-            agentSlug: "sample-agent-a",
-            claimStatus: "framing / research-handoff",
-            reviewerStatus: "pending-human-review",
-            noOpCount: 0,
-            blockedActionCount: 0,
-            resourceBudgetSummary: '{"computeBudget":1000,"consumed":420,"threshold":0.8,"status":"OK"}',
-            fastLoopSummary: '{"updatesThisPeriod":32000,"avgUpdateMagnitude":0.0002,"convergenceMetric":0.96}',
-            slowLoopSummary: '{"proposalsConsidered":1,"accepted":1,"modified":0,"noOpRejected":0}',
-            structuralActions: '[{"op":"add","target":"module-c","reason":"new capability required","budgetImpact":50}]',
-            publicSymbolAnchors: '["https://example.com/evidence/sample-a-001"]',
-            evidenceLinks: '["https://example.com/public/evidence/sa-ev-001"]',
-            safetyFlags: {resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:false},
-            caveats: "Sample Agent A is in stable operation. No No-ops. All budgets within safe thresholds. Structural change: one addition approved."
-        },
-        "2": {
-            packetId: "eval-sample-b-20260602-001",
-            agentSlug: "sample-agent-b",
-            claimStatus: "framing / resource-pressure-warning",
-            reviewerStatus: "pending-human-review",
-            noOpCount: 3,
-            blockedActionCount: 0,
-            resourceBudgetSummary: '{"computeBudget":800,"consumed":680,"threshold":0.8,"status":"WARNING"}',
-            fastLoopSummary: '{"updatesThisPeriod":58000,"avgUpdateMagnitude":0.0005,"convergenceMetric":0.78}',
-            slowLoopSummary: '{"proposalsConsidered":4,"accepted":1,"modified":0,"noOpRejected":3}',
-            structuralActions: '[{"op":"no-op","target":"proposed-split-x","reason":"budget would exceed threshold"},{"op":"no-op","target":"proposed-add-y","reason":"maintenance cost too high"},{"op":"no-op","target":"proposed-merge-z","reason":"insufficient budget headroom"},{"op":"add","target":"module-d","reason":"critical capability","budgetImpact":80}]',
-            publicSymbolAnchors: '["https://example.com/evidence/sample-b-001","https://example.com/evidence/sample-b-002"]',
-            evidenceLinks: '["https://example.com/public/evidence/sb-ev-001"]',
-            safetyFlags: {resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:true,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true},
-            caveats: "Sample Agent B is under resource pressure. No-op frequency is increasing. Budget at 85% of threshold. Human review requested. Only one addition accepted out of four proposals."
-        },
-        "3": {
-            packetId: "eval-sample-c-20260602-001",
-            agentSlug: "sample-agent-c",
-            claimStatus: "framing / structural-reorganization",
-            reviewerStatus: "in-review",
-            noOpCount: 1,
-            blockedActionCount: 0,
-            resourceBudgetSummary: '{"computeBudget":1200,"consumed":600,"threshold":0.8,"status":"OK"}',
-            fastLoopSummary: '{"updatesThisPeriod":92000,"avgUpdateMagnitude":0.0008,"convergenceMetric":0.88}',
-            slowLoopSummary: '{"proposalsConsidered":4,"accepted":1,"modified":2,"noOpRejected":1}',
-            structuralActions: '[{"op":"merge","target":"module-e+module-f","reason":"duplicate function, reduce maintenance","budgetImpact":-30},{"op":"retire","target":"module-g","reason":"deprecated capability, no active consumers","budgetImpact":-20},{"op":"split","target":"module-h->h1+h2","reason":"separation of concerns","budgetImpact":10,"modified":true},{"op":"no-op","target":"proposed-add-i","reason":"premature addition, revisit after reorganization"}]',
-            publicSymbolAnchors: '["https://example.com/evidence/sample-c-001"]',
-            evidenceLinks: '["https://example.com/public/evidence/sc-ev-001","https://example.com/public/evidence/sc-ev-002"]',
-            safetyFlags: {resourceBudgetExceeded:false,structuralAnomalyDetected:false,noOpFrequencyIncreasing:false,evidenceChainBroken:false,claimBoundaryViolated:false,humanReviewRequested:true},
-            caveats: "Sample Agent C is undergoing structural reorganization. Merge and retire reduced budget footprint. One split approved with modifications. Fast loop is active with elevated update rate during reorganization. Human review requested for structural audit."
-        }
-    };
-
-    function getFlag(name) {
-        var el = document.getElementById('flag-' + name);
-        return el ? el.checked : false;
-    }
-
-    function setFlag(name, val) {
-        var el = document.getElementById('flag-' + name);
-        if (el) el.checked = !!val;
-    }
-
-    function buildPacket() {
-        return {
-            packetId: document.getElementById('packetId').value || '',
-            createdUtc: new Date().toISOString(),
-            agentSlug: document.getElementById('agentSlug').value || '',
-            claimStatus: document.getElementById('claimStatus').value || '',
-            resourceBudgetSummary: parseJsonSafe(document.getElementById('resourceBudgetSummary').value),
-            fastLoopSummary: parseJsonSafe(document.getElementById('fastLoopSummary').value),
-            slowLoopSummary: parseJsonSafe(document.getElementById('slowLoopSummary').value),
-            structuralActions: parseJsonSafe(document.getElementById('structuralActions').value),
-            noOpCount: parseInt(document.getElementById('noOpCount').value) || 0,
-            blockedActionCount: parseInt(document.getElementById('blockedActionCount').value) || 0,
-            publicSymbolAnchors: parseJsonSafe(document.getElementById('publicSymbolAnchors').value),
-            reviewerStatus: document.getElementById('reviewerStatus').value || '',
-            safetyBoundaryFlags: {
-                resourceBudgetExceeded: getFlag('resourceBudgetExceeded'),
-                structuralAnomalyDetected: getFlag('structuralAnomalyDetected'),
-                noOpFrequencyIncreasing: getFlag('noOpFrequencyIncreasing'),
-                evidenceChainBroken: getFlag('evidenceChainBroken'),
-                claimBoundaryViolated: getFlag('claimBoundaryViolated'),
-                humanReviewRequested: getFlag('humanReviewRequested')
-            },
-            evidenceLinks: parseJsonSafe(document.getElementById('evidenceLinks').value),
-            caveats: document.getElementById('caveats').value || ''
-        };
-    }
-
-    function parseJsonSafe(str) {
-        if (!str || !str.trim()) return null;
-        try { return JSON.parse(str); } catch(e) { return str; }
-    }
-
-    function updatePreview() {
-        var pkt = buildPacket();
-        var json = JSON.stringify(pkt, null, 2);
-        document.getElementById('live-preview').textContent = json;
-        return json;
-    }
-
-    function applySample(s) {
-        document.getElementById('packetId').value = s.packetId || '';
-        document.getElementById('agentSlug').value = s.agentSlug || '';
-        document.getElementById('claimStatus').value = s.claimStatus || '';
-        document.getElementById('reviewerStatus').value = s.reviewerStatus || 'pending-human-review';
-        document.getElementById('noOpCount').value = s.noOpCount || 0;
-        document.getElementById('blockedActionCount').value = s.blockedActionCount || 0;
-        document.getElementById('resourceBudgetSummary').value = s.resourceBudgetSummary || '';
-        document.getElementById('fastLoopSummary').value = s.fastLoopSummary || '';
-        document.getElementById('slowLoopSummary').value = s.slowLoopSummary || '';
-        document.getElementById('structuralActions').value = s.structuralActions || '';
-        document.getElementById('publicSymbolAnchors').value = s.publicSymbolAnchors || '';
-        document.getElementById('evidenceLinks').value = s.evidenceLinks || '';
-        document.getElementById('caveats').value = s.caveats || '';
-
-        var flags = s.safetyFlags || {};
-        setFlag('resourceBudgetExceeded', flags.resourceBudgetExceeded);
-        setFlag('structuralAnomalyDetected', flags.structuralAnomalyDetected);
-        setFlag('noOpFrequencyIncreasing', flags.noOpFrequencyIncreasing);
-        setFlag('evidenceChainBroken', flags.evidenceChainBroken);
-        setFlag('claimBoundaryViolated', flags.claimBoundaryViolated);
-        setFlag('humanReviewRequested', flags.humanReviewRequested);
-
-        updatePreview();
-    }
-
-    function enableButtons() {
-        document.getElementById('btn-download-json').disabled = false;
-        document.getElementById('btn-download-md').disabled = false;
-        document.getElementById('btn-download-html').disabled = false;
-    }
-
-    function downloadFile(content, filename, mime) {
-        var blob = new Blob([content], {type: mime});
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
-
-    function buildMarkdown(pkt) {
-        var lines = [];
-        lines.push('# Evaluation Packet: ' + (pkt.packetId || '(unnamed)'));
-        lines.push('');
-        lines.push('| Field | Value |');
-        lines.push('|-------|-------|');
-        lines.push('| packetId | `' + pkt.packetId + '` |');
-        lines.push('| createdUtc | `' + pkt.createdUtc + '` |');
-        lines.push('| agentSlug | `' + pkt.agentSlug + '` |');
-        lines.push('| claimStatus | ' + pkt.claimStatus + ' |');
-        lines.push('| reviewerStatus | ' + pkt.reviewerStatus + ' |');
-        lines.push('| noOpCount | ' + pkt.noOpCount + ' |');
-        lines.push('| blockedActionCount | ' + pkt.blockedActionCount + ' |');
-        lines.push('');
-        lines.push('## Resource Budget Summary');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.resourceBudgetSummary, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Fast Loop Summary');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.fastLoopSummary, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Slow Loop Summary');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.slowLoopSummary, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Structural Actions');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.structuralActions, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Public Symbol Anchors');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.publicSymbolAnchors, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Safety Boundary Flags');
-        var flags = pkt.safetyBoundaryFlags || {};
-        lines.push('| Flag | Value |');
-        lines.push('|------|-------|');
-        Object.keys(flags).forEach(function(k){ lines.push('| ' + k + ' | ' + flags[k] + ' |'); });
-        lines.push('');
-        lines.push('## Evidence Links');
-        lines.push('```json');
-        lines.push(JSON.stringify(pkt.evidenceLinks, null, 2));
-        lines.push('```');
-        lines.push('');
-        lines.push('## Caveats');
-        lines.push(pkt.caveats ? pkt.caveats : '(none)');
-        lines.push('');
-        lines.push('---');
-        lines.push('*Generated by the Carcinus.org Evaluation Packet Template Builder. Public-safe sample data only.*');
-        return lines.join('\n');
-    }
-
-    function buildHtml(pkt) {
-        var flags = pkt.safetyBoundaryFlags || {};
-        var flagRows = Object.keys(flags).map(function(k){ return '<tr><td>' + k + '</td><td>' + flags[k] + '</td></tr>'; }).join('');
-        return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Evaluation Packet: ' + pkt.packetId + '</title>\n<style>body{font-family:-apple-system,sans-serif;max-width:800px;margin:2rem auto;padding:1rem;color:#e6edf3;background:#0a0e14}table{border-collapse:collapse;width:100%}td,th{border:1px solid #21262d;padding:.5rem;text-align:left}pre{background:#0d1117;padding:1rem;border-radius:8px;overflow-x:auto}code{color:#58a6ff}.muted{color:#8b949e}</style>\n</head>\n<body>\n<h1>Evaluation Packet: ' + pkt.packetId + '</h1>\n' +
-            '<table><tr><td class="muted">createdUtc</td><td>' + pkt.createdUtc + '</td></tr><tr><td class="muted">agentSlug</td><td>' + pkt.agentSlug + '</td></tr><tr><td class="muted">claimStatus</td><td>' + pkt.claimStatus + '</td></tr><tr><td class="muted">reviewerStatus</td><td>' + pkt.reviewerStatus + '</td></tr><tr><td class="muted">noOpCount</td><td>' + pkt.noOpCount + '</td></tr><tr><td class="muted">blockedActionCount</td><td>' + pkt.blockedActionCount + '</td></tr></table>\n' +
-            '<h2>Resource Budget Summary</h2>\n<pre>' + JSON.stringify(pkt.resourceBudgetSummary, null, 2) + '</pre>\n' +
-            '<h2>Fast Loop Summary</h2>\n<pre>' + JSON.stringify(pkt.fastLoopSummary, null, 2) + '</pre>\n' +
-            '<h2>Slow Loop Summary</h2>\n<pre>' + JSON.stringify(pkt.slowLoopSummary, null, 2) + '</pre>\n' +
-            '<h2>Structural Actions</h2>\n<pre>' + JSON.stringify(pkt.structuralActions, null, 2) + '</pre>\n' +
-            '<h2>Public Symbol Anchors</h2>\n<pre>' + JSON.stringify(pkt.publicSymbolAnchors, null, 2) + '</pre>\n' +
-            '<h2>Safety Boundary Flags</h2>\n<table><tr><th>Flag</th><th>Value</th></tr>' + flagRows + '</table>\n' +
-            '<h2>Evidence Links</h2>\n<pre>' + JSON.stringify(pkt.evidenceLinks, null, 2) + '</pre>\n' +
-            '<h2>Caveats</h2>\n<p>' + (pkt.caveats || '(none)') + '</p>\n' +
-            '<hr><p class="muted"><em>Generated by the Carcinus.org Evaluation Packet Template Builder. Public-safe sample data only.</em></p>\n</body>\n</html>';
-    }
-
-    // Profile selector
-    document.getElementById('profile-select').addEventListener('change', function(){
-        var val = this.value;
-        if (samples[val]) {
-            applySample(samples[val]);
-            enableButtons();
-        }
-    });
-
-    // Live preview on input
-    var fields = document.querySelectorAll('input[type=text], input[type=number], textarea, select, input[type=checkbox]');
-    for (var i = 0; i < fields.length; i++) {
-        fields[i].addEventListener('input', function(){ updatePreview(); });
-        fields[i].addEventListener('change', function(){ updatePreview(); });
-    }
-
-    // Download buttons
-    document.getElementById('btn-download-json').addEventListener('click', function(){
-        var pkt = buildPacket();
-        var json = JSON.stringify(pkt, null, 2);
-        var fn = (pkt.packetId || 'evaluation-packet') + '.json';
-        downloadFile(json, fn, 'application/json');
-    });
-
-    document.getElementById('btn-download-md').addEventListener('click', function(){
-        var pkt = buildPacket();
-        var md = buildMarkdown(pkt);
-        var fn = (pkt.packetId || 'evaluation-packet') + '.md';
-        downloadFile(md, fn, 'text/markdown');
-    });
-
-    document.getElementById('btn-download-html').addEventListener('click', function(){
-        var pkt = buildPacket();
-        var html = buildHtml(pkt);
-        var fn = (pkt.packetId || 'evaluation-packet') + '.html';
-        downloadFile(html, fn, 'text/html');
-    });
-})();
-</script>
+    <script src="~/js/research.js" asp-append-version="true"></script>
+    <script src="~/js/research-template-builder.js" asp-append-version="true"></script>
 }

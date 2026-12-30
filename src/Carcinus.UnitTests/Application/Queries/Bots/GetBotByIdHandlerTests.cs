@@ -1,5 +1,6 @@
 using Carcinus.Application.DTOs;
 using Carcinus.Application.Queries.Bots;
+using Carcinus.Domain;
 using Carcinus.Domain.Entities;
 using Carcinus.Domain.Interfaces;
 using FluentAssertions;
@@ -17,10 +18,10 @@ public sealed class GetBotByIdHandlerTests
     [Fact]
     public async Task Handle_WhenBotExists_ShouldReturnBotDto()
     {
-        var botId = Guid.NewGuid();
-        var createdUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        var updatedUtc = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
-        var bot = new Bot
+        Guid botId = Guid.NewGuid();
+        DateTime createdUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime updatedUtc = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        Bot bot = new Bot
         {
             BotId = botId,
             BotName = "test-bot",
@@ -28,11 +29,11 @@ public sealed class GetBotByIdHandlerTests
             CreatedUtc = createdUtc,
             UpdatedUtc = updatedUtc
         };
-        var query = new GetBotByIdQuery { BotId = botId };
+        GetBotByIdQuery query = new GetBotByIdQuery { BotId = botId };
         _botRepo.GetByIdAsync(botId, Arg.Any<CancellationToken>()).Returns(bot);
 
-        var sut = CreateSut();
-        var result = await sut.Handle(query, CancellationToken.None);
+        GetBotByIdQueryHandler sut = CreateSut();
+        BotDto result = await sut.Handle(query, CancellationToken.None);
 
         result.Should().NotBeNull();
         result.BotId.Should().Be(botId);
@@ -45,15 +46,15 @@ public sealed class GetBotByIdHandlerTests
     [Fact]
     public async Task Handle_WhenBotNotFound_ShouldThrowKeyNotFoundException()
     {
-        var botId = Guid.NewGuid();
-        var query = new GetBotByIdQuery { BotId = botId };
+        Guid botId = Guid.NewGuid();
+        GetBotByIdQuery query = new GetBotByIdQuery { BotId = botId };
         _botRepo.GetByIdAsync(botId, Arg.Any<CancellationToken>())
             .Returns((Bot?)null);
 
-        var sut = CreateSut();
-        var act = () => sut.Handle(query, CancellationToken.None);
+        GetBotByIdQueryHandler sut = CreateSut();
+        Func<Task<BotDto>> act = () => sut.Handle(query, CancellationToken.None);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>()
+        await act.Should().ThrowAsync<NotFoundException>()
             .WithMessage(ErrorCodes.BotNotFound);
     }
 }
