@@ -4,7 +4,7 @@
   "workspace": "carcinus.org",
   "generated": "2026-12-29",
   "package": "carcinus-ai-memory",
-  "version": "1.16.1",
+  "version": "1.16.2",
   "description": "Current typed memory and purpose-bound evidence; .uai/progress.uai owns dated results.",
   "memoryLayout": {
     "active": ".uai/",

@@ -22,11 +22,11 @@ Tests that read the live site run only with `CARCINUS_LIVE_READ_TESTS=1`. Tests 
 
 | What | How | State |
 |---|---|---|
-| Files that no compiler reads | `node tests/run-source-checks.js` | 14 of 14 passed on 1.16.1 |
+| Files that no compiler reads | `node tests/run-source-checks.js` | 14 of 14 passed on 1.16.2 |
 | Build | .NET SDK 10.0.116 on Linux | 0 errors, 0 warnings |
 | Unit and whole-site tests | Test Explorer or `dotnet test` | 1,027 and 14 passed, 3 for SQL Server skipped |
 | MCP | Official conformance suite and clients | Same results as before in both protocol versions |
 | App sign-in | Official authorization suite, official clients | Passed on the live 1.11.1, see the [results](../reports/live-check-2026-12-27.md). claude.ai and ChatGPT are open |
-| Plugin | `claude plugin validate --strict` | 3.4.0 passed. Installed from the public repository at 3.0.1 |
+| Plugin | `claude plugin validate --strict` | 3.4.1 passed. Installed from the public repository at 3.0.1 |
 | Independent agents | Prompts of `docs/agent-test-script.md` | Last on 1.12.x, see the [results](../reports/every-ability-level-2026-12-27.md) |
 | SQL Server itself, mail for lost keys, a real person in a meeting | Only on the host, with the owner | Open |

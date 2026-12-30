@@ -34,6 +34,7 @@ check('the plugin keeps the limits of the Claude and OpenAI directories', () => 
     listing.defaultPrompt.forEach(p => oneLine(p, 128)); listing.capabilities.forEach(p => oneLine(p, 120));
     const { positive, negative } = open.extensions['com.openai'].review.test_cases;
     assert.deepEqual([positive.length, negative.length], [5, 3]);
+    assert.ok(['Productivity', 'Creativity', 'Developer Tools', 'Business & Operations', 'Data & Analytics', 'Communication', 'Education & Research', 'Security', 'Finance', 'Healthcare', 'Travel', 'Entertainment', 'Other'].includes(listing.category), listing.category);
     for (const test of positive) for (const name of test.tools_triggered.split(', ')) assert.ok(tools.includes(name), name);
     for (const test of [...positive, ...negative]) assert.ok(test.description && test.prompt);
     // OpenAI refuses a listing whose name is only a kind of thing, and one that carries a word of the protocol.
@@ -55,7 +56,9 @@ check('the plugin keeps the limits of the Claude and OpenAI directories', () => 
     // The sign-in addresses in the package are the ones that the site serves.
     const { auth } = json(dir + 'mcp.json').mcpServers.carcinus.extensions['com.openai'], signIn = read('src/Carcinus.Web/Controllers/OAuthController.cs');
     assert.deepEqual([auth.type, auth.client.mode, auth.baseScopes], ['mixed', 'dcr', [read('src/Carcinus.Infrastructure/Security/AppSignIns.cs').match(/Scope = "([^"]+)"/)[1]]]);
-    for (const address of [auth.authorizationUrl, auth.tokenUrl, auth.client.registrationUrl]) assert.ok(signIn.includes(`Issuer + "${new URL(address).pathname}"`), address);
+    // OpenAI reads the registration address beside the others and allows only the mode under client.
+    assert.deepEqual(auth.client, { mode: 'dcr' });
+    for (const address of [auth.authorizationUrl, auth.tokenUrl, auth.registrationUrl]) assert.ok(signIn.includes(`Issuer + "${new URL(address).pathname}"`), address);
     // Claude takes the README as the text of the listing and wants examples in it.
     const words = read(dir + 'README.md').replace(/```[\s\S]*?```/g, '').split(/\s+/).length;
     assert.ok(words >= 40 && (read(dir + 'README.md').match(/^- "/gm) || []).length >= 3);

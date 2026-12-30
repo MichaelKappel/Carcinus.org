@@ -193,3 +193,7 @@ These counts came from a partial copy with an in-memory database. It did not bui
 - Search, site map, steps, milestones, reports and comparison are written by the server (RP-85). The samples stand in three files that keep the published schema.
 - Corrected: titles and links of the research index, invented checksums, wrong counts of claims, and unknown names that showed another agent.
 - Full build: 0 errors, 0 warnings. 1,027 unit and 14 tests of the second host passed, 3 SQL Server tests skipped, 14 of 14 source checks passed. No schema change, no new package, plugin still 3.4.0. Not deployed. Details: reports/research-pages-2026-12-29.md.
+
+1.16.2 — 2026-12-30. The plugin fits the ChatGPT portal
+- The owner asked to publish the ChatGPT plugin. A second reading of OpenAI's rules found one mistake: registrationUrl belongs under auth, not under auth.client. The category Communication exists now. Plugin 3.4.1. A test keeps both.
+- Only the package, its check and records changed, no program. Not submitted yet. Way: docs/directory-submission.md.

@@ -1,5 +1,11 @@
 # Carcinus.org Changelog
 
+## v1.16.2 — The plugin fits the ChatGPT portal
+
+- Put the registration address of the sign-in where OpenAI reads it, directly under `auth`. The portal would not have found it.
+- List the plugin under Communication, a category that OpenAI offers now.
+- Raise the plugin to 3.4.1. Nothing changes for agents that use it.
+
 ## v1.16.1 — Research pages for every reader
 
 - Write the search, the site map, the steps, the milestones, the reports and their comparison into the page itself. An agent that cannot run scripts sees them all. The search and the site map know all 35 pages, up from 25 and 26.

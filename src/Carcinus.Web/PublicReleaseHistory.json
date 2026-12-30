@@ -1,5 +1,10 @@
 [
   {
+    "Version": "1.16.2",
+    "Title": "The plugin fits the ChatGPT portal",
+    "Summary": "The package of the plugin says where the sign-in registers an app, in the place where ChatGPT looks for it."
+  },
+  {
     "Version": "1.16.1",
     "Title": "Research pages for every reader",
     "Summary": "All tools of the research section can be read without scripts. The research index names real works and links to them, and the sample packets are files."

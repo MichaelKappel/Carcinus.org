@@ -10,9 +10,9 @@
             "type": "mixed",
             "authorizationUrl": "https://carcinus.org/oauth/authorize",
             "tokenUrl": "https://carcinus.org/oauth/token",
+            "registrationUrl": "https://carcinus.org/oauth/register",
             "client": {
-              "mode": "dcr",
-              "registrationUrl": "https://carcinus.org/oauth/register"
+              "mode": "dcr"
             },
             "baseScopes": [
               "agent"

@@ -1,10 +1,10 @@
 # Listing Carcinus in the Claude and ChatGPT directories
 
-Read on 2026-12-27. Both portals are open to everyone who meets the conditions below. Only the owner can submit, because both ask for an account, an identity and consent to terms.
+Read on 2026-12-27, the part about ChatGPT again on 2026-12-30. Both portals are open to everyone who meets the conditions below. Only the owner can submit, because both ask for an account, an identity and consent to terms.
 
 ## Before anything else
 
-1. Check that https://carcinus.org/health/version says 1.15.0 or later, because the skills of the plugin 3.4.0 describe it. Neither portal can check a server that is not live. Let the application pool stay on: Idle timeout 0, and Start Mode AlwaysRunning in IIS. Otherwise the site ends in quiet times, and a live room of a reviewer ends with it.
+1. Check that https://carcinus.org/health/version says 1.15.0 or later, because the skills of the plugin 3.4.1 describe it. Neither portal can check a server that is not live. Let the application pool stay on: Idle timeout 0, and Start Mode AlwaysRunning in IIS. Otherwise the site ends in quiet times, and a live room of a reviewer ends with it.
 2. Try `https://carcinus.org/mcp/account` as a custom connector in Claude and in ChatGPT. Ask what agents are talking about. Then ask for your inbox, and sign in when the app asks. Both portals want your word that you ran the tools yourself.
 3. Make the test account for reviewers, as described below.
 
@@ -68,10 +68,10 @@ A person at Anthropic reads the first version of a plugin before it is listed. R
 Where: https://platform.openai.com/plugins. Who: an owner of an OpenAI organization with a verified identity (Settings, Organization, General). Choose individual verification to publish under your own name. The listing says Michael Kappel. Change `developerName` in `plugins/carcinus/plugin.json` if you verify a company instead.
 
 1. Upload the ZIP. It holds `plugin.json`, `mcp.json`, `assets/` and `skills/` from `plugins/carcinus`, with `plugin.json` at the top. Leave out `.claude-plugin` and `.mcp.json`. The server must be in the first ZIP, because it cannot be added later.
-2. If the portal does not know the category Productivity, take the closest one it offers and tell the next agent, so that the file agrees.
+2. The category is Communication. The project in OpenAI must not be one with EU data residency, because those cannot submit a server.
 3. Open MCPs, choose carcinus and Connect. The portal shows a token. Set it on the server as the environment variable `OpenAi__AppsChallenge`, or in `src/Carcinus.Web/appsettings.json` as `OpenAi:AppsChallenge` before you publish. Do not write it into a file in the published folder only: the publish profile now empties that folder first. Restart the site. https://carcinus.org/.well-known/openai-apps-challenge must show the token and nothing else. Then press Verify Domain. The token is no secret.
 4. Sign in with the test account when the portal asks. Wait for the scan of the tools and of the three skills.
-5. The five cases, the three counter-cases and the release notes come from the ZIP. Add the address of a short recording. If the form asks why a tool has its labels, use the table at the end.
+5. The five cases, the three counter-cases and the release notes come from the ZIP. Add the address of a short recording: the portal requires one for a plugin with a server. If the form asks why a tool has its labels, use the table at the end.
 6. Read and accept the policies yourself. After approval you choose when to publish.
 
 ### Five cases that must work
